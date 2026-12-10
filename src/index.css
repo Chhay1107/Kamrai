@@ -1,0 +1,157 @@
+@import "tailwindcss";
+
+:root {
+  --color-primary: #15803D;
+  --color-primary-dark: #14532D;
+  --color-primary-light: #DCFCE7;
+  --color-bg: #F7F8FA;
+  --color-surface: #FFFFFF;
+  --color-text-primary: #17211B;
+  --color-text-secondary: #64748B;
+  --color-border: #E2E8F0;
+  --color-success: #16A34A;
+  --color-warning: #D97706;
+  --color-error: #DC2626;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: 'Inter', 'Noto Sans Khmer', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #EEF1F4;
+    color: var(--color-text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tactile press feedback */
+.pressable {
+  transition: transform 150ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
+}
+.pressable:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* Subtle card elevation */
+.card-elevated {
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 1px 2px rgba(23, 33, 27, 0.04), 0 4px 12px rgba(23, 33, 27, 0.03);
+}
+
+/* Scrollbar hiding inside phone viewport */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Screen enter & sheet animations */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes popIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  70% {
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pulseFlash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.35);
+  }
+  100% {
+    box-shadow: 0 0 0 10px rgba(21, 128, 61, 0);
+  }
+}
+
+.animate-screen-enter {
+  animation: fadeSlideUp 220ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+.animate-sheet-enter {
+  animation: sheetSlideUp 240ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+.animate-pop-in {
+  animation: popIn 280ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+.animate-added-flash {
+  animation: pulseFlash 300ms ease-out;
+}
+
+/* Safe area helpers */
+.safe-bottom {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-screen-enter,
+  .animate-sheet-enter,
+  .animate-pop-in,
+  .animate-added-flash,
+  .pressable {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@font-face {
+  font-family: 'Kamrai Document';
+  src: url('/assets/fonts/NotoSansKhmer-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Kamrai Document';
+  src: url('/assets/fonts/NotoSansKhmer-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+.kamrai-paper {
+  font-family: 'Kamrai Document', sans-serif;
+}

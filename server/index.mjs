@@ -1,0 +1,161 @@
+import { createServer } from 'node:http';
+import { mkdirSync, existsSync, createReadStream, statSync } from 'node:fs';
+import { resolve, extname, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { createStore } from './store.mjs';
+import { createBot, telegramApi } from './telegram.mjs';
+import { validateSnapshot, REPORT_TIME_ZONE } from './report.mjs';
+import { invoiceDocument, reportDocument, dateInZone } from '../src/utils/documents.ts';
+import { renderPdf } from './pdf.mjs';
+
+const error = (message, status) => Object.assign(new Error(message), { status });
+const json = (response, status, value) => {
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff' });
+  response.end(JSON.stringify(value));
+};
+
+async function body(request) {
+  let bytes = 0;
+  const chunks = [];
+  for await (const chunk of request) {
+    bytes += chunk.length;
+    if (bytes > 8 * 1024 * 1024) throw error('Shop data exceeds the 8 MB sync limit.', 413);
+    chunks.push(chunk);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+  catch { throw error('Invalid JSON.', 400); }
+}
+
+export function createApp({ store, bot, now = () => new Date(), distDir = resolve('dist') }) {
+  const requests = new Map();
+  const manualReports = new Map();
+  const rateCleanup = setInterval(() => {
+    const cutoff = Date.now() - 60000;
+    for (const [key, value] of requests) if (value.at < cutoff) requests.delete(key);
+    for (const [key, value] of manualReports) if (value < cutoff) manualReports.delete(key);
+  }, 60000).unref();
+  const status = shop => ({ ...bot.status(), connected: Boolean(shop.chat_id), accountName: shop.account_name || '',
+    lastSyncedAt: shop.updated_at, lastDelivery: store.lastDelivery(shop.id)?.date || null });
+  const server = createServer(async (request, response) => {
+    try {
+      const url = new URL(request.url, 'http://localhost');
+      if (url.pathname === '/api/health' && request.method === 'GET') return json(response, 200, { ok: true });
+      if (url.pathname === '/api/telegram/config' && request.method === 'GET') return json(response, 200, bot.status());
+      if (url.pathname.startsWith('/api/')) {
+        const origin = request.headers.origin;
+        const allowed = [`http://${request.headers.host}`, `https://${request.headers.host}`,
+          'http://localhost:5173', 'http://127.0.0.1:5173'];
+        if (origin && !allowed.includes(origin)) throw error('Origin not allowed.', 403);
+        if (request.method !== 'GET') {
+          const key = request.socket.remoteAddress;
+          const bucket = requests.get(key);
+          const current = bucket && Date.now() - bucket.at < 60000 ? bucket : { at: Date.now(), count: 0 };
+          requests.set(key, current);
+          if (++current.count > 120) throw error('Too many requests. Try again shortly.', 429);
+        }
+        if (url.pathname === '/api/telegram/register' && request.method === 'POST') {
+          if (!bot.status().ready) throw error('Telegram bot is not ready. Finish server setup first.', 503);
+          return json(response, 201, store.createShop());
+        }
+        if (url.pathname.startsWith('/api/documents/') && request.method === 'POST') {
+          const input = await body(request);
+          const snapshot = validateSnapshot(input.snapshot);
+          const kind = url.pathname.split('/').pop();
+          let model;
+          if (kind === 'invoice') {
+            if (snapshot.sales.length !== 1) throw error('Choose one order to create an invoice.', 400);
+            model = invoiceDocument(snapshot.shop, snapshot.sales[0], REPORT_TIME_ZONE);
+          } else if (kind === 'daily' || kind === 'weekly') {
+            model = reportDocument(snapshot.shop, snapshot.sales, snapshot.expenses, kind,
+              dateInZone(now(), REPORT_TIME_ZONE), snapshot.telegram.reportLanguage, now().toISOString(), REPORT_TIME_ZONE);
+          } else throw error('Document not found.', 404);
+          const buffer = await renderPdf(model);
+          response.writeHead(200, { 'Content-Type': 'application/pdf', 'Cache-Control': 'no-store',
+            'Content-Disposition': `attachment; filename="kamrai-${kind}.pdf"`, 'X-Content-Type-Options': 'nosniff' });
+          return response.end(buffer);
+        }
+        const credential = request.headers.authorization?.replace(/^Bearer /, '');
+        const shop = store.authenticate(credential);
+        if (!shop) throw error('Reconnect your shop from this browser.', 401);
+        if (url.pathname === '/api/telegram/status' && request.method === 'GET') return json(response, 200, status(shop));
+        if (url.pathname === '/api/telegram/sync' && request.method === 'PUT') {
+          store.sync(shop.id, validateSnapshot(await body(request)), now());
+          return json(response, 200, status(store.get(shop.id)));
+        }
+        if (url.pathname === '/api/telegram/connect' && request.method === 'POST') {
+          const config = bot.status();
+          if (!config.ready) throw error('Telegram bot is unavailable. Try again shortly.', 503);
+          if (!shop.snapshot) throw error('Sync your shop before connecting.', 409);
+          if (shop.chat_id) throw error('Disconnect the current Telegram account before reconnecting.', 409);
+          const token = store.pair(shop.id, now());
+          return json(response, 200, { url: `https://t.me/${config.botUsername}?start=${token}`, expiresIn: 600 });
+        }
+        if (url.pathname === '/api/telegram/disconnect' && request.method === 'POST') {
+          store.disconnect(shop.id);
+          return json(response, 200, status(store.get(shop.id)));
+        }
+        if (url.pathname === '/api/telegram/send' && request.method === 'POST') {
+          if (!bot.status().ready) throw error('Telegram bot is unavailable. Try again shortly.', 503);
+          if (Date.now() - (manualReports.get(shop.id) || 0) < 15000) throw error('Wait 15 seconds before sending another report.', 429);
+          manualReports.set(shop.id, Date.now());
+          await bot.sendReport(shop);
+          return json(response, 200, { sent: true });
+        }
+        if (['/api/telegram/weekly', '/api/telegram/daily-pdf', '/api/telegram/invoice'].includes(url.pathname) && request.method === 'POST') {
+          if (!bot.status().ready) throw error('Telegram bot is unavailable. Try again shortly.', 503);
+          if (Date.now() - (manualReports.get(shop.id) || 0) < 15000) throw error('Wait 15 seconds before sending another report.', 429);
+          manualReports.set(shop.id, Date.now());
+          if (url.pathname.endsWith('/invoice')) {
+            const input = await body(request);
+            if (typeof input.saleId !== 'string') throw error('Choose an order.', 400);
+            await bot.sendInvoice(shop, input.saleId);
+          } else await bot.sendReport(shop, url.pathname.endsWith('/weekly') ? 'weekly' : 'daily', true);
+          return json(response, 200, { sent: true });
+        }
+        throw error('Not found.', 404);
+      }
+      if (!['GET', 'HEAD'].includes(request.method)) throw error('Method not allowed.', 405);
+      const pathname = decodeURIComponent(url.pathname);
+      let file = resolve(distDir, `.${pathname}`);
+      if (!file.startsWith(distDir + sep) && file !== distDir) throw error('Not found.', 404);
+      if (!existsSync(file) || !statSync(file).isFile()) {
+        if (extname(pathname)) throw error('Not found.', 404);
+        file = resolve(distDir, 'index.html');
+      }
+      if (!existsSync(file)) throw error('Build the app with npm run build, or use npm run dev.', 404);
+      const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
+        '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json' };
+      response.writeHead(200, { 'Content-Type': mime[extname(file)] || 'application/octet-stream',
+        'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' });
+      if (request.method === 'HEAD') response.end();
+      else createReadStream(file).pipe(response);
+    } catch (err) {
+      // Unexpected exceptions must not expose credentials, filesystem paths, or request bodies.
+      json(response, err.status || 500, { error: err.status ? err.message : 'Server unavailable. Please try again.' });
+    }
+  });
+  server.on('close', () => clearInterval(rateCleanup));
+  return server;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  // Fail early for a misspelled IANA timezone.
+  new Intl.DateTimeFormat('en', { timeZone: REPORT_TIME_ZONE }).format();
+  const dataDir = resolve(process.env.DATA_DIR || 'data');
+  mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+  const store = createStore(resolve(dataDir, 'kamrai.sqlite'));
+  const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
+  const bot = createBot({ store, api: token ? telegramApi(token) : null });
+  const server = createApp({ store, bot });
+  server.listen(Number(process.env.PORT || 3001), process.env.HOST || '127.0.0.1', () => {
+    console.log('Kamrai report server started.');
+    if (!token) console.log('Telegram is not configured. Add TELEGRAM_BOT_TOKEN to .env and restart.');
+    bot.start();
+  });
+  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => {
+    void bot.stop();
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 3000).unref();
+  });
+}

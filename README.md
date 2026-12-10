@@ -1,0 +1,91 @@
+# Kamrai (កម្រៃ)
+
+Mobile-first sales, expenses, and profit tracking for small shops. React 19, TypeScript, Vite, Tailwind CSS, and a local Node.js Telegram report server.
+
+## Run locally
+
+Requires **Node.js 24 or later**. The server uses Node's built-in SQLite and TypeScript support, plus PDFKit for PDF generation. `npm install` installs the required packages.
+
+```sh
+npm install
+npm run dev
+```
+
+Open http://127.0.0.1:5173. This command starts both Vite and the report server on `127.0.0.1:3001`. Vite proxies `/api` to the server. Keep `PORT=3001` for this development proxy.
+
+```sh
+npm run build  # Type-check and build the frontend
+npm test       # Financial, account-linking, scheduler, and HTTP integration tests; no real Telegram calls
+npm start      # Serve the built app and report server together at http://127.0.0.1:3001
+```
+
+## Create and connect your Telegram bot
+
+1. Open [@BotFather](https://t.me/BotFather) in Telegram. Send `/newbot`, choose a display name such as **Kamrai Profit**, and an available username ending in `bot`.
+2. Put the token BotFather returns into the local `.env` file:
+
+   ```dotenv
+   TELEGRAM_BOT_TOKEN=your_botfather_token
+   REPORT_TIME_ZONE=Asia/Phnom_Penh
+   PORT=3001
+   HOST=127.0.0.1
+   DATA_DIR=./data
+   ```
+
+   If `.env` does not exist, copy `.env.example`. Treat the token as a password. Never commit it, put it in a `VITE_` variable, or paste it into a public URL or screenshot. `.env` and `data/` are ignored by Git.
+3. Restart `npm run dev` after changing `.env`. Environment changes need a full restart.
+4. Open a shop in Kamrai, then **Reports → Telegram → Connect Telegram**. Choose **Open Telegram**, then press **Start** in your bot. The private connection link expires after 10 minutes and can be used once.
+5. Return to Kamrai. Its status changes to **Connected to Telegram**. Choose the time and language, leave daily reports enabled, and click **Send today’s report now** to verify real delivery.
+
+Do not run another bot process with the same token. This integration uses Telegram long polling. An existing webhook or a second poller prevents it from receiving updates; it never silently removes an existing webhook.
+
+### Bot commands
+
+- `/profit`: Today's sales, costs, gross profit, expenses, estimated net profit, transactions, and Cash/KHQR totals.
+- `/stop`: Disconnect all shops linked to this Telegram chat and stop daily delivery.
+- `/help`: Connection instructions and commands.
+
+Only private Telegram chats can link shops or request reports. The server assigns each browser an unguessable shop credential and hashes it in the database. A successful `/start` binds the one-time connection code to the Telegram chat; a username typed into the app cannot establish a connection.
+
+## How daily delivery works
+
+The app syncs the shop's sales, expenses, currency, exchange rate, and report preferences after changes, with a heartbeat every 30 seconds while the app is open. Product photos and expense notes are not retained by the reporting server. Reports calculate profit with the same `computeFinancialSummary` function used in the frontend, including proportional discounts, void exclusion, and warnings for missing costs.
+
+The server checks schedules every 15 seconds using `REPORT_TIME_ZONE`, defaulting to **Asia/Phnom_Penh (UTC+7)**. The default delivery time is **20:00**. After a successful daily send, a durable shop/date record suppresses further scheduled sends for that date, including after a restart. Failed sends retry with increasing delays. Manual `/profit` and **Send now** do not replace the scheduled daily report.
+
+**For local development, the computer must be awake, online, and running the server at delivery time.** The browser may be closed after its latest data has synced. Reports use that saved snapshot and include the last sync time; a report with no sync that day carries a stale-data warning. Sales entered offline must sync before they can appear in Telegram.
+
+If the server restarts after the chosen time, it sends today's report when ready. It does not backfill previous missed days. A rare duplicate is possible if Telegram accepts a message but its response is lost, or the server stops before recording success; Telegram does not provide an idempotency key for `sendMessage`.
+
+## Data and scope
+
+- `localStorage` holds the full POS data (`kamrai_prototype_v1`) and this browser's report credential (`kamrai_telegram_session_v1`). The app has no user accounts or cross-device POS sync.
+- `data/kamrai.sqlite` holds report snapshots, chat bindings, pending connection codes, the bot polling offset, and scheduled-delivery records. Keep the entire data directory when backing up or moving the server.
+- Clearing browser storage loses the browser's connection credential. Use `/stop` in Telegram to revoke the previous link before connecting again. If the server database is removed, the UI offers **Reconnect this browser**.
+- Changing to a different bot token invalidates old account links and polling offsets; connect again through the app.
+- The report server binds to loopback by default. This local prototype does not include production account recovery, multi-device authorization, or multi-instance workers. Configure those before public deployment. An always-on host with persistent storage is needed for delivery while the computer is off.
+
+## Code map
+
+- `src/context/AppContext.tsx`: POS state, browser persistence, and the reporting hook.
+- `src/hooks/useTelegram.ts`: Sync, connection status, account-link flow, and manual sends.
+- `src/screens/TelegramScreens.tsx`: Telegram connection/preferences and report preview.
+- `server/index.mjs`: Authenticated local API and production static-file server.
+- `server/telegram.mjs`: Telegram API, commands, polling, and daily scheduler.
+- `server/store.mjs`: SQLite persistence and connection/delivery records.
+- `server/report.mjs`: Input validation and localized daily report formatting.
+
+Telegram references: [Create a bot](https://core.telegram.org/bots/tutorial#obtain-your-bot-token), [deep links](https://core.telegram.org/bots/features#deep-linking), [Bot API](https://core.telegram.org/bots/api#getupdates).
+
+## Invoice templates and PDF reports
+
+Open **Settings → Invoice template** to edit the business name, phone number, footer message, document language, template color, and optional signature spaces. The current shop name is used when the business name is blank. Templates default to Khmer and use embedded, openly licensed Noto Sans Khmer fonts, including Latin letters, digits, and currency symbols. PDFs are A4 and support multi-page sales tables with repeated column headings and page numbers.
+
+- Open any **Sale details** screen to preview its invoice, download its PDF, or send it to the linked Telegram chat. The sale-success receipt uses the same template. Customer invoices contain items, quantities, prices, discounts, payment, and totals; internal costs and profit remain in merchant reports.
+- In **Reports → Sales & profit PDFs**, choose today's sales or this week's income/profit. Preview, download, or send the PDF to Telegram. Weekly reports run from **Monday through the current day in Phnom Penh time**, excluding voided sales. The app's “This week” filter now also means Monday through today.
+- **Telegram reports → Send daily report as PDF** is enabled by default. The daily scheduler sends the PDF with income/profit in its caption; disable the option to receive a text report instead. Weekly PDFs are on demand, not a separate automatic weekly schedule.
+- `/daily` sends today's PDF, `/weekly` sends this week's income and profit PDF, and `/invoice KM-1001` sends the named order's invoice. `/profit` follows the daily PDF/text preference. The bot's command menu and connection/help messages use Khmer. Report language remains selectable; browsers that have not explicitly chosen a report language now default to Khmer.
+
+PDF downloads work with the local server even when no Telegram bot is configured. Sending a PDF requires the shop's linked Telegram chat and syncs current data first. Invoice requests from Telegram can access only orders belonging to a shop linked to that chat.
+
+`node scripts/preview-documents.mjs` regenerates sample documents under `output/pdf/` and a long-table pagination check under `tmp/pdfs/`. `server/documents.test.mjs` covers invoice privacy, weekly date boundaries and totals, PDF generation, validation, and authenticated Telegram file delivery. The PDF server uses PDFKit at runtime; no Python or external font service is required.
