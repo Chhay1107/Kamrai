@@ -2,10 +2,53 @@
 
 Welcome to Kamrai! This guide covers the basic Git workflow for getting a copy of the repository, keeping it up to date, creating a branch, and sharing your changes.
 
+## Sign in or sign up for GitHub
+
+You need a GitHub account to create issues or pull requests and to push changes to a repository.
+
+1. **Create an account:** Open [GitHub Sign Up](https://github.com/signup), enter your email address, choose a password and username, and complete the verification steps.
+2. **Verify your email:** GitHub will send a verification link to the email address you provided. Open the link before using GitHub features that require email verification.
+3. **Sign in:** If you already have an account, open [GitHub Sign In](https://github.com/login) and enter your username or email address and password.
+4. **Enable two-factor authentication (recommended):** Open **Settings → Password and authentication**, then enable two-factor authentication and save your recovery codes in a secure place.
+
 ## Prerequisites
 
 - Install [Git](https://git-scm.com/downloads).
 - Sign in to GitHub and configure Git authentication (for example, GitHub CLI, a credential manager, or SSH).
+
+### Configure Git authentication
+
+#### GitHub CLI
+
+Install [GitHub CLI](https://cli.github.com/), then authenticate from a terminal:
+
+```bash
+gh auth login
+```
+
+Choose **GitHub.com**, select **HTTPS** or **SSH**, and follow the browser prompts to sign in and authorize GitHub CLI.
+
+#### SSH
+
+Alternatively, create an SSH key and add it to your GitHub account:
+
+```bash
+ssh-keygen -t ed25519 -C "your_email@example.com"
+```
+
+Start the SSH agent, add the key, and copy its public key:
+
+```bash
+eval "$(ssh-agent -s)"
+ssh-add ~/.ssh/id_ed25519
+cat ~/.ssh/id_ed25519.pub
+```
+
+On GitHub, open **Settings → SSH and GPG keys → New SSH key**, paste the copied public key, and save it. Then verify the connection:
+
+```bash
+ssh -T git@github.com
+```
 
 ## Clone the repository
 
