@@ -89,3 +89,7 @@ Open **Settings → Invoice template** to edit the business name, phone number, 
 PDF downloads work with the local server even when no Telegram bot is configured. Sending a PDF requires the shop's linked Telegram chat and syncs current data first. Invoice requests from Telegram can access only orders belonging to a shop linked to that chat.
 
 `node scripts/preview-documents.mjs` regenerates sample documents under `output/pdf/` and a long-table pagination check under `tmp/pdfs/`. `server/documents.test.mjs` covers invoice privacy, weekly date boundaries and totals, PDF generation, validation, and authenticated Telegram file delivery. The PDF server uses PDFKit at runtime; no Python or external font service is required.
+
+## Contributing
+
+For GitHub authentication and the Git workflow, see [the contributor setup guide](docs/git-workflow.md).
