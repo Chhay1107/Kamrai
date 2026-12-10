@@ -97,6 +97,14 @@ export interface ShopProfile {
   invoiceTemplate?: InvoiceTemplate;
 }
 
+export interface ShopState {
+  shop: ShopProfile;
+  products: Product[];
+  sales: Sale[];
+  expenses: Expense[];
+  telegram: TelegramSettings;
+}
+
 export type ScreenId =
   | 'welcome'           // Screen 01
   | 'create-shop'       // Screen 02

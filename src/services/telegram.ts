@@ -1,4 +1,5 @@
 import type { Expense, Sale, ShopProfile, TelegramSettings } from '../types/kamrai';
+import { miniAppCredential } from './miniapp';
 
 const SESSION_KEY = 'kamrai_telegram_session_v1';
 
@@ -25,7 +26,7 @@ export class TelegramApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
-export function getTelegramSession() { return localStorage.getItem(SESSION_KEY); }
+export function getTelegramSession() { return miniAppCredential() || localStorage.getItem(SESSION_KEY); }
 export function clearTelegramSession() { localStorage.removeItem(SESSION_KEY); }
 
 export async function telegramRequest<T>(path: string, method = 'GET', data?: unknown): Promise<T> {

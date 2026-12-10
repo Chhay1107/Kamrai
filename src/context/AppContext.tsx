@@ -12,6 +12,7 @@ import type {
   ScreenId,
   ShopProfile,
   TelegramSettings,
+  ShopState,
 } from '../types/kamrai';
 import {
   INITIAL_TELEGRAM_SETTINGS,
@@ -24,16 +25,12 @@ import {
 import { roundCents } from '../utils/calculations';
 import { t } from '../i18n/translations';
 import { useTelegram } from '../hooks/useTelegram';
+import { useShopSync } from '../hooks/useShopSync';
+import type { MiniAppBootstrap } from '../services/miniapp';
 
 const STORAGE_KEY = 'kamrai_prototype_v1';
 
-interface PersistedState {
-  shop: ShopProfile;
-  products: Product[];
-  sales: Sale[];
-  expenses: Expense[];
-  telegram: TelegramSettings;
-}
+type PersistedState = ShopState;
 
 interface ToastMessage {
   id: number;
@@ -51,6 +48,7 @@ interface AppContextValue {
 
   // Navigation
   telegramIntegration: ReturnType<typeof useTelegram>;
+  cloudSync: ReturnType<typeof useShopSync>;
   screen: ScreenId;
   screenHistory: ScreenId[];
   navigate: (to: ScreenId, options?: { replace?: boolean }) => void;
@@ -153,15 +151,15 @@ function createInitialPersistedState(): PersistedState {
   };
 }
 
-export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [persisted, setPersisted] = useState<PersistedState>(createInitialPersistedState);
+export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAppBootstrap }> = ({ children, account }) => {
+  const [persisted, setPersisted] = useState<PersistedState>(() => account?.state || createInitialPersistedState());
+  const cloudSync = useShopSync(persisted, account);
   const telegramIntegration = useTelegram({ shop: persisted.shop, sales: persisted.sales,
     expenses: persisted.expenses, telegram: persisted.telegram });
 
-  const [screen, setScreen] = useState<ScreenId>(() =>
-    persisted.shop.onboardingComplete ? 'home' : 'welcome'
-  );
-  const [screenHistory, setScreenHistory] = useState<ScreenId[]>([]);
+  const [{ screen, screenHistory }, setNavigation] = useState<{ screen: ScreenId; screenHistory: ScreenId[] }>(() => ({
+    screen: persisted.shop.onboardingComplete ? 'home' : 'welcome', screenHistory: [],
+  }));
 
   const [selectedSaleId, setSelectedSaleId] = useState<string | null>(null);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
@@ -192,11 +190,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
+      if (!account) localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
     } catch {
       // ignore quota errors
     }
-  }, [persisted]);
+  }, [persisted, account]);
 
   const showToast = useCallback((message: string, tone: 'success' | 'error' | 'info' = 'success') => {
     const id = Date.now() + Math.floor(Math.random() * 1000);
@@ -206,34 +204,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }, 2600);
   }, []);
 
-  const navigate = useCallback(
-    (to: ScreenId, options?: { replace?: boolean }) => {
-      setScreen((current) => {
-        if (current === to) return current;
-        if (!options?.replace) {
-          const topLevelTabs: ScreenId[] = ['home', 'pos', 'products', 'reports'];
-          if (topLevelTabs.includes(to)) {
-            setScreenHistory([]);
-          } else {
-            setScreenHistory((h) => [...h, current]);
-          }
-        }
-        return to;
-      });
-    },
-    []
-  );
+  const navigate = useCallback((to: ScreenId, options?: { replace?: boolean }) => {
+    setNavigation(current => {
+      if (current.screen === to) return current;
+      const topLevelTabs: ScreenId[] = ['home', 'pos', 'products', 'reports'];
+      return { screen: to, screenHistory: options?.replace ? current.screenHistory
+        : topLevelTabs.includes(to) ? [] : [...current.screenHistory, current.screen] };
+    });
+  }, []);
 
   const goBack = useCallback(() => {
-    setScreenHistory((h) => {
-      if (h.length === 0) {
-        setScreen(persisted.shop.onboardingComplete ? 'home' : 'welcome');
-        return [];
-      }
-      const next = h[h.length - 1];
-      setScreen(next);
-      return h.slice(0, -1);
-    });
+    setNavigation(current => ({
+      screen: current.screenHistory.at(-1) || (persisted.shop.onboardingComplete ? 'home' : 'welcome'),
+      screenHistory: current.screenHistory.slice(0, -1),
+    }));
   }, [persisted.shop.onboardingComplete]);
 
   // Cart actions
@@ -313,7 +297,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const total = roundCents(Math.max(0, subtotal - discount));
 
       const newSale: Sale = {
-        id: `KM-${String(Math.floor(1000 + Math.random() * 9000))}`,
+        id: `KM-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
         items: cart.map((i) => ({ ...i })),
         subtotal,
         discount,
@@ -373,8 +357,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }));
       setCart([]);
       setCartDiscount(0);
-      setScreenHistory([]);
-      setScreen(nextScreen);
+      setNavigation({ screen: nextScreen, screenHistory: [] });
     },
     [onboardingDraft]
   );
@@ -389,8 +372,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
     setCart([]);
     setCartDiscount(0);
-    setScreenHistory([]);
-    setScreen('home');
+    setNavigation({ screen: 'home', screenHistory: [] });
   }, []);
 
   // Product actions
@@ -398,7 +380,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (p: Omit<Product, 'id' | 'createdAt'>) => {
       const created: Product = {
         ...p,
-        id: `prod-${Date.now()}`,
+        id: `prod-${crypto.randomUUID()}`,
         verified: true,
         createdAt: new Date().toISOString(),
       };
@@ -469,7 +451,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (e: Omit<Expense, 'id' | 'createdAt'>) => {
       const created: Expense = {
         ...e,
-        id: `exp-${Date.now()}`,
+        id: `exp-${crypto.randomUUID()}`,
         createdAt: new Date().toISOString(),
       };
       setPersisted((prev) => ({
@@ -538,8 +520,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCart([]);
     setCartDiscount(0);
     setReportRange('today');
-    setScreenHistory([]);
-    setScreen('home');
+    setNavigation({ screen: 'home', screenHistory: [] });
     showToast(t(persisted.shop.language).toastDemoReset);
   }, [persisted.shop.language, showToast]);
 
@@ -551,8 +532,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setOnboardingDraft({ name: '', businessType: 'grocery', currency: 'USD' });
     setCart([]);
     setCartDiscount(0);
-    setScreenHistory([]);
-    setScreen('welcome');
+    setNavigation({ screen: 'welcome', screenHistory: [] });
   }, []);
 
   return (
@@ -566,6 +546,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           connected: telegramIntegration.status?.connected ?? false,
           accountName: telegramIntegration.status?.accountName ?? '' },
         telegramIntegration,
+        cloudSync,
         screen,
         screenHistory,
         navigate,

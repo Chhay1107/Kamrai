@@ -3,6 +3,7 @@ import {
   ensureTelegramSession, getTelegramSession, clearTelegramSession, telegramRequest, TelegramApiError,
   type ReportSnapshot, type TelegramStatus,
 } from '../services/telegram';
+import { miniAppCredential, flushAccount, requestBotAccess } from '../services/miniapp';
 
 export type TelegramProblem = 'setup' | 'unavailable' | 'sync' | 'session' | null;
 
@@ -37,6 +38,13 @@ export function useTelegram(snapshot: ReportSnapshot) {
   const sync = useCallback(async (force = false) => {
     const run = async () => {
       if (!getTelegramSession()) return;
+      if (miniAppCredential()) {
+        await flushAccount();
+        const result = await telegramRequest<TelegramStatus>('status');
+        setStatus(result);
+        setProblem(!result.ready ? 'unavailable' : null);
+        return;
+      }
       const data = latest.current;
       // Exclude transient connection flags from change detection and the uploaded payload.
       const payload = JSON.stringify({ shop: data.shop, sales: data.sales, expenses: data.expenses,
@@ -106,11 +114,14 @@ export function useTelegram(snapshot: ReportSnapshot) {
   };
 
   const connect = () => runAction(async () => {
+    if (miniAppCredential()) await requestBotAccess();
     await ensureTelegramSession();
     await sync(true);
-    const result = await telegramRequest<{ url: string; expiresIn: number }>('connect', 'POST');
-    setConnectionUrl(result.url);
-    setConnectionExpiresAt(Date.now() + result.expiresIn * 1000);
+    const result = await telegramRequest<TelegramStatus | { url: string; expiresIn: number }>('connect', 'POST');
+    if ('url' in result) {
+      setConnectionUrl(result.url);
+      setConnectionExpiresAt(Date.now() + result.expiresIn * 1000);
+    } else setStatus(result);
   });
 
   const disconnect = () => runAction(async () => {

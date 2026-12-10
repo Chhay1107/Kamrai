@@ -42,7 +42,7 @@ export function telegramApi(token, fetchImpl = fetch) {
   };
 }
 
-export function createBot({ store, api, now = () => new Date(), timeZone = REPORT_TIME_ZONE }) {
+export function createBot({ store, api, now = () => new Date(), timeZone = REPORT_TIME_ZONE, publicAppUrl = '' }) {
   let stopping = false;
   let schedulerRunning = false;
   let pollingTask;
@@ -50,6 +50,16 @@ export function createBot({ store, api, now = () => new Date(), timeZone = REPOR
   let username = null;
   let issue = api ? 'starting' : 'not_configured';
   const send = (chatId, text) => api('sendMessage', { chat_id: chatId, text });
+  const openApp = chatId => api('sendMessage', { chat_id: chatId,
+    text: 'បើក កម្រៃ ដើម្បីសាកល្បងហាងរបស់អ្នក។ គណនី និងទិន្នន័យហាងរបស់អ្នកមានដោយឡែក។',
+    reply_markup: { inline_keyboard: [[{ text: 'បើក កម្រៃ', web_app: { url: publicAppUrl } }]] } });
+
+  async function connectOwner(shop) {
+    if (!shop.owner_id) throw Object.assign(new Error('Sign in with Telegram first.'), { status: 401 });
+    await send(shop.owner_id, 'បានភ្ជាប់របាយការណ៍ហាងរបស់អ្នក។ /daily - PDF ថ្ងៃនេះ, /weekly - ចំណេញប្រចាំសប្តាហ៍។');
+    const owner = store.owner(shop.owner_id);
+    store.connectOwner(shop.id, shop.owner_id, owner.username ? `@${owner.username}` : owner.first_name || 'Telegram');
+  }
 
   async function sendReport(shop, period = 'daily', forcePdf = false) {
     const current = store.get(shop.id);
@@ -95,7 +105,9 @@ export function createBot({ store, api, now = () => new Date(), timeZone = REPOR
     if (!message || message.chat?.type !== 'private' || !message.text) return;
     const [command, token] = message.text.trim().split(/\s+/);
     const cmd = command.split('@')[0].toLowerCase();
-    if (cmd === '/start' && token) {
+    if (publicAppUrl && (cmd === '/app' || (cmd === '/start' && !token))) {
+      await openApp(message.chat.id);
+    } else if (cmd === '/start' && token) {
       const shop = /^[A-Za-z0-9_-]{43}$/.test(token) ? store.claim(token, message.chat, now()) : null;
       await send(message.chat.id, shop
         ? `បានភ្ជាប់ហាង ${JSON.parse(shop.snapshot).shop.name}។\nរបាយការណ៍ប្រើម៉ោង ${timeZone}។\n/profit - ចំណេញថ្ងៃនេះ\n/daily - របាយការណ៍ PDF ថ្ងៃនេះ\n/weekly - ចំណូល និងចំណេញប្រចាំសប្តាហ៍\n/stop - ផ្តាច់ការភ្ជាប់`
@@ -157,6 +169,7 @@ export function createBot({ store, api, now = () => new Date(), timeZone = REPOR
           store.bindBot(me.id);
           username = me.username;
           await api('setMyCommands', { commands: [
+            ...(publicAppUrl ? [{ command: 'app', description: 'បើក កម្រៃ Mini App' }] : []),
             { command: 'profit', description: 'ចំណេញថ្ងៃនេះ' },
             { command: 'daily', description: 'របាយការណ៍ PDF ប្រចាំថ្ងៃ' },
             { command: 'weekly', description: 'ចំណូល និងចំណេញប្រចាំសប្តាហ៍' },
@@ -164,6 +177,7 @@ export function createBot({ store, api, now = () => new Date(), timeZone = REPOR
             { command: 'stop', description: 'ផ្តាច់ការភ្ជាប់ និងបញ្ឈប់របាយការណ៍' },
             { command: 'help', description: 'ជំនួយ' },
           ] });
+          if (publicAppUrl) await api('setChatMenuButton', { menu_button: { type: 'web_app', text: 'បើក កម្រៃ', web_app: { url: publicAppUrl } } });
           issue = null;
           console.log(`Telegram bot @${username} is ready.`);
         }
@@ -188,7 +202,7 @@ export function createBot({ store, api, now = () => new Date(), timeZone = REPOR
 
   return {
     status: () => ({ configured: Boolean(api), ready: Boolean(username) && !issue, botUsername: username, issue, timeZone }),
-    handleUpdate, sendReport, sendInvoice, tick,
+    handleUpdate, sendReport, sendInvoice, connectOwner, tick,
     start() {
       if (!api) return;
       pollingTask = poll();

@@ -155,3 +155,10 @@
 .kamrai-paper {
   font-family: 'Kamrai Document', sans-serif;
 }
+
+.miniapp-root {
+  height: var(--tg-viewport-stable-height, 100dvh);
+  padding-top: var(--tg-content-safe-area-inset-top, 0px);
+  padding-bottom: var(--tg-content-safe-area-inset-bottom, 0px);
+  font-family: 'Kamrai Document', 'Inter', sans-serif;
+}

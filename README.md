@@ -93,3 +93,54 @@ PDF downloads work with the local server even when no Telegram bot is configured
 ## Contributing
 
 For GitHub authentication and the Git workflow, see [the contributor setup guide](docs/git-workflow.md).
+
+## Telegram Mini App pilot
+
+The hosted pilot gives **each Telegram shop owner a separate account**. Products, photos, sales, expenses, invoice customization, and report preferences are stored on the server and restored when that owner reopens the Mini App or uses another device. New accounts start with an empty shop in Khmer. Existing local browser/demo data is not automatically imported into new hosted accounts.
+
+### Access and identity
+
+- Telegram launch data is verified on the server with the bot token, a constant-time HMAC comparison, and a 10-minute freshness check. `initDataUnsafe` is never used for server authentication.
+- A private `PILOT_INVITE_CODE` of at least 12 characters admits new testers. Existing owners can return without entering the code again. Keep the code out of source control; share it only with invited merchants/team members.
+- Each Telegram ID is mapped to one shop. New login sessions use random tokens stored as hashes with a seven-day expiry; client credentials are kept in memory and renewed when the Mini App opens.
+- With `MINI_APP_ONLY=true`, anonymous registration and financial document requests are blocked. Invoice lookup, reports, settings, and feedback are scoped to the authenticated owner's shop.
+
+### Hosted configuration
+
+Use the included Dockerfile with Node 24. On Railway, attach a persistent volume at `/data`, keep one replica, and keep sleeping disabled so the daily report scheduler remains active. Set these service variables:
+
+```dotenv
+HOST=0.0.0.0
+PORT=3001
+DATA_DIR=/data
+MINI_APP_ONLY=true
+REPORT_TIME_ZONE=Asia/Phnom_Penh
+PUBLIC_APP_URL=https://your-service.up.railway.app
+TELEGRAM_BOT_TOKEN=your-private-bot-token
+PILOT_INVITE_CODE=your-private-invitation-code
+```
+
+Store the two secrets in Railway variables, never in Git. `.dockerignore` and `.railwayignore` exclude local secrets, runtime databases, build outputs, and dependencies. Their data-folder rules are anchored to the project root so `src/data/seedData.ts` remains in the build.
+
+The bot configures a **បើក កម្រៃ** menu button and `/app` command pointing to `PUBLIC_APP_URL`. Merchants open the bot in Telegram, press Start, then tap **បើក កម្រៃ** and enter the invitation code. The menu-button launch supplies Telegram's signed identity; opening the HTTPS URL in an ordinary browser displays instructions to open Telegram instead.
+
+Only run one polling worker for a bot token. Stop the local bot worker before activating the hosted one. Local development remains available with `MINI_APP_ONLY=false`; the full local browser app is kept separate from hosted merchant accounts.
+
+### Sync and testing
+
+Changes autosave after a short debounce. The header displays Saved/Saving/Offline status. Unsynced drafts are cached per Telegram owner and retried when connectivity returns. Reopening restores a pending draft only when its base revision still matches the cloud. Conflicting changes from another device stop writes and offer a local JSON copy plus a choice to load the current saved state. Unsynced changes and an active cart enable Telegram's close confirmation.
+
+Native Telegram back navigation follows the app's screen history. PDF downloads use Telegram's native download prompt when supported and an unguessable five-minute download URL; older clients open the same short-lived link in their browser. **Connect Telegram** requests bot write access and connects reports only to the verified owner's private Telegram ID.
+
+In **Settings → Send pilot feedback**, testers can save feedback to the pilot database. Feedback is associated with their own shop; it is not sent to other merchants.
+
+Before inviting testers, verify this flow with two Telegram accounts:
+
+1. Join with the private code, create a shop, and customize its invoice name/phone.
+2. Add a product, record cash and KHQR-confirmed test sales, and add an expense.
+3. Close and reopen the Mini App; verify products, orders, customization, and profit remain.
+4. Preview/download an order invoice, connect reports, and receive `/daily` and `/weekly` PDFs.
+5. Open the second account and confirm it has its own empty shop and cannot access the first owner's invoices.
+6. Submit feedback and test a brief connection interruption; confirm the sync indicator recovers before closing.
+
+This is a private pilot: use one device at a time per shop, and retain the current bookkeeping process while validating totals. Back up the persistent volume before changing or deleting hosting resources.

@@ -12,6 +12,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { t } from '../i18n/translations';
 import type { BusinessType, Currency } from '../types/kamrai';
+import { miniAppRequest } from '../services/miniapp';
 import {
   BottomSheet,
   Button,
@@ -26,6 +27,7 @@ import {
 export const SettingsScreen: React.FC = () => {
   const {
     shop,
+    cloudSync,
     telegram,
     updateShop,
     setLanguage,
@@ -43,6 +45,18 @@ export const SettingsScreen: React.FC = () => {
   const [categoryInput, setCategoryInput] = useState<BusinessType>(shop.businessType);
   const [helpOpen, setHelpOpen] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [sendingFeedback, setSendingFeedback] = useState(false);
+  const sendFeedback = async () => {
+    setSendingFeedback(true);
+    try {
+      await miniAppRequest('feedback', 'POST', { message: feedback });
+      setFeedback(''); setFeedbackOpen(false);
+      showToast(shop.language === 'km' ? 'បានផ្ញើមតិយោបល់។ សូមអរគុណ!' : 'Feedback saved. Thank you!');
+    } catch { showToast(shop.language === 'km' ? 'មិនអាចផ្ញើបាន។ សូមសាកល្បងម្ដងទៀត។' : 'Could not send feedback. Please retry.', 'error'); }
+    finally { setSendingFeedback(false); }
+  };
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,6 +126,10 @@ export const SettingsScreen: React.FC = () => {
 
         {/* Integrations & Tools */}
         <section className="card-elevated rounded-2xl divide-y divide-[#E2E8F0] overflow-hidden">
+          {cloudSync && <button type="button" onClick={() => setFeedbackOpen(true)}
+            className="pressable w-full min-h-[48px] px-4 py-3.5 text-left text-[14px] font-semibold text-[#15803D]">
+            {shop.language === 'km' ? 'ផ្ញើមតិយោបល់សម្រាប់ការសាកល្បង' : 'Send pilot feedback'}
+          </button>}
           <button type="button" onClick={() => navigate('invoice-template')}
             className="pressable w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#F7F8FA]">
             <div className="flex items-center gap-3">
@@ -183,7 +201,7 @@ export const SettingsScreen: React.FC = () => {
         </section>
 
         {/* Usability Testing Demo Controls */}
-        <section className="space-y-2.5 pt-2 pb-4">
+        {!cloudSync && <section className="space-y-2.5 pt-2 pb-4">
           <Button variant="secondary" onClick={() => setResetConfirmOpen(true)}>
             <ArrowCounterClockwise size={18} />
             <span>{labels.resetDemoData}</span>
@@ -191,8 +209,19 @@ export const SettingsScreen: React.FC = () => {
           <Button variant="tertiary" onClick={restartOnboarding}>
             {labels.restartOnboarding}
           </Button>
-        </section>
+        </section>}
       </main>
+
+      <BottomSheet open={feedbackOpen} onClose={() => setFeedbackOpen(false)} title={shop.language === 'km' ? 'មតិយោបល់' : 'Pilot feedback'}>
+        <div className="space-y-4">
+          <label htmlFor="pilot-feedback" className="text-[14px] font-semibold">{shop.language === 'km' ? 'តើមានអ្វីត្រូវកែលម្អ?' : 'What should we improve?'}</label>
+          <textarea id="pilot-feedback" rows={5} maxLength={2000} value={feedback} onChange={e => setFeedback(e.target.value)}
+            className="w-full rounded-xl border border-[#CBD5E1] p-3 text-[14px]" />
+          <Button disabled={sendingFeedback || !feedback.trim()} onClick={() => void sendFeedback()}>
+            {shop.language === 'km' ? 'ផ្ញើមតិយោបល់' : 'Send feedback'}
+          </Button>
+        </div>
+      </BottomSheet>
 
       {/* Edit Shop Profile Sheet */}
       <BottomSheet

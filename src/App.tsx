@@ -30,9 +30,14 @@ import {
 import { TelegramPreviewScreen, TelegramScreen } from './screens/TelegramScreens';
 import { SettingsScreen } from './screens/SettingsScreens';
 import { InvoiceTemplateScreen } from './screens/InvoiceTemplateScreen';
+import { MiniAppGate } from './components/MiniAppGate';
+import { MiniAppSyncBar } from './components/MiniAppSyncBar';
+import { useMiniAppChrome } from './hooks/useMiniAppChrome';
 
 const ScreenRouter: React.FC = () => {
-  const { screen, toasts } = useApp();
+  const { screen, toasts, goBack, cart, cloudSync } = useApp();
+  const isMiniApp = Boolean(cloudSync);
+  useMiniAppChrome(screen, goBack, cart.length > 0 || Boolean(cloudSync && cloudSync.status !== 'saved'));
 
   const renderScreen = () => {
     switch (screen) {
@@ -88,12 +93,13 @@ const ScreenRouter: React.FC = () => {
   };
 
   return (
-    <div className="min-h-dvh w-full bg-[#E6EAEF] flex items-center justify-center sm:p-4">
+    <div className={isMiniApp ? 'miniapp-root w-full bg-[#F7F8FA] flex flex-col' : 'min-h-dvh w-full bg-[#E6EAEF] flex items-center justify-center sm:p-4'}>
       <div
-        className="relative w-full h-dvh sm:w-[390px] sm:h-[844px] sm:max-h-[94dvh] min-w-[320px] bg-[#F7F8FA] sm:rounded-[32px] sm:border sm:border-[#CBD5E1] sm:shadow-[0_20px_50px_rgba(23,33,27,0.12)] flex flex-col overflow-hidden"
+        className={isMiniApp ? 'relative w-full flex-1 min-h-0 bg-[#F7F8FA] flex flex-col overflow-hidden' : 'relative w-full h-dvh sm:w-[390px] sm:h-[844px] sm:max-h-[94dvh] min-w-[320px] bg-[#F7F8FA] sm:rounded-[32px] sm:border sm:border-[#CBD5E1] sm:shadow-[0_20px_50px_rgba(23,33,27,0.12)] flex flex-col overflow-hidden'}
       >
         <ToastHost toasts={toasts} />
-        {renderScreen()}
+        <MiniAppSyncBar />
+        {cloudSync?.status === 'conflict' || cloudSync?.status === 'expired' ? null : renderScreen()}
       </div>
     </div>
   );
@@ -101,9 +107,9 @@ const ScreenRouter: React.FC = () => {
 
 export function App() {
   return (
-    <AppProvider>
+    <MiniAppGate>{account => <AppProvider key={account?.owner.id || 'local'} account={account}>
       <ScreenRouter />
-    </AppProvider>
+    </AppProvider>}</MiniAppGate>
   );
 }
 

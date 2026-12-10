@@ -10,6 +10,7 @@ import {
 } from '@phosphor-icons/react';
 import { useApp } from '../context/AppContext';
 import { t, fmtTemplate } from '../i18n/translations';
+import { readProductPhoto } from '../utils/productPhoto';
 import type { ProductVisualType } from '../types/kamrai';
 import {
   formatMoney,
@@ -197,7 +198,7 @@ export const ProductsScreen: React.FC = () => {
 
 /* ---------------- SCREEN 13: ADD PRODUCT ---------------- */
 export const AddProductScreen: React.FC = () => {
-  const { shop, addProduct, goBack } = useApp();
+  const { shop, addProduct, goBack, showToast } = useApp();
   const labels = t(shop.language);
 
   const [name, setName] = useState('');
@@ -220,14 +221,11 @@ export const AddProductScreen: React.FC = () => {
   const profitUsd = hasPreview ? roundCents(priceUsd! - costUsd!) : 0;
   const marginPct = hasPreview && priceUsd! > 0 ? Math.round((profitUsd / priceUsd!) * 100) : 0;
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') setPhotoUrl(reader.result);
-    };
-    reader.readAsDataURL(file);
+    try { setPhotoUrl(await readProductPhoto(file)); }
+    catch { showToast(shop.language === 'km' ? 'សូមជ្រើសរើសរូបភាពតូចជាងនេះ។' : 'Please choose a smaller image.', 'error'); }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
