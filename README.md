@@ -144,3 +144,7 @@ Before inviting testers, verify this flow with two Telegram accounts:
 6. Submit feedback and test a brief connection interruption; confirm the sync indicator recovers before closing.
 
 This is a private pilot: use one device at a time per shop, and retain the current bookkeeping process while validating totals. Back up the persistent volume before changing or deleting hosting resources.
+
+## Supabase backend (database, Telegram login, nightly report)
+
+The Postgres schema, Edge Functions, typed client and tests live in [`supabase/`](supabase/README.md) and `src/lib/`. See [`supabase/README.md`](supabase/README.md) for setup, environment variables and `npm run test:all`; [`CHANGES.md`](CHANGES.md) lists design decisions.

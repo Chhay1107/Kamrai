@@ -1,0 +1,800 @@
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+export type Database = {
+  public: {
+    Tables: {
+      app_users: {
+        Row: {
+          created_at: string;
+          first_name: string | null;
+          id: string;
+          language: string;
+          telegram_id: number;
+          username: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          first_name?: string | null;
+          id: string;
+          language?: string;
+          telegram_id: number;
+          username?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          first_name?: string | null;
+          id?: string;
+          language?: string;
+          telegram_id?: number;
+          username?: string | null;
+        };
+        Relationships: [];
+      };
+      cash_closings: {
+        Row: {
+          business_date: string;
+          closed_at: string;
+          closed_by: string | null;
+          counted_khr_minor: number;
+          counted_usd_minor: number;
+          diff_khr_minor: number | null;
+          diff_usd_minor: number | null;
+          expected_khr_minor: number;
+          expected_usd_minor: number;
+          id: string;
+          note: string | null;
+          shop_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          business_date: string;
+          closed_at?: string;
+          closed_by?: string | null;
+          counted_khr_minor: number;
+          counted_usd_minor: number;
+          diff_khr_minor?: never;
+          diff_usd_minor?: never;
+          expected_khr_minor: number;
+          expected_usd_minor: number;
+          id?: string;
+          note?: string | null;
+          shop_id: string;
+        };
+        Update: {
+          business_date?: string;
+          closed_at?: string;
+          closed_by?: string | null;
+          counted_khr_minor?: number;
+          counted_usd_minor?: number;
+          diff_khr_minor?: never;
+          diff_usd_minor?: never;
+          expected_khr_minor?: number;
+          expected_usd_minor?: number;
+          id?: string;
+          note?: string | null;
+          shop_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "cash_closings_closed_by_fkey";
+            columns: ["closed_by"];
+            isOneToOne: false;
+            referencedRelation: "app_users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "cash_closings_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      items: {
+        Row: {
+          active: boolean;
+          cost_minor: number;
+          created_at: string;
+          currency: string;
+          id: string;
+          low_stock_threshold: number;
+          name: string;
+          price_minor: number;
+          shop_id: string;
+          stock_qty: number;
+          track_stock: boolean;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          active?: boolean;
+          cost_minor?: number;
+          created_at?: string;
+          currency?: string;
+          id?: string;
+          low_stock_threshold?: number;
+          name: string;
+          price_minor: number;
+          shop_id: string;
+          stock_qty?: number;
+          track_stock?: boolean;
+          updated_at?: string;
+        };
+        Update: {
+          active?: boolean;
+          cost_minor?: number;
+          created_at?: string;
+          currency?: string;
+          id?: string;
+          low_stock_threshold?: number;
+          name?: string;
+          price_minor?: number;
+          shop_id?: string;
+          stock_qty?: number;
+          track_stock?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "items_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      plans: {
+        Row: {
+          id: string;
+          name: string;
+          price_usd_cents: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          id: string;
+          name: string;
+          price_usd_cents: number;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          price_usd_cents?: number;
+        };
+        Relationships: [];
+      };
+      sale_items: {
+        Row: {
+          id: string;
+          item_id: string | null;
+          line_cost_minor: number | null;
+          line_total_minor: number | null;
+          name: string;
+          qty: number;
+          sale_id: string;
+          shop_id: string;
+          unit_cost_minor: number;
+          unit_price_minor: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: string;
+          item_id?: string | null;
+          line_cost_minor?: never;
+          line_total_minor?: never;
+          name: string;
+          qty: number;
+          sale_id: string;
+          shop_id: string;
+          unit_cost_minor?: number;
+          unit_price_minor: number;
+        };
+        Update: {
+          id?: string;
+          item_id?: string | null;
+          line_cost_minor?: never;
+          line_total_minor?: never;
+          name?: string;
+          qty?: number;
+          sale_id?: string;
+          shop_id?: string;
+          unit_cost_minor?: number;
+          unit_price_minor?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "sale_items_shop_id_item_id_fkey";
+            columns: ["shop_id", "item_id"];
+            isOneToOne: false;
+            referencedRelation: "items";
+            referencedColumns: ["shop_id", "id"];
+          },
+          {
+            foreignKeyName: "sale_items_shop_id_sale_id_fkey";
+            columns: ["shop_id", "sale_id"];
+            isOneToOne: false;
+            referencedRelation: "sales";
+            referencedColumns: ["shop_id", "id"];
+          },
+        ];
+      };
+      sales: {
+        Row: {
+          business_date: string | null;
+          change_currency: string | null;
+          change_minor: number;
+          created_at: string;
+          created_by: string | null;
+          currency: string;
+          currency_paid: string | null;
+          exchange_rate: number;
+          id: string;
+          note: string | null;
+          paid_minor: number | null;
+          payment_method: string;
+          refund_business_date: string | null;
+          refund_reason: string | null;
+          refund_restocked: boolean | null;
+          refunded_at: string | null;
+          shop_id: string;
+          status: string;
+          total_minor: number;
+          void_reason: string | null;
+          voided_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          business_date?: never;
+          change_currency?: string | null;
+          change_minor?: number;
+          created_at?: string;
+          created_by?: string | null;
+          currency: string;
+          currency_paid?: string | null;
+          exchange_rate: number;
+          id: string;
+          note?: string | null;
+          paid_minor?: number | null;
+          payment_method?: string;
+          refund_business_date?: never;
+          refund_reason?: string | null;
+          refund_restocked?: boolean | null;
+          refunded_at?: string | null;
+          shop_id: string;
+          status?: string;
+          total_minor: number;
+          void_reason?: string | null;
+          voided_at?: string | null;
+        };
+        Update: {
+          business_date?: never;
+          change_currency?: string | null;
+          change_minor?: number;
+          created_at?: string;
+          created_by?: string | null;
+          currency?: string;
+          currency_paid?: string | null;
+          exchange_rate?: number;
+          id?: string;
+          note?: string | null;
+          paid_minor?: number | null;
+          payment_method?: string;
+          refund_business_date?: never;
+          refund_reason?: string | null;
+          refund_restocked?: boolean | null;
+          refunded_at?: string | null;
+          shop_id?: string;
+          status?: string;
+          total_minor?: number;
+          void_reason?: string | null;
+          voided_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "sales_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "app_users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "sales_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      shop_members: {
+        Row: {
+          joined_at: string;
+          role: string;
+          shop_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          joined_at?: string;
+          role?: string;
+          shop_id: string;
+          user_id: string;
+        };
+        Update: {
+          joined_at?: string;
+          role?: string;
+          shop_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "shop_members_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "shop_members_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "app_users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      shops: {
+        Row: {
+          created_at: string;
+          default_exchange_rate: number;
+          id: string;
+          join_code: string;
+          name: string;
+          owner_id: string;
+          plan: string;
+          plan_expires_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          default_exchange_rate?: number;
+          id?: string;
+          join_code?: string;
+          name: string;
+          owner_id: string;
+          plan?: string;
+          plan_expires_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          default_exchange_rate?: number;
+          id?: string;
+          join_code?: string;
+          name?: string;
+          owner_id?: string;
+          plan?: string;
+          plan_expires_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "shops_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "app_users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "shops_plan_fkey";
+            columns: ["plan"];
+            isOneToOne: false;
+            referencedRelation: "plans";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      stock_movements: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          delta: number;
+          id: number;
+          item_id: string;
+          reason: string;
+          sale_id: string | null;
+          shop_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          delta: number;
+          id?: never;
+          item_id: string;
+          reason: string;
+          sale_id?: string | null;
+          shop_id: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          delta?: number;
+          id?: never;
+          item_id?: string;
+          reason?: string;
+          sale_id?: string | null;
+          shop_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "stock_movements_shop_id_item_id_fkey";
+            columns: ["shop_id", "item_id"];
+            isOneToOne: false;
+            referencedRelation: "items";
+            referencedColumns: ["shop_id", "id"];
+          },
+          {
+            foreignKeyName: "stock_movements_shop_id_sale_id_fkey";
+            columns: ["shop_id", "sale_id"];
+            isOneToOne: false;
+            referencedRelation: "sales";
+            referencedColumns: ["shop_id", "id"];
+          },
+        ];
+      };
+    };
+    Views: {
+      [_ in never]: never;
+    };
+    Functions: {
+      assert_member: { Args: { p_shop_id: string }; Returns: string };
+      close_day: {
+        Args: {
+          p_counted_khr_minor: number;
+          p_counted_usd_minor: number;
+          p_date: string;
+          p_note?: string;
+          p_shop_id: string;
+        };
+        Returns: {
+          business_date: string;
+          closed_at: string;
+          closed_by: string | null;
+          counted_khr_minor: number;
+          counted_usd_minor: number;
+          diff_khr_minor: number | null;
+          diff_usd_minor: number | null;
+          expected_khr_minor: number;
+          expected_usd_minor: number;
+          id: string;
+          note: string | null;
+          shop_id: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "cash_closings";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      convert_minor: {
+        Args: { p_amount: number; p_from: string; p_rate: number; p_to: string };
+        Returns: number;
+      };
+      create_sale: {
+        Args: {
+          p_change_currency?: string;
+          p_change_minor?: number;
+          p_created_at?: string;
+          p_currency: string;
+          p_currency_paid?: string;
+          p_exchange_rate: number;
+          p_id: string;
+          p_lines: Json;
+          p_note?: string;
+          p_paid_minor?: number;
+          p_payment_method: string;
+          p_shop_id: string;
+        };
+        Returns: {
+          business_date: string | null;
+          change_currency: string | null;
+          change_minor: number;
+          created_at: string;
+          created_by: string | null;
+          currency: string;
+          currency_paid: string | null;
+          exchange_rate: number;
+          id: string;
+          note: string | null;
+          paid_minor: number | null;
+          payment_method: string;
+          refund_business_date: string | null;
+          refund_reason: string | null;
+          refund_restocked: boolean | null;
+          refunded_at: string | null;
+          shop_id: string;
+          status: string;
+          total_minor: number;
+          void_reason: string | null;
+          voided_at: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "sales";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      create_shop: {
+        Args: { p_exchange_rate?: number; p_name: string; p_user_id: string };
+        Returns: {
+          created_at: string;
+          default_exchange_rate: number;
+          id: string;
+          join_code: string;
+          name: string;
+          owner_id: string;
+          plan: string;
+          plan_expires_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "shops";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      daily_summary: {
+        Args: { p_date: string; p_shop_id: string };
+        Returns: {
+          cost_minor: number;
+          currency: string;
+          gross_minor: number;
+          profit_minor: number;
+          refunds_minor: number;
+          sales_count: number;
+        }[];
+      };
+      daily_top_items: {
+        Args: { p_date: string; p_limit?: number; p_shop_id: string };
+        Returns: {
+          name: string;
+          qty: number;
+        }[];
+      };
+      effective_plan: { Args: { p_shop_id: string }; Returns: string };
+      expected_cash: {
+        Args: { p_date: string; p_shop_id: string };
+        Returns: {
+          currency: string;
+          expected_minor: number;
+        }[];
+      };
+      find_app_user: { Args: { p_telegram_id: number }; Returns: string };
+      is_shop_member: { Args: { p_shop_id: string }; Returns: boolean };
+      join_shop: {
+        Args: { p_join_code: string; p_user_id: string };
+        Returns: {
+          created_at: string;
+          default_exchange_rate: number;
+          id: string;
+          join_code: string;
+          name: string;
+          owner_id: string;
+          plan: string;
+          plan_expires_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "shops";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      low_stock_items: {
+        Args: { p_limit?: number; p_shop_id: string };
+        Returns: {
+          item_id: string;
+          low_stock_threshold: number;
+          name: string;
+          stock_qty: number;
+        }[];
+      };
+      nightly_report_payload: { Args: { p_date?: string }; Returns: Json };
+      refund_sale: {
+        Args: { p_reason?: string; p_restock?: boolean; p_sale_id: string };
+        Returns: {
+          business_date: string | null;
+          change_currency: string | null;
+          change_minor: number;
+          created_at: string;
+          created_by: string | null;
+          currency: string;
+          currency_paid: string | null;
+          exchange_rate: number;
+          id: string;
+          note: string | null;
+          paid_minor: number | null;
+          payment_method: string;
+          refund_business_date: string | null;
+          refund_reason: string | null;
+          refund_restocked: boolean | null;
+          refunded_at: string | null;
+          shop_id: string;
+          status: string;
+          total_minor: number;
+          void_reason: string | null;
+          voided_at: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "sales";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      restock_sale: { Args: { p_reason: string; p_sale_id: string }; Returns: undefined };
+      telegram_login: {
+        Args: {
+          p_first_name: string;
+          p_language_code: string;
+          p_telegram_id: number;
+          p_user_id?: string;
+          p_username: string;
+        };
+        Returns: Json;
+      };
+      void_sale: {
+        Args: { p_reason?: string; p_sale_id: string };
+        Returns: {
+          business_date: string | null;
+          change_currency: string | null;
+          change_minor: number;
+          created_at: string;
+          created_by: string | null;
+          currency: string;
+          currency_paid: string | null;
+          exchange_rate: number;
+          id: string;
+          note: string | null;
+          paid_minor: number | null;
+          payment_method: string;
+          refund_business_date: string | null;
+          refund_reason: string | null;
+          refund_restocked: boolean | null;
+          refunded_at: string | null;
+          shop_id: string;
+          status: string;
+          total_minor: number;
+          void_reason: string | null;
+          voided_at: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "sales";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+    };
+    Enums: {
+      [_ in never]: never;
+    };
+    CompositeTypes: {
+      [_ in never]: never;
+    };
+  };
+};
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">;
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">];
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R;
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R;
+      }
+      ? R
+      : never
+    : never;
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I;
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I;
+      }
+      ? I
+      : never
+    : never;
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U;
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U;
+      }
+      ? U
+      : never
+    : never;
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never;
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never;
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const;
