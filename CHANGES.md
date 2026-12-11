@@ -79,3 +79,14 @@ The migrations applied cleanly on the first run (no SQL errors). Bugs were in my
 - **Known gap.** If the owner taps Confirm in the chat and also saves in the app, two sales can exist (different stores). The app warns by toast when the entry was already `confirmed`.
 - Payment is not pre-selected in the app (its payment type has no "other").
 - Edit with a non-empty cart aborts with a toast. Khmer toast strings are developer-written; need native review.
+
+
+## Admin dashboard (separate app)
+
+- **Separate app** in `admin/` with its own build (`npm run admin:dev` on :5174, `npm run admin:build` -> `admin/dist`, `npm run admin:typecheck`). It is not part of the Mini App bundle or the Railway image's served files. Deploy `admin/dist` anywhere static (build with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; anon key only, never the service key).
+- **Access:** Supabase email + password. A user is an admin only if listed in `admin_users` (migration `…000009`). Add one by hand (SQL editor / service role): create the user in Supabase Auth, then `insert into admin_users (user_id) values ('<auth user id>');`. No self-signup path.
+- **No table access for admins.** The app only calls `admin_*` security-definer functions; each starts with `assert_admin()` (error `not_admin`). `admin_users` and `admin_audit` are unreadable by the API roles.
+- **First version scope (assumed, you did not choose):** list shops with 30-day sales (USD and KHR kept separate), voice accuracy, a voice on/off switch, recent voice entries with transcripts, and an audit log. Read-only for money: sales are summed, never edited. The only write is `voice_enabled`, which is written to `admin_audit`. Item/alias editing is not included.
+- **Admins see every shop's data** including voice transcripts (text only, audio is never stored). Treat admin accounts as privileged; enable MFA on them in Supabase.
+- Sales totals use `business_date` in Asia/Phnom_Penh, last 30 days, status `completed` only (voided and refunded excluded).
+- The Mini App's own sales live in its separate server store, so shops that sell only through the Mini App show 0 sales here until that data is in Supabase.

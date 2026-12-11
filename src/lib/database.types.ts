@@ -3,6 +3,50 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      admin_audit: {
+        Row: {
+          action: string;
+          admin_id: string;
+          created_at: string;
+          detail: NonNullable<Json>;
+          id: number;
+          shop_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          admin_id: string;
+          created_at?: string;
+          detail?: NonNullable<Json>;
+          id?: never;
+          shop_id?: string | null;
+        };
+        Update: {
+          action?: string;
+          admin_id?: string;
+          created_at?: string;
+          detail?: NonNullable<Json>;
+          id?: never;
+          shop_id?: string | null;
+        };
+        Relationships: [];
+      };
+      admin_users: {
+        Row: {
+          created_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       app_users: {
         Row: {
           created_at: string;
@@ -538,6 +582,55 @@ export type Database = {
       };
     };
     Functions: {
+      admin_audit_log: {
+        Args: { p_limit?: number };
+        Returns: {
+          action: string;
+          admin_id: string;
+          created_at: string;
+          detail: Json;
+          id: number;
+          shop_id: string;
+        }[];
+      };
+      admin_set_voice_enabled: {
+        Args: { p_enabled: boolean; p_shop_id: string };
+        Returns: boolean;
+      };
+      admin_shops: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          created_at: string;
+          khr_minor_30d: number;
+          members: number;
+          name: string;
+          plan: string;
+          sales_30d: number;
+          shop_id: string;
+          usd_minor_30d: number;
+          voice_accuracy: number;
+          voice_completed: number;
+          voice_enabled: boolean;
+          voice_total: number;
+          voice_uncorrected: number;
+        }[];
+      };
+      admin_voice_entries: {
+        Args: { p_limit?: number; p_shop_id?: string };
+        Returns: {
+          audio_ms: number;
+          created_at: string;
+          id: string;
+          shop_id: string;
+          shop_name: string;
+          status: string;
+          stt_provider: string;
+          transcript: string;
+          unmatched: Json;
+          was_corrected: boolean;
+        }[];
+      };
+      assert_admin: { Args: Record<PropertyKey, never>; Returns: string };
       assert_member: { Args: { p_shop_id: string }; Returns: string };
       close_day: {
         Args: {
@@ -664,6 +757,7 @@ export type Database = {
         }[];
       };
       find_app_user: { Args: { p_telegram_id: number }; Returns: string };
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_shop_member: { Args: { p_shop_id: string }; Returns: boolean };
       join_shop: {
         Args: { p_join_code: string; p_user_id: string };

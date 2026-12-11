@@ -176,3 +176,14 @@ It prints a table and writes `benchmark-results.md`: word/char accuracy, % exact
 
 **Tests:** `npm run test:ts` (parser, STT adapters, bot flow, benchmark scoring) and `npm run test:sql` (RLS and view math in `supabase/tests/08_voice.test.sql`).
 
+
+
+## Admin dashboard
+
+Separate app in `admin/` for operating the backend (shops, voice on/off, voice accuracy and transcripts, audit log). Run `npm run admin:dev` (http://127.0.0.1:5174) or build with `npm run admin:build` and host `admin/dist`. Needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Sign in with a Supabase Auth user that has been added to `admin_users`:
+
+```sql
+insert into admin_users (user_id) values ('<auth.users id>');
+```
+
+See CHANGES.md for scope and security notes.

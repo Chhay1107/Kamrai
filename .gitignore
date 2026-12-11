@@ -7,3 +7,5 @@
 *.tsbuildinfo
 .DS_Store
 /tmp/
+/admin/dist/
+/supabase/.temp/

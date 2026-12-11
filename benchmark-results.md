@@ -1,6 +1,6 @@
 # Voice entry benchmark
 
-Run: 2026-12-11T02:21:00.625Z  ·  recordings: 5  ·  rule: at least 90% of sales exact or fixable with one tap
+Run: 2026-12-11T02:45:33.604Z  ·  recordings: 5  ·  rule: at least 90% of sales exact or fixable with one tap
 
 > **TEXT-ONLY run.** The transcripts are the reference sentences, so speech recognition is NOT measured. This is the parser's upper bound and **not** evidence that voice entry should ship. Record real shop-owner audio and rerun with `--providers`.
 

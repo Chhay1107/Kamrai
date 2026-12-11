@@ -15,7 +15,10 @@
     "test:all": "npm run test:sql && npm run test:ts && npm test",
     "types:gen": "supabase gen types typescript --db-url \"$DATABASE_URL\" --schema public > src/lib/database.types.ts",
     "voice:bot": "node --env-file=.env src/voice/run.ts",
-    "benchmark:voice": "node --env-file-if-exists=.env scripts/benchmark-voice.ts"
+    "benchmark:voice": "node --env-file-if-exists=.env scripts/benchmark-voice.ts",
+    "admin:dev": "vite --config admin/vite.config.ts",
+    "admin:build": "vite build --config admin/vite.config.ts",
+    "admin:typecheck": "tsc -p admin/tsconfig.json"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
