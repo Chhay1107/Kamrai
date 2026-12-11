@@ -18,7 +18,8 @@
     "benchmark:voice": "node --env-file-if-exists=.env scripts/benchmark-voice.ts",
     "admin:dev": "vite --config admin/vite.config.ts",
     "admin:build": "vite build --config admin/vite.config.ts",
-    "admin:typecheck": "tsc -p admin/tsconfig.json"
+    "admin:typecheck": "tsc -p admin/tsconfig.json",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
@@ -30,6 +31,7 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

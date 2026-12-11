@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { getMiniApp, miniAppRequest, signInMiniApp, readPending, clearPending, exportPending,
   MiniAppError, type MiniAppBootstrap, type MiniAppLogin } from '../services/miniapp';
 import { Button, FormField } from './ui';
+import { applyHandoff, clearHandoff, readHandoff } from '../onboarding/handoff';
 
 export function MiniAppGate({ children }: { children: (account?: MiniAppBootstrap) => ReactNode }) {
   const [account, setAccount] = useState<MiniAppBootstrap>();
@@ -15,7 +16,13 @@ export function MiniAppGate({ children }: { children: (account?: MiniAppBootstra
   const finish = (result: MiniAppLogin) => {
     const draft = readPending(result.owner.id);
     if (draft?.pending && draft.revision !== result.revision) { setPendingAccount(result); setMode('conflict'); return; }
-    setAccount({ ...result, initialCloudState: result.state, state: draft?.pending ? draft.state : result.state });
+    // just finished the new onboarding and this Mini App shop is still empty: start it with the shop, currency,
+    // language and starter items the owner just set up (the pending-draft case above is left untouched)
+    const handoff = readHandoff();
+    const base = draft?.pending ? draft.state : result.state;
+    const state = handoff && !base.shop.onboardingComplete ? applyHandoff(base, handoff) : base;
+    if (handoff) clearHandoff();
+    setAccount({ ...result, initialCloudState: result.state, state });
   };
   useEffect(() => {
     let disposed = false;

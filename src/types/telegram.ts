@@ -1,6 +1,21 @@
 export interface TelegramWebApp {
   initData: string;
-  initDataUnsafe: { user?: { allows_write_to_pm?: boolean } };
+  initDataUnsafe: { user?: { allows_write_to_pm?: boolean; language_code?: string }; start_param?: string };
+  themeParams?: Record<string, string>;
+  colorScheme?: 'light' | 'dark';
+  close?(): void;
+  onEvent?(event: string, cb: () => void): void;
+  offEvent?(event: string, cb: () => void): void;
+  HapticFeedback?: {
+    impactOccurred(style: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft'): void;
+    notificationOccurred(type: 'error' | 'success' | 'warning'): void;
+    selectionChanged(): void;
+  };
+  MainButton?: {
+    setText(text: string): void; show(): void; hide(): void; enable(): void; disable(): void;
+    showProgress(leaveActive?: boolean): void; hideProgress(): void;
+    onClick(cb: () => void): void; offClick(cb: () => void): void;
+  };
   version: string;
   ready(): void;
   expand(): void;

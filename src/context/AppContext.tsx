@@ -28,6 +28,7 @@ import { useTelegram } from '../hooks/useTelegram';
 import { useShopSync } from '../hooks/useShopSync';
 import type { MiniAppBootstrap } from '../services/miniapp';
 import { draftMatchesSale, resolveVoiceEntry, type VoiceCartDraft } from '../services/voice';
+import { openSellOnce } from '../onboarding/handoff';
 
 const STORAGE_KEY = 'kamrai_prototype_v1';
 
@@ -161,7 +162,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
     expenses: persisted.expenses, telegram: persisted.telegram });
 
   const [{ screen, screenHistory }, setNavigation] = useState<{ screen: ScreenId; screenHistory: ScreenId[] }>(() => ({
-    screen: persisted.shop.onboardingComplete ? 'home' : 'welcome', screenHistory: [],
+    screen: persisted.shop.onboardingComplete ? (openSellOnce() ? 'pos' : 'home') : 'welcome', screenHistory: [],
   }));
 
   const [selectedSaleId, setSelectedSaleId] = useState<string | null>(null);

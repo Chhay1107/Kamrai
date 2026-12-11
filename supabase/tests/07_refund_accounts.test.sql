@@ -28,14 +28,17 @@ select tap.is((select count(*)::int from public.sales), 2, 'refunded sales are s
 -- ---- telegram_login / create_shop / join_shop (service role)
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000c1', 'c@test');
 set local role service_role;
-select tap.is((public.telegram_login(2001, 'Chan', 'chan', 'km-KH', '00000000-0000-0000-0000-0000000000c1')->>'is_new')::boolean, true, 'telegram_login creates a new user');
+select tap.is((public.complete_consent(2001, 'Chan', 'chan', 'km-KH', '00000000-0000-0000-0000-0000000000c1')->>'is_new')::boolean, true, 'complete_consent creates a new user (after Agree)');
+select tap.ok((select consent_at is not null from public.app_users where telegram_id = 2001), 'consent_at saved');
 select tap.is((select language from public.app_users where telegram_id = 2001), 'km', 'km language code -> km');
 select tap.is((public.telegram_login(2001, 'Chan N', 'chann', 'en', null)->>'user_id')::uuid, '00000000-0000-0000-0000-0000000000c1'::uuid, 'second login finds the same user (no new id needed)');
 select tap.is((select language from public.app_users where telegram_id = 2001), 'km', 'later login does not overwrite the chosen language');
 select tap.is((select first_name from public.app_users where telegram_id = 2001), 'Chan N', 'profile name refreshed on login');
 select tap.is(public.find_app_user(2001), '00000000-0000-0000-0000-0000000000c1'::uuid, 'find_app_user');
 select tap.is(public.find_app_user(999999), null::uuid, 'find_app_user unknown -> null');
-select tap.throws($$select public.telegram_login(3001, 'X', null, 'en', null)$$, 'user_id_required', 'new user without an auth id is refused');
+select tap.throws($$select public.complete_consent(3001, 'X', null, 'en', null)$$, 'user_id_required', 'new user without an auth id is refused');
+select tap.throws($$select public.telegram_login(3001, 'X', null, 'en', gen_random_uuid())$$, 'consent_required', 'telegram_login never creates an account');
+select tap.is((select count(*)::int from public.app_users where telegram_id = 3001), 0, 'no app_users row without consent');
 
 select tap.is((select count(*)::int from (select public.create_shop('00000000-0000-0000-0000-0000000000c1', '  Chan Store  ', 4050)) q), 1, 'create_shop works');
 select tap.is((select name from public.shops where owner_id = '00000000-0000-0000-0000-0000000000c1'), 'Chan Store', 'shop name trimmed');
@@ -49,7 +52,7 @@ select tap.is(public.effective_plan((select id from public.shops where owner_id 
 
 select tap.is((select (public.join_shop('00000000-0000-0000-0000-0000000000b1', upper((select join_code from public.shops where id = '00000000-0000-0000-0000-0000000000a2')))).name), 'Shop A', 'join_shop by code (case-insensitive)');
 select tap.is((select role from public.shop_members where user_id = '00000000-0000-0000-0000-0000000000b1' and shop_id = '00000000-0000-0000-0000-0000000000a2'), 'staff', 'joiner is staff');
-select tap.ok(public.join_shop('00000000-0000-0000-0000-0000000000b1', (select join_code from public.shops where id = '00000000-0000-0000-0000-0000000000a2')) is not null, 'joining twice is harmless');
+select tap.ok((public.join_shop('00000000-0000-0000-0000-0000000000b1', (select join_code from public.shops where id = '00000000-0000-0000-0000-0000000000a2'))).id is not null, 'joining twice is harmless');
 select tap.throws($$select public.join_shop('00000000-0000-0000-0000-0000000000b1', 'nope')$$, 'invalid_join_code', 'bad code rejected');
 reset role;
 -- the new staff member can now see shop A (membership is what RLS keys on)

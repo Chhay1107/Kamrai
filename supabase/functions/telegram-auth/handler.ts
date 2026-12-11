@@ -4,9 +4,17 @@ import { verifyInitData } from '../_shared/telegram.ts';
 
 const TOKEN_TTL_SECONDS = 60 * 60;
 
-interface LoginResult { user_id: string; is_new: boolean; language: string; shop_ids: string[] }
+interface LoginResult { user_id: string; is_new: boolean; language: string; consented: boolean; shop_ids: string[] }
 
-/** POST { initData } -> { access_token, expires_in, user, shop_ids }. */
+type Action = 'login' | 'consent' | 'decline';
+
+/**
+ * POST { initData, action? } -> session.
+ *   login   (default) known user  -> { access_token, ..., consented }
+ *                     unknown user -> { consent_required: true, language }   NOTHING is created, no token
+ *   consent           the owner tapped Agree: creates the auth user + app_users (consent_at) -> { access_token, ... }
+ *   decline           the owner tapped Not now: records one anonymous 'consent_declined' event, nothing else
+ */
 export async function handleTelegramAuth(
   req: Request,
   env: Env,
@@ -24,10 +32,13 @@ export async function handleTelegramAuth(
   }
 
   let initData: unknown;
-  try { initData = (await req.json())?.initData; } catch { return json({ error: 'bad_request' }, 400); }
+  let action: unknown;
+  try { const body = await req.json(); initData = body?.initData; action = body?.action ?? 'login'; } catch { return json({ error: 'bad_request' }, 400); }
   if (typeof initData !== 'string' || initData.length === 0 || initData.length > 4096) {
     return json({ error: 'bad_request' }, 400);
   }
+  if (action !== 'login' && action !== 'consent' && action !== 'decline') return json({ error: 'bad_request' }, 400);
+  const act: Action = action;
 
   const maxAge = Number(env.INIT_DATA_MAX_AGE_SECONDS) || 24 * 60 * 60;
   const verified = await verifyInitData(initData, botToken, { nowMs, maxAgeSeconds: maxAge });
@@ -37,10 +48,21 @@ export async function handleTelegramAuth(
   const tg = verified.user;
 
   try {
+    if (act === 'decline') {
+      await rpc(env, fetchImpl, 'log_anonymous_event', { p_name: 'consent_declined' });
+      return json({ ok: true });
+    }
+
     // 1. existing user?
     let userId = await rpc<string | null>(env, fetchImpl, 'find_app_user', { p_telegram_id: tg.id });
 
-    // 2. first login: create the auth user (email is a placeholder, never used to sign in)
+    // 1b. unknown user who has not agreed yet: create nothing, hand out nothing
+    if (!userId && act !== 'consent') {
+      const lang = String(tg.language_code ?? '').toLowerCase().startsWith('km') ? 'km' : 'en';
+      return json({ consent_required: true, language: lang });
+    }
+
+    // 2. consent given: create the auth user (email is a placeholder, never used to sign in)
     if (!userId) {
       const res = await fetchImpl(`${env.SUPABASE_URL}/auth/v1/admin/users`, {
         method: 'POST',
@@ -64,8 +86,9 @@ export async function handleTelegramAuth(
       if (!userId) throw new Error(`could not create auth user (${res.status})`);
     }
 
-    // 3. upsert the app_users row (idempotent) and read shops/language
-    const login = await rpc<LoginResult>(env, fetchImpl, 'telegram_login', {
+    // 3. consent -> complete_consent (creates / finds the app_users row, sets consent_at once);
+    //    plain login of a known user -> telegram_login (refreshes the profile name)
+    const login = await rpc<LoginResult>(env, fetchImpl, act === 'consent' ? 'complete_consent' : 'telegram_login', {
       p_telegram_id: tg.id,
       p_first_name: tg.first_name ?? null,
       p_username: tg.username ?? null,
@@ -93,6 +116,7 @@ export async function handleTelegramAuth(
       expires_at: exp,
       user: { id: login.user_id, telegram_id: tg.id, first_name: tg.first_name ?? null, language: login.language },
       is_new: login.is_new,
+      consented: login.consented,
       shop_ids: login.shop_ids,
     });
   } catch (err) {

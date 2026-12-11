@@ -90,3 +90,13 @@ The migrations applied cleanly on the first run (no SQL errors). Bugs were in my
 - **Admins see every shop's data** including voice transcripts (text only, audio is never stored). Treat admin accounts as privileged; enable MFA on them in Supabase.
 - Sales totals use `business_date` in Asia/Phnom_Penh, last 30 days, status `completed` only (voided and refunded excluded).
 - The Mini App's own sales live in its separate server store, so shops that sell only through the Mini App show 0 sales here until that data is in Supabase.
+
+
+## Onboarding flow
+
+- **Consent gate changed `telegram-auth`.** An unknown Telegram user now gets `{consent_required: true}` and nothing is created; `action: 'consent'` creates the account (`app_users.consent_at`) and returns the token; `action: 'decline'` only logs an anonymous `consent_declined`. **Redeploy the function** and run `db push --remote` for migration `…000010`. Old SQL test 07 was rewritten to create users via `complete_consent`.
+- **Two stores again.** The new onboarding writes to Supabase; the Mini App sell screen still uses its own server store. After onboarding, shop name, type, currency, language and starter items are handed over via `localStorage` and applied once to the empty Mini App shop (`handoff.ts`), then it opens on Sell. Items match by name, USD cents become dollars.
+- **Assumptions (you did not choose):** shop types map to Mini App types drinks_food->food, accessories_goods->clothing, general->grocery; starter prices are guesses (USD and KHR); exchange rate 4000; practice sale uses payment `other`, note `practice`, is voided on Continue (and swept by `complete_onboarding`); minimum 3 items; report hour defaults to 21 (Phnom Penh), choices 1-23; invite link bot defaults to `kamrAibot` unless `VITE_TELEGRAM_BOT_USERNAME` is set; staff steps are Welcome, Consent, Join (3).
+- **Existing shops** are backfilled as onboarded. New shops start on `free` and become `plus` for 30 days only when onboarding completes.
+- **Khmer text is developer-written** (marked `TODO(native-review)`); needs a native speaker.
+- **Not verified:** real Telegram iOS/Android (MainButton/BackButton/haptics/theme, keyboard overlap), real Supabase project behavior of the new migration and function, real Khmer rendering on low-end phones.

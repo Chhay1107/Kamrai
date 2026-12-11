@@ -72,28 +72,42 @@ function fakeSupabase(existingUserId: string | null) {
     if (url.endsWith('/rpc/find_app_user')) return Response.json(existingUserId);
     if (url.endsWith('/auth/v1/admin/users')) return Response.json({ id: 'new-auth-user-id' });
     if (url.endsWith('/rpc/telegram_login')) {
-      return Response.json({ user_id: body.p_user_id, is_new: existingUserId === null, language: 'km', shop_ids: ['s1'] });
+      return Response.json({ user_id: body.p_user_id, is_new: false, language: 'km', consented: true, shop_ids: ['s1'] });
     }
+    if (url.endsWith('/rpc/complete_consent')) {
+      return Response.json({ user_id: body.p_user_id, is_new: existingUserId === null, language: 'km', consented: true, shop_ids: [] });
+    }
+    if (url.endsWith('/rpc/log_anonymous_event')) return Response.json(null);
     return new Response('unexpected ' + url, { status: 500 });
   };
   return { fetchImpl, calls };
 }
-const post = (initData: unknown) => new Request('http://fn.test/telegram-auth', { method: 'POST', body: JSON.stringify({ initData }) });
+const post = (initData: unknown, action?: string) => new Request('http://fn.test/telegram-auth', { method: 'POST', body: JSON.stringify({ initData, ...(action ? { action } : {}) }) });
 
 function decodeJwt(t: string) {
   const [h, p, s] = t.split('.');
   return { header: JSON.parse(Buffer.from(h, 'base64url').toString()), payload: JSON.parse(Buffer.from(p, 'base64url').toString()), sig: s, signed: `${h}.${p}` };
 }
 
-test('handler: valid initData for a NEW user creates the account and returns a verifiable JWT', async () => {
+test('handler: NEW user who has not agreed: nothing is created and no token is issued', async () => {
   const sb = fakeSupabase(null);
   const res = await handleTelegramAuth(post(signedInitData(fresh())), env, sb.fetchImpl, NOW);
   assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { consent_required: true, language: 'km' });
+  assert.deepEqual(sb.calls.map((c) => c.url.split('/').pop()), ['find_app_user'], 'only a lookup happened');
+});
+
+test('handler: after Agree the account is created and a verifiable JWT returned', async () => {
+  const sb = fakeSupabase(null);
+  const res = await handleTelegramAuth(post(signedInitData(fresh()), 'consent'), env, sb.fetchImpl, NOW);
+  assert.equal(res.status, 200);
   const out = await res.json() as any;
   assert.equal(out.is_new, true);
+  assert.equal(out.consented, true);
   assert.equal(out.user.id, 'new-auth-user-id');
   assert.ok(sb.calls.some((c) => c.url.endsWith('/auth/v1/admin/users')), 'auth user created');
-  assert.equal(sb.calls.find((c) => c.url.endsWith('/rpc/telegram_login'))!.body.p_telegram_id, 424242);
+  assert.equal(sb.calls.find((c) => c.url.endsWith('/rpc/complete_consent'))!.body.p_telegram_id, 424242);
+  assert.ok(!sb.calls.some((c) => c.url.endsWith('/rpc/telegram_login')), 'consent does not go through plain login');
 
   const jwt = decodeJwt(out.access_token);
   assert.equal(jwt.header.alg, 'HS256');
@@ -105,6 +119,22 @@ test('handler: valid initData for a NEW user creates the account and returns a v
   assert.equal(jwt.sig, expected, 'JWT signature verifies with the project secret');
 });
 
+test('handler: Not now records one anonymous event and creates nothing', async () => {
+  const sb = fakeSupabase(null);
+  const res = await handleTelegramAuth(post(signedInitData(fresh()), 'decline'), env, sb.fetchImpl, NOW);
+  assert.deepEqual(await res.json(), { ok: true });
+  assert.deepEqual(sb.calls.map((c) => c.url.split('/').pop()), ['log_anonymous_event']);
+  assert.deepEqual(sb.calls[0].body, { p_name: 'consent_declined' }, 'no telegram id or name is sent');
+});
+
+test('handler: Agree twice (retry) and unknown actions', async () => {
+  const sb = fakeSupabase('existing-user-id');
+  const out = await (await handleTelegramAuth(post(signedInitData(fresh()), 'consent'), env, sb.fetchImpl, NOW)).json() as any;
+  assert.equal(out.user.id, 'existing-user-id');
+  assert.ok(!sb.calls.some((c) => c.url.endsWith('/auth/v1/admin/users')), 'no second auth user');
+  assert.equal((await handleTelegramAuth(post(signedInitData(fresh()), 'drop'), env, sb.fetchImpl, NOW)).status, 400);
+});
+
 test('handler: existing user is found, no auth user is created', async () => {
   const sb = fakeSupabase('existing-user-id');
   const res = await handleTelegramAuth(post(signedInitData(fresh())), env, sb.fetchImpl, NOW);
@@ -112,6 +142,7 @@ test('handler: existing user is found, no auth user is created', async () => {
   assert.equal(res.status, 200);
   assert.equal(out.user.id, 'existing-user-id');
   assert.equal(out.is_new, false);
+  assert.equal(out.consented, true);
   assert.ok(!sb.calls.some((c) => c.url.endsWith('/auth/v1/admin/users')));
 });
 

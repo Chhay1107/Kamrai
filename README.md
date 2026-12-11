@@ -187,3 +187,28 @@ insert into admin_users (user_id) values ('<auth.users id>');
 ```
 
 See CHANGES.md for scope and security notes.
+
+
+## Onboarding
+
+First-run flow for a new shop owner, inside the Telegram Mini App: Welcome, Consent, Shop basics, Starter items, Practice sale, Report preview, Done (7 steps; staff who join by invite see 3). It is **off by default**; set `VITE_ONBOARDING=on` (plus `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY`) and rebuild. Outside Telegram, or without those variables, the existing Mini App flow runs unchanged.
+
+- **Rules.** Login is Telegram only (`telegram-auth` verifies `initData` on the server). No account, shop or member row exists until the owner taps **Agree** (`consent_at` saved); **Not now** keeps nothing. Shops and memberships are created only by security-definer SQL functions. Money is integer minor units (USD cents, KHR riel). The trial is `plan='plus'`, `plan_expires_at = now + 30 days`.
+- **Code.** `src/onboarding/` (`steps.ts` state machine, `OnboardingApp.tsx` controller, `screens.tsx`, `translations.ts` Khmer+English in one file, `templates.json`, `api.ts`, `events.ts`, `handoff.ts`); SQL in `supabase/migrations/20260101000010_onboarding.sql`; Edge Function change in `supabase/functions/telegram-auth`.
+- **Resume.** Progress is saved server-side (`save_onboarding_progress`) and drafts locally; closing at step 4 and reopening returns to step 4 with the typed items, on any phone.
+- **Staff invite.** Owner taps "Invite staff" on the last step and shares a one-time link (`startapp=staff_<token>`, 7 days, single use, role cashier). Staff must consent first and never create a shop.
+- **Events** go to the `events` table (allow-listed names and prop keys only; never customer names, phones or message text).
+
+### Test it locally (mocked Telegram)
+
+```bash
+npm run test:sql        # database rules (scratch Postgres, no cloud needed)
+npm run test:ts         # state machine, translations, api, handoff, telegram-auth
+npm run test:e2e        # Playwright, phone viewport, English + Khmer, mocked Telegram + backend
+```
+
+`test:e2e` starts Vite itself, uses the Google Chrome installed on the machine, injects a fake `window.Telegram.WebApp` (visible `#tg-main-button` / `#tg-back-button`) and mocks the Supabase calls (`e2e/mock.ts`). To click through by hand, run it with `--headed` and `PWDEBUG=1`.
+
+### Add a shop template
+
+Edit `src/onboarding/templates.json`: add a type key (also add it to `ShopType` in `src/onboarding/handoff.ts`, the SQL check in `create_shop`, and `typeXxx` labels in `translations.ts`), with about 8 items each having `key`, `en`, `km`, `price` (`USD` in cents, `KHR` in riel) and `visual`. Khmer names marked in `_todo` need native review. `npm run test:ts` checks that both languages have the same keys.

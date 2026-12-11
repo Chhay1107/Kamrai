@@ -49,6 +49,7 @@ export type Database = {
       };
       app_users: {
         Row: {
+          consent_at: string | null;
           created_at: string;
           first_name: string | null;
           id: string;
@@ -58,6 +59,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          consent_at?: string | null;
           created_at?: string;
           first_name?: string | null;
           id: string;
@@ -66,6 +68,7 @@ export type Database = {
           username?: string | null;
         };
         Update: {
+          consent_at?: string | null;
           created_at?: string;
           first_name?: string | null;
           id?: string;
@@ -136,6 +139,49 @@ export type Database = {
           },
         ];
       };
+      events: {
+        Row: {
+          created_at: string;
+          id: number;
+          name: string;
+          props: NonNullable<Json>;
+          shop_id: string | null;
+          user_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: never;
+          name: string;
+          props?: NonNullable<Json>;
+          shop_id?: string | null;
+          user_id?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          id?: never;
+          name?: string;
+          props?: NonNullable<Json>;
+          shop_id?: string | null;
+          user_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "events_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "events_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "app_users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       items: {
         Row: {
           active: boolean;
@@ -189,6 +235,42 @@ export type Database = {
             columns: ["shop_id"];
             isOneToOne: false;
             referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      onboarding_progress: {
+        Row: {
+          data: NonNullable<Json>;
+          flow: string;
+          started_at: string;
+          step: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          data?: NonNullable<Json>;
+          flow?: string;
+          started_at?: string;
+          step: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          data?: NonNullable<Json>;
+          flow?: string;
+          started_at?: string;
+          step?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "onboarding_progress_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: true;
+            referencedRelation: "app_users";
             referencedColumns: ["id"];
           },
         ];
@@ -394,37 +476,52 @@ export type Database = {
       };
       shops: {
         Row: {
+          base_currency: string;
           created_at: string;
           default_exchange_rate: number;
           id: string;
           join_code: string;
+          language: string;
           name: string;
+          onboarding_completed_at: string | null;
           owner_id: string;
           plan: string;
           plan_expires_at: string;
+          report_hour: number;
+          shop_type: string | null;
           voice_enabled: boolean;
         };
         ComputedFields: never;
         Insert: {
+          base_currency?: string;
           created_at?: string;
           default_exchange_rate?: number;
           id?: string;
           join_code?: string;
+          language?: string;
           name: string;
+          onboarding_completed_at?: string | null;
           owner_id: string;
           plan?: string;
           plan_expires_at?: string;
+          report_hour?: number;
+          shop_type?: string | null;
           voice_enabled?: boolean;
         };
         Update: {
+          base_currency?: string;
           created_at?: string;
           default_exchange_rate?: number;
           id?: string;
           join_code?: string;
+          language?: string;
           name?: string;
+          onboarding_completed_at?: string | null;
           owner_id?: string;
           plan?: string;
           plan_expires_at?: string;
+          report_hour?: number;
+          shop_type?: string | null;
           voice_enabled?: boolean;
         };
         Relationships: [
@@ -440,6 +537,56 @@ export type Database = {
             columns: ["plan"];
             isOneToOne: false;
             referencedRelation: "plans";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      staff_invites: {
+        Row: {
+          created_by: string;
+          expires_at: string;
+          shop_id: string;
+          token_hash: string;
+          used_at: string | null;
+          used_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_by: string;
+          expires_at: string;
+          shop_id: string;
+          token_hash: string;
+          used_at?: string | null;
+          used_by?: string | null;
+        };
+        Update: {
+          created_by?: string;
+          expires_at?: string;
+          shop_id?: string;
+          token_hash?: string;
+          used_at?: string | null;
+          used_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "staff_invites_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "app_users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "staff_invites_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "staff_invites_used_by_fkey";
+            columns: ["used_by"];
+            isOneToOne: false;
+            referencedRelation: "app_users";
             referencedColumns: ["id"];
           },
         ];
@@ -582,6 +729,7 @@ export type Database = {
       };
     };
     Functions: {
+      accept_staff_invite: { Args: { p_token: string }; Returns: string };
       admin_audit_log: {
         Args: { p_limit?: number };
         Returns: {
@@ -631,7 +779,9 @@ export type Database = {
         }[];
       };
       assert_admin: { Args: Record<PropertyKey, never>; Returns: string };
+      assert_consented: { Args: Record<PropertyKey, never>; Returns: string };
       assert_member: { Args: { p_shop_id: string }; Returns: string };
+      assert_owner: { Args: { p_shop_id: string }; Returns: string };
       close_day: {
         Args: {
           p_counted_khr_minor: number;
@@ -661,6 +811,17 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      complete_consent: {
+        Args: {
+          p_first_name: string;
+          p_language_code: string;
+          p_telegram_id: number;
+          p_user_id?: string;
+          p_username: string;
+        };
+        Returns: Json;
+      };
+      complete_onboarding: { Args: { p_shop_id: string }; Returns: Json };
       convert_minor: {
         Args: { p_amount: number; p_from: string; p_rate: number; p_to: string };
         Returns: number;
@@ -710,26 +871,37 @@ export type Database = {
           isSetofReturn: false;
         };
       };
-      create_shop: {
-        Args: { p_exchange_rate?: number; p_name: string; p_user_id: string };
-        Returns: {
-          created_at: string;
-          default_exchange_rate: number;
-          id: string;
-          join_code: string;
-          name: string;
-          owner_id: string;
-          plan: string;
-          plan_expires_at: string;
-          voice_enabled: boolean;
-        };
-        SetofOptions: {
-          from: "*";
-          to: "shops";
-          isOneToOne: true;
-          isSetofReturn: false;
-        };
-      };
+      create_shop:
+        | {
+            Args: { p_currency: string; p_language: string; p_name: string; p_type: string };
+            Returns: string;
+          }
+        | {
+            Args: { p_exchange_rate?: number; p_name: string; p_user_id: string };
+            Returns: {
+              base_currency: string;
+              created_at: string;
+              default_exchange_rate: number;
+              id: string;
+              join_code: string;
+              language: string;
+              name: string;
+              onboarding_completed_at: string | null;
+              owner_id: string;
+              plan: string;
+              plan_expires_at: string;
+              report_hour: number;
+              shop_type: string | null;
+              voice_enabled: boolean;
+            };
+            SetofOptions: {
+              from: "*";
+              to: "shops";
+              isOneToOne: true;
+              isSetofReturn: false;
+            };
+          };
+      create_staff_invite: { Args: { p_shop_id: string }; Returns: Json };
       daily_summary: {
         Args: { p_date: string; p_shop_id: string };
         Returns: {
@@ -757,19 +929,25 @@ export type Database = {
         }[];
       };
       find_app_user: { Args: { p_telegram_id: number }; Returns: string };
+      get_onboarding_progress: { Args: Record<PropertyKey, never>; Returns: Json };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_shop_member: { Args: { p_shop_id: string }; Returns: boolean };
       join_shop: {
         Args: { p_join_code: string; p_user_id: string };
         Returns: {
+          base_currency: string;
           created_at: string;
           default_exchange_rate: number;
           id: string;
           join_code: string;
+          language: string;
           name: string;
+          onboarding_completed_at: string | null;
           owner_id: string;
           plan: string;
           plan_expires_at: string;
+          report_hour: number;
+          shop_type: string | null;
           voice_enabled: boolean;
         };
         SetofOptions: {
@@ -779,6 +957,8 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      log_anonymous_event: { Args: { p_name: string }; Returns: undefined };
+      log_events: { Args: { p_events: Json }; Returns: number };
       low_stock_items: {
         Args: { p_limit?: number; p_shop_id: string };
         Returns: {
@@ -822,6 +1002,13 @@ export type Database = {
         };
       };
       restock_sale: { Args: { p_reason: string; p_sale_id: string }; Returns: undefined };
+      save_onboarding_items: { Args: { p_items: Json; p_shop_id: string }; Returns: number };
+      save_onboarding_progress: {
+        Args: { p_data?: Json; p_flow?: string; p_step: string };
+        Returns: undefined;
+      };
+      set_report_hour: { Args: { p_hour: number; p_shop_id: string }; Returns: undefined };
+      staff_invite_preview: { Args: { p_token: string }; Returns: Json };
       telegram_login: {
         Args: {
           p_first_name: string;

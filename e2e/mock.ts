@@ -1,0 +1,185 @@
+// A small in-memory stand-in for the Supabase side of onboarding (telegram-auth + the SQL functions),
+// plus a fake Telegram WebApp. It mirrors the rules the real SQL enforces (see supabase/tests/10_onboarding.test.sql),
+// so this test checks the UI flow; the SQL tests check the real database rules.
+import type { Page, Route } from '@playwright/test';
+
+type Json = Record<string, any>;
+const ALLOWED = ['onboarding_started', 'language_chosen', 'consented', 'shop_created', 'items_added', 'practice_sale_done',
+  'report_hour_set', 'onboarding_completed', 'staff_invited', 'staff_joined', 'error_shown', 'screen_shown'];
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, GET, PUT, OPTIONS' };
+
+export interface BackendOptions { lang: 'km' | 'en'; invite?: { token: string; shopName: string } }
+
+export function createBackend(opts: BackendOptions) {
+  const s = {
+    user: null as null | { id: string; consentAt: string },
+    progress: null as null | { flow: string; step: string; data: Json },
+    shops: [] as Json[],
+    items: [] as Json[],
+    sales: [] as Json[],
+    events: [] as Json[],
+    anonEvents: [] as string[],
+    invites: opts.invite ? [{ token: opts.invite.token, shopName: opts.invite.shopName, used: false }] : [] as Json[],
+    members: [] as Json[],
+    calls: [] as string[],
+    failNext: null as null | { fn: string; times: number },
+  };
+  let seq = 0;
+  const fail = (code: string, status = 400) => ({ status, body: { message: code, code: '22023' } });
+
+  function rpc(fn: string, a: Json): { status: number; body: unknown } {
+    s.calls.push(fn);
+    if (s.failNext && s.failNext.fn === fn && s.failNext.times > 0) { s.failNext.times--; return fail('boom'); }
+    const needConsent = () => (s.user ? null : fail('consent_required', 403));
+    const ok = (body: unknown) => ({ status: 200, body });
+    switch (fn) {
+      case 'get_onboarding_progress': {
+        if (!s.user) return ok(null);
+        const shop = s.shops[0];
+        return ok({ consented: true, flow: s.progress?.flow ?? 'owner', step: s.progress?.step ?? null, data: s.progress?.data ?? {},
+          shop: shop ? { id: shop.id, name: shop.name, type: shop.type, currency: shop.currency, language: shop.language,
+            report_hour: shop.report_hour, role: 'owner', completed: Boolean(shop.completedAt), trial_ends_at: shop.trialEnds ?? null } : null });
+      }
+      case 'save_onboarding_progress':
+        if (needConsent()) return needConsent()!;
+        if (!['welcome', 'consent', 'shop', 'items', 'practice', 'report', 'done', 'join'].includes(a.p_step)) return fail('check');
+        s.progress = { flow: a.p_flow, step: a.p_step, data: a.p_data ?? s.progress?.data ?? {} };
+        return ok(null);
+      case 'create_shop': {
+        if (needConsent()) return needConsent()!;
+        if (!String(a.p_name).trim()) return fail('bad_shop_name');
+        const existing = s.shops[0];
+        if (existing) { if (!existing.completedAt) Object.assign(existing, { name: a.p_name, type: a.p_type, currency: a.p_currency, language: a.p_language }); return ok(existing.id); }
+        const shop = { id: `shop-${++seq}`, name: a.p_name, type: a.p_type, currency: a.p_currency, language: a.p_language, plan: 'free', report_hour: 21, completedAt: null };
+        s.shops.push(shop); s.members.push({ shop: shop.id, role: 'owner' });
+        return ok(shop.id);
+      }
+      case 'save_onboarding_items': {
+        if (a.p_items.length < 3) return fail('min_3_items');
+        for (const it of a.p_items) {
+          if (!Number.isInteger(it.price_minor) || it.price_minor < 0) return fail('bad_item_price');
+          const cur = s.items.find((x) => x.id === it.id);
+          if (cur) Object.assign(cur, { name: it.name, price_minor: it.price_minor, active: true });
+          else s.items.push({ id: it.id, shop: a.p_shop_id, name: it.name, price_minor: it.price_minor, active: true });
+        }
+        const ids = a.p_items.map((i: Json) => i.id);
+        s.items.forEach((x) => { if (!ids.includes(x.id)) x.active = false; });
+        return ok(a.p_items.length);
+      }
+      case 'set_report_hour': s.shops[0].report_hour = a.p_hour; return ok(null);
+      case 'create_sale': {
+        const total = a.p_lines.reduce((sum: number, l: Json) => sum + l.qty * s.items.find((x) => x.id === l.item_id)!.price_minor, 0);
+        if (!s.sales.find((x) => x.id === a.p_id)) s.sales.push({ id: a.p_id, total, status: 'completed', note: a.p_note, payment: a.p_payment_method });
+        return ok({ id: a.p_id });
+      }
+      case 'void_sale': { const x = s.sales.find((q) => q.id === a.p_sale_id); if (x) x.status = 'voided'; return ok(x ?? null); }
+      case 'complete_onboarding': {
+        const shop = s.shops[0];
+        if (!shop.completedAt) {
+          s.sales.filter((x) => x.note === 'practice' && x.status === 'completed').forEach((x) => (x.status = 'voided'));
+          Object.assign(shop, { plan: 'plus', completedAt: 'now', trialEnds: '2027-01-10T00:00:00Z' });
+          if (s.progress) s.progress.step = 'done';
+        }
+        return ok({ trial_ends_at: shop.trialEnds, already: false });
+      }
+      case 'create_staff_invite': {
+        const token = 'a'.repeat(31) + String(++seq % 10);
+        s.invites.push({ token, shopName: s.shops[0].name, used: false });
+        return ok({ token, expires_at: '2027-01-01T00:00:00Z' });
+      }
+      case 'staff_invite_preview': {
+        const inv = s.invites.find((i) => i.token === a.p_token && !i.used);
+        return inv ? ok({ shop_name: inv.shopName }) : fail('invite_invalid', 404);
+      }
+      case 'accept_staff_invite': {
+        const inv = s.invites.find((i) => i.token === a.p_token && !i.used);
+        if (!inv) return fail('invite_invalid', 404);
+        inv.used = true; s.members.push({ shop: 'invited-shop', role: 'cashier' });
+        s.progress = { flow: 'staff', step: 'done', data: {} };
+        return ok('invited-shop');
+      }
+      case 'log_events':
+        for (const e of a.p_events) if (ALLOWED.includes(e.name)) s.events.push({ name: e.name, props: e.props ?? {} });
+        return ok(a.p_events.length);
+    }
+    return fail('unknown_function', 404);
+  }
+
+  async function install(page: Page) {
+    const reply = (route: Route, status: number, body: unknown) =>
+      route.fulfill({ status, headers: { ...CORS, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    await page.route('**/functions/v1/telegram-auth', async (route) => {
+      const req = route.request();
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+      const { action } = req.postDataJSON() as Json;
+      s.calls.push(`auth:${action}`);
+      if (action === 'decline') { s.anonEvents.push('consent_declined'); return reply(route, 200, { ok: true }); }
+      if (action === 'consent' && !s.user) s.user = { id: 'user-1', consentAt: 'now' };
+      if (!s.user) return reply(route, 200, { consent_required: true, language: opts.lang });
+      return reply(route, 200, { access_token: 'mock-token', expires_in: 3600, consented: true, is_new: false, user: { id: s.user.id, language: opts.lang }, shop_ids: [] });
+    });
+    await page.route('**/rest/v1/rpc/*', async (route) => {
+      const req = route.request();
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+      const fn = new URL(req.url()).pathname.split('/').pop()!;
+      if (req.headers()['authorization'] !== 'Bearer mock-token') return reply(route, 401, { message: 'JWT expired' });
+      const out = rpc(fn, (req.postDataJSON() ?? {}) as Json);
+      return reply(route, out.status, out.body);
+    });
+    // the existing Mini App store, reached after onboarding
+    await page.route('**/api/miniapp/**', async (route) => {
+      const req = route.request();
+      const path = new URL(req.url()).pathname;
+      if (path.endsWith('/login')) {
+        return reply(route, 200, { credential: 'legacy', owner: { id: 'legacy-1', firstName: 'T', username: 't' }, revision: 1, updatedAt: new Date().toISOString(),
+          state: { shop: { name: 'ហាងរបស់ខ្ញុំ', businessType: 'grocery', currency: 'USD', exchangeRate: 4000, language: 'km', onboardingComplete: false },
+            products: [], sales: [], expenses: [],
+            telegram: { connected: false, accountName: '', dailyReportEnabled: true, deliveryTime: '20:00', reportLanguage: 'km', dailyPdfEnabled: true } } });
+      }
+      if (path.endsWith('/state')) return reply(route, 200, { revision: 2, updatedAt: new Date().toISOString() });
+      return reply(route, 404, { error: 'not mocked' });
+    });
+  }
+  return { state: s, install };
+}
+
+/** A fake Telegram WebApp whose MainButton / BackButton are real, visible DOM buttons (ids below). */
+export async function installTelegram(page: Page, o: { lang: 'km' | 'en'; startParam?: string }) {
+  // index.html loads the real SDK from telegram.org, which would replace this fake; serve an empty script instead
+  await page.route('https://telegram.org/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+  await page.addInitScript((opt) => {
+    const mk = (id: string, css: string) => {
+      let el: HTMLButtonElement | null = null; const hs: (() => void)[] = [];
+      const get = () => {
+        if (!el) { el = document.createElement('button'); el.id = id; el.style.cssText = css; el.addEventListener('click', () => hs.slice().forEach((h) => h())); (document.body || document.documentElement).appendChild(el); }
+        return el;
+      };
+      return {
+        get, hs,
+        api: {
+          setText: (t: string) => { get().textContent = t; }, show: () => { get().style.display = 'block'; }, hide: () => { get().style.display = 'none'; },
+          enable: () => { get().disabled = false; }, disable: () => { get().disabled = true; },
+          showProgress: () => { get().dataset.progress = '1'; }, hideProgress: () => { delete get().dataset.progress; },
+          onClick: (cb: () => void) => { hs.push(cb); get(); }, offClick: (cb: () => void) => { const i = hs.indexOf(cb); if (i >= 0) hs.splice(i, 1); },
+        },
+      };
+    };
+    const main = mk('tg-main-button', 'position:fixed;left:0;right:0;bottom:0;height:56px;z-index:99999;display:none;font-size:16px;background:#15803D;color:#fff');
+    const bk = mk('tg-back-button', 'position:fixed;left:0;top:0;height:44px;width:60px;z-index:99999;display:none');
+    (window as any).__haptics = [];
+    (window as any).__closed = false;
+    (window as any).Telegram = { WebApp: {
+      initData: 'mock-init-data', version: '8.0',
+      initDataUnsafe: { user: { language_code: opt.lang, allows_write_to_pm: true }, start_param: opt.startParam },
+      themeParams: {}, colorScheme: 'light',
+      ready() {}, expand() {}, setHeaderColor() {}, setBackgroundColor() {}, enableClosingConfirmation() {}, disableClosingConfirmation() {},
+      isVersionAtLeast: () => true, openTelegramLink() {}, openLink() {}, close() { (window as any).__closed = true; },
+      onEvent() {}, offEvent() {},
+      HapticFeedback: { impactOccurred: (s: string) => (window as any).__haptics.push(`impact:${s}`), notificationOccurred: (t: string) => (window as any).__haptics.push(`notify:${t}`), selectionChanged() {} },
+      MainButton: main.api,
+      BackButton: bk.api,
+    } };
+  }, o);
+}
+export const MAIN = '#tg-main-button';
+export const BACK = '#tg-back-button';

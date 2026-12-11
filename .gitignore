@@ -9,3 +9,5 @@
 /tmp/
 /admin/dist/
 /supabase/.temp/
+/test-results/
+/playwright-report/

@@ -1,0 +1,249 @@
+{
+ "_todo": "Khmer names and sample prices are developer-written; a native speaker should review. KHR prices assume 1 USD = 4000 KHR. Add a new shop type: add a key here, to ShopType in steps/api, to the SQL check on shops.shop_type, and a label in translations.ts.",
+ "drinks_food": [
+  {
+   "key": "iced_coffee",
+   "en": "Iced coffee",
+   "km": "កាហ្វេទឹកកក",
+   "price": {
+    "USD": 250,
+    "KHR": 10000
+   },
+   "visual": "coffee"
+  },
+  {
+   "key": "hot_coffee",
+   "en": "Hot coffee",
+   "km": "កាហ្វេក្តៅ",
+   "price": {
+    "USD": 200,
+    "KHR": 8000
+   },
+   "visual": "coffee"
+  },
+  {
+   "key": "iced_tea",
+   "en": "Iced tea",
+   "km": "តែទឹកកក",
+   "price": {
+    "USD": 150,
+    "KHR": 6000
+   },
+   "visual": "soda"
+  },
+  {
+   "key": "milk_tea",
+   "en": "Milk tea",
+   "km": "តែទឹកដោះគោ",
+   "price": {
+    "USD": 200,
+    "KHR": 8000
+   },
+   "visual": "milk"
+  },
+  {
+   "key": "water",
+   "en": "Bottled water",
+   "km": "ទឹកដប",
+   "price": {
+    "USD": 50,
+    "KHR": 2000
+   },
+   "visual": "water"
+  },
+  {
+   "key": "soda",
+   "en": "Soda can",
+   "km": "ទឹកក្រូច",
+   "price": {
+    "USD": 100,
+    "KHR": 4000
+   },
+   "visual": "soda"
+  },
+  {
+   "key": "fried_rice",
+   "en": "Fried rice",
+   "km": "បាយឆា",
+   "price": {
+    "USD": 250,
+    "KHR": 10000
+   },
+   "visual": "rice"
+  },
+  {
+   "key": "noodle_soup",
+   "en": "Noodle soup",
+   "km": "គុយទាវ",
+   "price": {
+    "USD": 200,
+    "KHR": 8000
+   },
+   "visual": "noodles"
+  }
+ ],
+ "accessories_goods": [
+  {
+   "key": "phone_case",
+   "en": "Phone case",
+   "km": "ស្រោមទូរស័ព្ទ",
+   "price": {
+    "USD": 300,
+    "KHR": 12000
+   },
+   "visual": "package"
+  },
+  {
+   "key": "charger_cable",
+   "en": "Charger cable",
+   "km": "ខ្សែសាក",
+   "price": {
+    "USD": 250,
+    "KHR": 10000
+   },
+   "visual": "package"
+  },
+  {
+   "key": "earphones",
+   "en": "Earphones",
+   "km": "កាស",
+   "price": {
+    "USD": 400,
+    "KHR": 16000
+   },
+   "visual": "package"
+  },
+  {
+   "key": "hair_clip",
+   "en": "Hair clip",
+   "km": "ក្ដាប់សក់",
+   "price": {
+    "USD": 50,
+    "KHR": 2000
+   },
+   "visual": "package"
+  },
+  {
+   "key": "bracelet",
+   "en": "Bracelet",
+   "km": "ខ្សែដៃ",
+   "price": {
+    "USD": 150,
+    "KHR": 6000
+   },
+   "visual": "package"
+  },
+  {
+   "key": "keychain",
+   "en": "Keychain",
+   "km": "ខ្សែសោរ",
+   "price": {
+    "USD": 100,
+    "KHR": 4000
+   },
+   "visual": "package"
+  },
+  {
+   "key": "sunglasses",
+   "en": "Sunglasses",
+   "km": "វ៉ែនតា",
+   "price": {
+    "USD": 500,
+    "KHR": 20000
+   },
+   "visual": "package"
+  },
+  {
+   "key": "tote_bag",
+   "en": "Tote bag",
+   "km": "កាបូបក្រណាត់",
+   "price": {
+    "USD": 350,
+    "KHR": 14000
+   },
+   "visual": "bag"
+  }
+ ],
+ "general": [
+  {
+   "key": "water",
+   "en": "Bottled water",
+   "km": "ទឹកដប",
+   "price": {
+    "USD": 50,
+    "KHR": 2000
+   },
+   "visual": "water"
+  },
+  {
+   "key": "instant_noodles",
+   "en": "Instant noodles",
+   "km": "មីកញ្ចប់",
+   "price": {
+    "USD": 30,
+    "KHR": 1200
+   },
+   "visual": "noodles"
+  },
+  {
+   "key": "soda",
+   "en": "Soda can",
+   "km": "ទឹកក្រូច",
+   "price": {
+    "USD": 100,
+    "KHR": 4000
+   },
+   "visual": "soda"
+  },
+  {
+   "key": "snack",
+   "en": "Snack",
+   "km": "នំចំណី",
+   "price": {
+    "USD": 50,
+    "KHR": 2000
+   },
+   "visual": "chips"
+  },
+  {
+   "key": "cooking_oil",
+   "en": "Cooking oil (1 L)",
+   "km": "ប្រេងចៀន (១ លីត្រ)",
+   "price": {
+    "USD": 200,
+    "KHR": 8000
+   },
+   "visual": "package"
+  },
+  {
+   "key": "rice",
+   "en": "Rice (1 kg)",
+   "km": "អង្ករ (១ គីឡូ)",
+   "price": {
+    "USD": 100,
+    "KHR": 4000
+   },
+   "visual": "rice"
+  },
+  {
+   "key": "eggs",
+   "en": "Eggs (tray)",
+   "km": "ពងមាន់ (ក្តារ)",
+   "price": {
+    "USD": 400,
+    "KHR": 16000
+   },
+   "visual": "eggs"
+  },
+  {
+   "key": "laundry_soap",
+   "en": "Laundry soap",
+   "km": "សាប៊ូបោកខោអាវ",
+   "price": {
+    "USD": 150,
+    "KHR": 6000
+   },
+   "visual": "package"
+  }
+ ]
+}
