@@ -1,0 +1,11 @@
+file,item,qty,payment
+s1,Iced Coffee,2,cash
+s1,Croissant,1,cash
+s2,Bottled Water,3,khqr
+s2,Croissant,2,khqr
+s3,Iced Coffee,2,cash
+s3,Croissant,1,cash
+s4,Noodle Soup,1,
+s4,Iced Coffee,2,
+s5,Noodle Soup,2,khqr
+s5,Bottled Water,1,khqr

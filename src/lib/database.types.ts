@@ -95,6 +95,7 @@ export type Database = {
       items: {
         Row: {
           active: boolean;
+          aliases: string[];
           cost_minor: number;
           created_at: string;
           currency: string;
@@ -110,6 +111,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           active?: boolean;
+          aliases?: string[];
           cost_minor?: number;
           created_at?: string;
           currency?: string;
@@ -124,6 +126,7 @@ export type Database = {
         };
         Update: {
           active?: boolean;
+          aliases?: string[];
           cost_minor?: number;
           created_at?: string;
           currency?: string;
@@ -355,6 +358,7 @@ export type Database = {
           owner_id: string;
           plan: string;
           plan_expires_at: string;
+          voice_enabled: boolean;
         };
         ComputedFields: never;
         Insert: {
@@ -366,6 +370,7 @@ export type Database = {
           owner_id: string;
           plan?: string;
           plan_expires_at?: string;
+          voice_enabled?: boolean;
         };
         Update: {
           created_at?: string;
@@ -376,6 +381,7 @@ export type Database = {
           owner_id?: string;
           plan?: string;
           plan_expires_at?: string;
+          voice_enabled?: boolean;
         };
         Relationships: [
           {
@@ -443,9 +449,93 @@ export type Database = {
           },
         ];
       };
+      voice_entries: {
+        Row: {
+          audio_ms: number | null;
+          created_at: string;
+          id: string;
+          parsed: NonNullable<Json>;
+          sale_id: string | null;
+          shop_id: string;
+          status: string;
+          stt_provider: string;
+          transcript: string;
+          user_id: string;
+          was_corrected: boolean;
+        };
+        ComputedFields: never;
+        Insert: {
+          audio_ms?: number | null;
+          created_at?: string;
+          id?: string;
+          parsed: NonNullable<Json>;
+          sale_id?: string | null;
+          shop_id: string;
+          status: string;
+          stt_provider: string;
+          transcript: string;
+          user_id: string;
+          was_corrected?: boolean;
+        };
+        Update: {
+          audio_ms?: number | null;
+          created_at?: string;
+          id?: string;
+          parsed?: NonNullable<Json>;
+          sale_id?: string | null;
+          shop_id?: string;
+          status?: string;
+          stt_provider?: string;
+          transcript?: string;
+          user_id?: string;
+          was_corrected?: boolean;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "voice_entries_sale_id_fkey";
+            columns: ["sale_id"];
+            isOneToOne: false;
+            referencedRelation: "sales";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "voice_entries_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "voice_entries_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "app_users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
-      [_ in never]: never;
+      voice_accuracy: {
+        Row: {
+          accuracy: number | null;
+          cancelled_entries: number | null;
+          completed_entries: number | null;
+          shop_id: string;
+          total_entries: number | null;
+          uncorrected_entries: number | null;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "voice_entries_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Functions: {
       assert_member: { Args: { p_shop_id: string }; Returns: string };
@@ -538,6 +628,7 @@ export type Database = {
           owner_id: string;
           plan: string;
           plan_expires_at: string;
+          voice_enabled: boolean;
         };
         SetofOptions: {
           from: "*";
@@ -585,6 +676,7 @@ export type Database = {
           owner_id: string;
           plan: string;
           plan_expires_at: string;
+          voice_enabled: boolean;
         };
         SetofOptions: {
           from: "*";
@@ -646,6 +738,21 @@ export type Database = {
         };
         Returns: Json;
       };
+      voice_cancel_entry: { Args: { p_entry_id: string }; Returns: string };
+      voice_complete_entry: { Args: { p_entry_id: string; p_sale_id: string }; Returns: string };
+      voice_context: { Args: { p_telegram_id: number }; Returns: Json };
+      voice_create_draft: {
+        Args: {
+          p_audio_ms: number;
+          p_parsed: Json;
+          p_shop_id: string;
+          p_stt_provider: string;
+          p_transcript: string;
+          p_user_id: string;
+        };
+        Returns: string;
+      };
+      voice_edit_entry: { Args: { p_entry_id: string; p_sale_id: string }; Returns: string };
       void_sale: {
         Args: { p_reason?: string; p_sale_id: string };
         Returns: {

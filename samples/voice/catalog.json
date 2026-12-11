@@ -1,0 +1,7 @@
+[
+  { "id": "coffee",    "name": "Iced Coffee",   "aliases": ["កាហ្វេទឹកកក"], "currency": "USD", "price_minor": 250 },
+  { "id": "croissant", "name": "Croissant",     "aliases": ["ក្រូសង់"],        "currency": "USD", "price_minor": 150 },
+  { "id": "water",     "name": "Bottled Water", "aliases": ["water", "ទឹកដប"], "currency": "KHR", "price_minor": 2000 },
+  { "id": "noodle",    "name": "Noodle Soup",   "aliases": ["គុយទាវ"],         "currency": "KHR", "price_minor": 6000 },
+  { "id": "rice",      "name": "Fried Rice",    "aliases": ["បាយឆា"],          "currency": "KHR", "price_minor": 8000 }
+]

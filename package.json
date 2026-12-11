@@ -11,14 +11,17 @@
     "start": "node --env-file-if-exists=.env server/index.mjs",
     "test": "node --test server/*.test.mjs",
     "test:sql": "bash supabase/tests/run.sh",
-    "test:ts": "node --test \"supabase/functions/**/*.test.ts\" \"src/lib/*.test.ts\"",
+    "test:ts": "node --test \"supabase/functions/**/*.test.ts\" \"src/**/*.test.ts\"",
     "test:all": "npm run test:sql && npm run test:ts && npm test",
-    "types:gen": "supabase gen types typescript --db-url \"$DATABASE_URL\" --schema public > src/lib/database.types.ts"
+    "types:gen": "supabase gen types typescript --db-url \"$DATABASE_URL\" --schema public > src/lib/database.types.ts",
+    "voice:bot": "node --env-file=.env src/voice/run.ts",
+    "benchmark:voice": "node --env-file-if-exists=.env scripts/benchmark-voice.ts"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
     "@supabase/supabase-js": "^2.120.0",
     "dexie": "^4.4.7",
+    "grammy": "^1.48.0",
     "pdfkit": "^0.21.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

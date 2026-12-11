@@ -148,3 +148,29 @@ This is a private pilot: use one device at a time per shop, and retain the curre
 ## Supabase backend (database, Telegram login, nightly report)
 
 The Postgres schema, Edge Functions, typed client and tests live in [`supabase/`](supabase/README.md) and `src/lib/`. See [`supabase/README.md`](supabase/README.md) for setup, environment variables and `npm run test:all`; [`CHANGES.md`](CHANGES.md) lists design decisions.
+
+### Voice entry (experimental)
+
+An owner sends a Telegram voice message ("two iced coffee, one croissant, cash"); the bot replies with a **draft** card (items, total, payment, anything it did not understand) and saves the sale **only after Confirm**. Off by default per shop.
+
+**How it works.** voice → speech-to-text (`src/voice/stt.ts`) → the audio is wiped → rules parser (`src/voice/parse.ts`) matches words **only** against that shop's own items → total from the `items` prices (never from speech) → draft row in `voice_entries` → Confirm calls the same `create_sale` function as the tap flow, with a UUID minted at draft time, so a double tap cannot make two sales. Words it is unsure about are listed as "not understood" and are never sold. Only the transcript text is stored.
+
+**Setup**
+
+1. `supabase db push` (migration `…_voice_entries.sql` adds `shops.voice_enabled`, `items.aliases`, `voice_entries`, the `voice_accuracy` view).
+2. Turn it on for one shop: `update shops set voice_enabled = true where id = '<shop uuid>';` (owners can also toggle it with an `update` from the app). Optionally add spoken names: `update items set aliases = array['កាហ្វេ','kafe'] where id = '…';`.
+3. Set env vars from `.env.example` (section "Voice entry"): `STT_PROVIDER` = `elevenlabs` (needs `ELEVENLABS_API_KEY`) or `whisper` (needs `WHISPER_BASE_URL` + `WHISPER_MODEL`, optional `WHISPER_API_KEY`; any OpenAI-compatible Whisper server, e.g. one hosting a Khmer fine-tune), plus the Supabase keys and `JWT_SECRET` for the bot process.
+4. Run the bot: `npm run voice:bot`. Telegram allows one polling consumer per token: use a separate `VOICE_BOT_TOKEN`, or move both bots to webhooks.
+5. Accuracy in production: `select * from voice_accuracy;` = share of entries that ended in a sale and were saved without correction.
+
+**Benchmark (decides whether it ships).** Put recordings of real shop owners in a folder with `catalog.json`, `expected.csv` (`file,item,qty[,payment]`) and optional `<file>.txt` reference transcripts (see `samples/voice/`), then:
+
+```bash
+npm run benchmark:voice -- --dir path/to/recordings --providers elevenlabs,whisper
+npm run benchmark:voice -- --text-only      # parser only, on the 5 sample sentences, no audio or keys
+```
+
+It prints a table and writes `benchmark-results.md`: word/char accuracy, % exact, % fixable with one tap, % failing, average latency, cost per 100 sales (from `STT_PRICE_PER_MIN_<PROVIDER>`) and **PASS/FAIL** against "at least 90% exact or one-tap". Exit code 1 on FAIL. A `--text-only` PASS says nothing about speech recognition.
+
+**Tests:** `npm run test:ts` (parser, STT adapters, bot flow, benchmark scoring) and `npm run test:sql` (RLS and view math in `supabase/tests/08_voice.test.sql`).
+

@@ -102,7 +102,8 @@ export function isRetryable(error: { code?: string; message?: string } | null | 
     code === '40001' || code === '40P01' || code.startsWith('PGRST3');
 }
 
-function toRpcArgs(s: QueuedSale['input']) {
+/** The exact `create_sale` RPC payload. Shared by the tap flow and the Telegram voice bot (one code path). */
+export function createSaleRpcArgs(s: CreateSaleInput & { id: string }) {
   return {
     p_id: s.id,
     p_shop_id: s.shopId,
@@ -122,7 +123,7 @@ function toRpcArgs(s: QueuedSale['input']) {
 async function sendQueued(row: QueuedSale): Promise<CreateSaleResult> {
   let res: Awaited<ReturnType<ReturnType<typeof sb>['rpc']>>;
   try {
-    res = await sb().rpc('create_sale', toRpcArgs(row.input));
+    res = await sb().rpc('create_sale', createSaleRpcArgs(row.input));
   } catch (e) {                                              // fetch threw: offline
     res = { data: null, error: { message: e instanceof Error ? e.message : 'network error', code: '' } } as typeof res;
   }
@@ -217,4 +218,18 @@ export async function getDailySummary(shopId: string, date: string): Promise<Dai
 /** Today's date in Phnom Penh as YYYY-MM-DD (what the server uses as the business day). */
 export function phnomPenhToday(now = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Phnom_Penh' }).format(now);
+}
+
+// ------------------------------------------------------------------ voice entry (Mini App side)
+
+export type VoiceEntry = Tables<'voice_entries'>;
+
+/** The draft the bot created; the sell screen pre-fills from `parsed.lines`. */
+export async function getVoiceDraft(entryId: string): Promise<VoiceEntry | null> {
+  return check(await sb().from('voice_entries').select('*').eq('id', entryId).maybeSingle());
+}
+
+/** Call after the owner saved the pre-filled sale: marks the entry edited (was_corrected = true). */
+export async function markVoiceEntryEdited(entryId: string, saleId: string): Promise<string> {
+  return check(await sb().rpc('voice_edit_entry', { p_entry_id: entryId, p_sale_id: saleId })) as unknown as string;
 }
