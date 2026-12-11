@@ -11,7 +11,7 @@
 
 do $seed$
 declare
-  v_telegram_id constant bigint := 1039976686;                 -- <<< REPLACE 0 WITH YOUR TELEGRAM USER ID
+  v_telegram_id constant bigint := 0;                 -- <<< REPLACE 0 WITH YOUR TELEGRAM USER ID
   v_user uuid;
   v_shop uuid;
 begin
