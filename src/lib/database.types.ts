@@ -752,7 +752,10 @@ export type Database = {
         };
         Returns: string;
       };
-      voice_edit_entry: { Args: { p_entry_id: string; p_sale_id: string }; Returns: string };
+      voice_resolve_in_app: {
+        Args: { p_corrected: boolean; p_entry_id: string; p_sale_id?: string };
+        Returns: string;
+      };
       void_sale: {
         Args: { p_reason?: string; p_sale_id: string };
         Returns: {

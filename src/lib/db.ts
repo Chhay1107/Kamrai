@@ -229,7 +229,10 @@ export async function getVoiceDraft(entryId: string): Promise<VoiceEntry | null>
   return check(await sb().from('voice_entries').select('*').eq('id', entryId).maybeSingle());
 }
 
-/** Call after the owner saved the pre-filled sale: marks the entry edited (was_corrected = true). */
-export async function markVoiceEntryEdited(entryId: string, saleId: string): Promise<string> {
-  return check(await sb().rpc('voice_edit_entry', { p_entry_id: entryId, p_sale_id: saleId })) as unknown as string;
+/**
+ * Call after the owner saved the pre-filled sale. `corrected` = it differs from the draft.
+ * Returns the entry's resulting status ('edited', or 'confirmed' if it was already confirmed in the chat).
+ */
+export async function markVoiceEntryEdited(entryId: string, corrected: boolean, saleId?: string): Promise<string> {
+  return check(await sb().rpc('voice_resolve_in_app', { p_entry_id: entryId, p_corrected: corrected, p_sale_id: saleId })) as unknown as string;
 }

@@ -68,3 +68,14 @@ The migrations applied cleanly on the first run (no SQL errors). Bugs were in my
 * **Voice limits**: messages over 60 s are refused.
 * Khmer reply templates, Khmer number words, payment words and fillers were written by a developer and need native-speaker review.
 
+
+
+## Mini App prefill for voice "Edit"
+
+- **Two stores.** The Mini App keeps products/sales in its own server store; voice drafts live in Supabase. Draft lines are mapped to local products **by name** (English or Khmer name, case/space-insensitive, archived skipped). Unmatched lines are skipped and listed in a toast, never priced from speech.
+- **Auth.** The Mini App signs in to Supabase via the `telegram-auth` Edge Function using `Telegram.WebApp.initData`; the token is kept in memory only. Needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; without them (or outside Telegram) `?voice=` is ignored.
+- **Resolve.** `voice_edit_entry` is replaced by `voice_resolve_in_app(entry, corrected, sale_id?)`: status `edited`, `sale_id` may be null (the sale lives in the Mini App store). `was_corrected` = final cart differs from the draft (items, quantities, or heard payment cash/KHQR; unmapped lines count as corrected; discounts do not).
+- **Best effort.** Resolving is not queued offline; failure never blocks the sale.
+- **Known gap.** If the owner taps Confirm in the chat and also saves in the app, two sales can exist (different stores). The app warns by toast when the entry was already `confirmed`.
+- Payment is not pre-selected in the app (its payment type has no "other").
+- Edit with a non-empty cart aborts with a toast. Khmer toast strings are developer-written; need native review.

@@ -33,10 +33,12 @@ import { InvoiceTemplateScreen } from './screens/InvoiceTemplateScreen';
 import { MiniAppGate } from './components/MiniAppGate';
 import { MiniAppSyncBar } from './components/MiniAppSyncBar';
 import { useMiniAppChrome } from './hooks/useMiniAppChrome';
+import { useVoicePrefill } from './hooks/useVoicePrefill';
 
 const ScreenRouter: React.FC = () => {
   const { screen, toasts, goBack, cart, cloudSync } = useApp();
   const isMiniApp = Boolean(cloudSync);
+  useVoicePrefill();
   useMiniAppChrome(screen, goBack, cart.length > 0 || Boolean(cloudSync && cloudSync.status !== 'saved'));
 
   const renderScreen = () => {

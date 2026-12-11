@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import type {
   BusinessType,
   CartItem,
@@ -27,6 +27,7 @@ import { t } from '../i18n/translations';
 import { useTelegram } from '../hooks/useTelegram';
 import { useShopSync } from '../hooks/useShopSync';
 import type { MiniAppBootstrap } from '../services/miniapp';
+import { draftMatchesSale, resolveVoiceEntry, type VoiceCartDraft } from '../services/voice';
 
 const STORAGE_KEY = 'kamrai_prototype_v1';
 
@@ -77,6 +78,8 @@ interface AppContextValue {
   updateCartQty: (index: number, delta: number) => void;
   removeCartItem: (index: number) => void;
   clearCart: () => void;
+  /** Voice entry "Edit": fill the cart from the bot's draft and remember which entry to resolve on save. */
+  prefillCartFromVoice: (draft: VoiceCartDraft, lines: { product: Product; qty: number }[]) => void;
   lastCompletedSaleId: string | null;
   completeSale: (params: {
     paymentMethod: PaymentMethod;
@@ -175,6 +178,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartDiscount, setCartDiscount] = useState<number>(0);
   const [lastCompletedSaleId, setLastCompletedSaleId] = useState<string | null>(null);
+  const voiceDraftRef = useRef<VoiceCartDraft | null>(null);
 
   const [onboardingDraft, setOnboardingDraft] = useState<{
     name: string;
@@ -279,6 +283,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
   const clearCart = useCallback(() => {
     setCart([]);
     setCartDiscount(0);
+    voiceDraftRef.current = null;                 // the owner abandoned the voice draft
+  }, []);
+
+  const prefillCartFromVoice = useCallback((draft: VoiceCartDraft, lines: { product: Product; qty: number }[]) => {
+    setCart(lines.map(({ product, qty }) => ({
+      productId: product.id, name: product.name, nameKm: product.nameKm,
+      unitPrice: product.price, unitCost: product.cost, quantity: qty, visual: product.visual,   // prices from the product, never from speech
+    })));
+    setCartDiscount(0);
+    voiceDraftRef.current = draft;
   }, []);
 
   const completeSale = useCallback(
@@ -334,9 +348,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
       setLastCompletedSaleId(newSale.id);
       setCart([]);
       setCartDiscount(0);
+
+      const voice = voiceDraftRef.current;
+      if (voice) {                                   // sale came from a voice draft: report whether it was changed
+        voiceDraftRef.current = null;
+        const corrected = !draftMatchesSale(voice, cart, paymentMethod);
+        resolveVoiceEntry(voice.entryId, corrected)
+          .then((status) => { if (status === 'confirmed') showToast(t(persisted.shop.language).voiceAlsoConfirmed, 'info'); })
+          .catch(() => undefined);                   // statistics only: never block or undo the sale
+      }
       return newSale;
     },
-    [cart, cartDiscount]
+    [cart, cartDiscount, persisted.shop.language, showToast]
   );
 
   // Onboarding
@@ -571,6 +594,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
         updateCartQty,
         removeCartItem,
         clearCart,
+        prefillCartFromVoice,
         lastCompletedSaleId,
         completeSale,
         onboardingDraft,

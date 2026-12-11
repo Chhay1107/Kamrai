@@ -59,20 +59,30 @@ reset role;
 
 -- edit path is called by the shop's own member (Mini App)
 select tap.login('00000000-0000-0000-0000-0000000000a1');
-select tap.is(public.voice_edit_entry((select id from ids where k='a4'), '70000000-0000-0000-0000-000000000004'), 'edited', 'edit marks entry edited');
+select tap.is(public.voice_resolve_in_app((select id from ids where k='a4'), true, '70000000-0000-0000-0000-000000000004'), 'edited', 'resolve marks entry edited');
 select tap.is((select was_corrected from public.voice_entries where id = (select id from ids where k='a4')), true, 'edited entry has was_corrected = true');
 reset role;
 select tap.login('00000000-0000-0000-0000-0000000000b1');
-select tap.throws($$select public.voice_edit_entry((select id from ids where k='a6'), '70000000-0000-0000-0000-000000000004')$$, 'not_a_member', 'other shop cannot edit A entry');
+select tap.throws($$select public.voice_resolve_in_app((select id from ids where k='a6'), true)$$, 'not_a_member', 'other shop cannot resolve A entry');
 reset role;
 
--- the accuracy view: A has 6 entries: 3 confirmed clean, 1 edited, 1 cancelled, 1 draft
+-- in-app resolve WITHOUT a Supabase sale (the Mini App keeps sales in its own store)
+select tap.login('00000000-0000-0000-0000-0000000000a1');
+select tap.is(public.voice_resolve_in_app((select id from ids where k='a6'), false), 'edited', 'resolve without a sale id works');
+select tap.is((select sale_id from public.voice_entries where id = (select id from ids where k='a6')), null::uuid, 'no sale linked');
+select tap.is((select was_corrected from public.voice_entries where id = (select id from ids where k='a6')), false, 'saved unchanged in the app => was_corrected = false');
+select tap.is(public.voice_resolve_in_app((select id from ids where k='a6'), true), 'edited', 'second resolve is a no-op');
+select tap.is((select was_corrected from public.voice_entries where id = (select id from ids where k='a6')), false, '...and does not flip was_corrected');
+select tap.is(public.voice_resolve_in_app((select id from ids where k='a1'), true), 'confirmed', 'an entry the bot already confirmed is reported as confirmed (duplicate warning)');
+reset role;
+
+-- the accuracy view: A has 6 entries: 3 confirmed, 2 edited (a4 corrected, a6 saved unchanged in the app), 1 cancelled
 select tap.login('00000000-0000-0000-0000-0000000000a1');
 select tap.is((select total_entries from public.voice_accuracy), 6::bigint, 'view: total 6');
-select tap.is((select completed_entries from public.voice_accuracy), 4::bigint, 'view: 4 ended in a sale');
-select tap.is((select uncorrected_entries from public.voice_accuracy), 3::bigint, 'view: 3 saved without correction');
+select tap.is((select completed_entries from public.voice_accuracy), 5::bigint, 'view: 5 ended in a sale');
+select tap.is((select uncorrected_entries from public.voice_accuracy), 4::bigint, 'view: 4 saved without correction');
 select tap.is((select cancelled_entries from public.voice_accuracy), 1::bigint, 'view: 1 cancelled');
-select tap.is((select accuracy from public.voice_accuracy), 0.7500::numeric, 'view: accuracy = 3 / 4 = 0.75');
+select tap.is((select accuracy from public.voice_accuracy), 0.8000::numeric, 'view: accuracy = 4 / 5 = 0.80');
 select tap.is((select count(*)::int from public.voice_accuracy), 1, 'view shows only my shop');
 -- RLS
 select tap.is((select count(*)::int from public.voice_entries), 6, 'A sees only own shop''s 6 entries');
@@ -96,6 +106,8 @@ reset role;
 
 -- DB-level guard: confirmed without a sale is impossible
 select tap.throws($$insert into public.voice_entries (shop_id, user_id, transcript, parsed, status, stt_provider) values ('00000000-0000-0000-0000-0000000000a2','00000000-0000-0000-0000-0000000000a1','x','{}','confirmed','t')$$, 'check', 'status confirmed requires a sale');
+select tap.throws($$insert into public.voice_entries (shop_id, user_id, transcript, parsed, status, stt_provider, sale_id) values ('00000000-0000-0000-0000-0000000000a2','00000000-0000-0000-0000-0000000000a1','x','{}','draft','t','70000000-0000-0000-0000-000000000001')$$, 'check', 'a draft cannot carry a sale');
+select tap.ok((select count(*) from public.voice_entries where status = 'edited' and sale_id is null) = 1, 'an edited entry may have no Supabase sale');
 -- Nothing in this file touched sales except the 4 real ones we created
 select tap.is((select count(*)::int from public.sales), 4, 'voice functions never create sales');
 rollback;

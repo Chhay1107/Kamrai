@@ -149,7 +149,9 @@ This is a private pilot: use one device at a time per shop, and retain the curre
 
 The Postgres schema, Edge Functions, typed client and tests live in [`supabase/`](supabase/README.md) and `src/lib/`. See [`supabase/README.md`](supabase/README.md) for setup, environment variables and `npm run test:all`; [`CHANGES.md`](CHANGES.md) lists design decisions.
 
-### Voice entry (experimental)
+### Voice entry
+
+> **Edit button:** opens the Mini App at `/?voice=<entryId>`, which pre-fills the sell flow from the draft. Requires `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`, and product names in the app must match the shop's Supabase item names. See CHANGES.md. (experimental)
 
 An owner sends a Telegram voice message ("two iced coffee, one croissant, cash"); the bot replies with a **draft** card (items, total, payment, anything it did not understand) and saves the sale **only after Confirm**. Off by default per shop.
 
