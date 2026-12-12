@@ -95,4 +95,45 @@ Depends on the revision deployed. Codex's B1 cutover is in progress and not yet 
 4. Close and reopen the Mini App: your data persists, and nothing from the production bot appears.
 5. Report anything wrong, along with a screenshot and the time it happened.
 
+## B6 verification (2026-12-13, live staging `97bd0ac`)
+
+**B6-hosted** (`node e2e/staging-hosted-verify.mjs`): **33/33 pass.** It runs against real staging Supabase and Railway, signing Telegram `initData` with the staging bot token for two fresh test owners. The test shops are named `B6 TEST A/B …`.
+
+| Area | Verified |
+|---|---|
+| Authentication | `telegram-auth` signs in a valid user and rejects forged `initData` (401); bootstrap returns the owner's shop. |
+| Checkout and replay | A cash or KHQR sale totals correctly; a re-sent sale id is recorded once. |
+| Profit | An unknown cost makes profit incomplete with no figure. After the cost is approved: gross 5,000៛, estimated 4,000៛. |
+| Guardian | A missing-cost action carries evidence and is fixed through the backfill. The below-cost item is flagged. A price change applies to the next sale and leaves history unchanged. |
+| Inventory | Restock gives a weighted cost of 2,294៛ and stock 17. A stock correction saves. |
+| History and Home | Keyset paging returns every sale exactly once. Home matches the profit summary. |
+| Customization | Receipt settings and item metadata save and re-read. |
+| PDFs | The owner can download the daily and invoice PDFs from the hosted gateway. |
+| Isolation | Owner B is rejected on profit, sales, checkout, item edits and A's PDF (403), and RLS hides A's rows. Price changes on A's items affect nothing. Anonymous and no-token requests are rejected (401); owners cannot call digest functions. |
+| Persistence | A new login sees the same shop, sales and settings. |
+| Deep links | `?go=home|review|actions|item:<id>` serves the app. |
+
+Not covered by this script:
+- The real Telegram client and the merchant UI on a phone (founder test).
+- Replaying the client's offline queue; this is unit- and e2e-tested, and the server's idempotency is verified above.
+- Live digest delivery; the schedule is disabled and covered by unit tests with a fake Telegram.
+
+**B6-restore** (`scripts/staging-restore-rehearsal.sh`): **pass.** A backup of staging (`pg_dump` 17, public data plus auth user ids) was restored into an isolated local Postgres 17 database, migrations 0001–0014 were applied, and the two were reconciled with `scripts/reconcile.sql`. All **36 lines are identical**: row counts per table, 3 auth users, sales (KHR 4 / 19,000៛; USD 1 / $2.00), sale lines and costs, expenses, inventory per shop, stock ledger (0 mismatches), and profit per shop and currency.
+
+## Backup, restore and rollback
+
+- **Backup** (before every migration or deploy, and daily during a pilot): run `scripts/staging-restore-rehearsal.sh` with the staging `PG*` variables (session pooler) and `BACKUP_DIR` set to a private folder. It writes a public data dump, the auth user ids and a reconciliation report, and proves the backup restores. The schema is the repository's migrations; record the last migration with each backup. Supabase's own daily backups depend on the plan, so do not rely on them.
+- **Restore into a new project:**
+  1. Create the project and apply the migrations up to the backup's last migration.
+  2. Unschedule cron jobs.
+  3. Truncate the public tables.
+  4. Load the auth user ids, then the dump with `pg_restore --data-only --disable-triggers`. A managed project needs a role allowed to disable triggers; otherwise restore with `session_replication_role = replica`.
+  5. Run `reconcile.sql` on both databases and diff the output.
+  6. Point `VITE_SUPABASE_*` and `SUPABASE_*` at the new project and redeploy.
+- **Rollback:**
+  - **App:** Railway → service → Deployments → Redeploy the previous deployment.
+  - **Edge Functions:** deploy the previous commit's functions with `--project-ref`.
+  - **Database:** migrations are forward-only, so roll back by restoring the pre-migration backup.
+  - **Never** run a staging command without `--project-ref` or an explicit host; this repository's CLI link points to production.
+
 Teardown: delete the Railway `staging` environment, the Supabase staging project and the test bot. Production is unaffected.

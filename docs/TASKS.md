@@ -16,6 +16,14 @@ Updated **2026-12-13**, contract **v1.4**. Scope/ownership: [IMPLEMENTATION_PLAN
 | Retained customization / Claude + Codex | **Backend ready (B1):** migration 0014 and typed owner APIs persist identity/receipt/photo/category/metadata. Codex must map saved fields, reuse editors and verify application reopen/isolation. Connected language choice is session-only; initial shop identity is persisted by onboarding. |
 | X8 / Codex; C6 / Claude; ops/founder | **Open:** real staging auth/integration, restore rehearsal, physical Android Telegram/dark/keyboard/offline checks and native Khmer approval. No deployment authorized. |
 
+## B6 staging and restore — 2026-12-13
+
+- Founder staging is live: Railway env `staging`, Supabase "Kamrai Staging", bot @KamraiiBot. It runs `97bd0ac` with migrations 0001–0014; the digest job is unscheduled and no Vault secrets exist.
+- **B6-hosted:** `e2e/staging-hosted-verify.mjs` passes **33/33** against real staging: Telegram-signed auth, forged-auth rejection, cross-shop isolation (RPC, RLS, PDF 403, anon), checkout and replay idempotency, profit (incomplete -> 5,000៛/4,000៛), Guardian evidence and approvals, inventory (weighted cost), keyset history, Home, customization, owner PDFs, persistence across logins, deep links.
+- **B6-restore:** `scripts/staging-restore-rehearsal.sh` backs up staging (pg_dump 17) and restores it into an isolated local Postgres 17; the `scripts/reconcile.sql` reports match on **36/36 lines**: counts, currency totals, inventory, ledger, profit per shop.
+- Procedures are in [STAGING.md](STAGING.md) "Backup, restore and rollback".
+- **Remaining:** B1-PDF and customization UI wiring (Codex); founder phone test; B6-device/copy (Codex and a native reviewer).
+
 ## B1 backend completion — 2026-12-13
 
 - Added migration `20260101000014_pilot_documents_customization.sql`, owner-only customization/document RPCs, bounded metadata fields and typed wrappers/types. Name/rate/language/type and complete receipt settings persist; metadata edits cannot bypass cost/stock logging or change currency/ownership.

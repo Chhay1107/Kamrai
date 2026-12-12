@@ -1,6 +1,6 @@
 # Kamrai pilot readiness
 
-**NO-GO — updated 2026-12-13.** B1-PDF and B1-customization backend fixes are complete locally on top of `7a45709`, contract v1.4, and ready for Codex integration. Connected screens still need the integrations below; this is not whole-product acceptance. B2–B5 were not revisited and B6 remains unchanged. Acceptance standards are unchanged.
+**NO-GO — updated 2026-12-13.** *(B6 update: founder staging live at @KamraiiBot from `97bd0ac`; B6-hosted backend checks 33/33 and B6-restore rehearsal pass. Remaining: B1-PDF/customization UI wiring (Codex), founder phone test, B6-device/copy.)* B1-PDF and B1-customization backend fixes are complete locally on top of `7a45709`, contract v1.4, and ready for Codex integration. Connected screens still need the integrations below; this is not whole-product acceptance. B2–B5 were not revisited and B6 remains unchanged. Acceptance standards are unchanged.
 
 Scope: affected checks only, following [the approved plan](IMPLEMENTATION_PLAN.md) and [MVP scope](MVP_PLAN.md). No production data, live notifications, commits, pushes or deployments were used.
 
@@ -57,8 +57,8 @@ Reproduce with `python3 e2e/pilot-backend-acceptance.py`, `node --test e2e/pilot
 |---|---|
 | **B1-PDF frontend — Codex (X6); backend ready** | Wire `services/documents.ts` and connected receipt/report controls to §4.8 using the current in-memory token and IDs/date only. Handle PDF Blob/native download, loading/auth/error and pending-write states. Verify downloads and authoritative values through the actual merchant UI; remove unavailable text only after passing. No client financial snapshot calculations. |
 | **B1-customization frontend — Codex; backend ready** | Load/map saved settings and product metadata on bootstrap; connect existing shop/receipt/product editors to `getShopCustomization`, `updateShopCustomization`, `setItemMetadata`/creation fields. Verify confirmed saves, failures, close/reopen, nullable photo clearing, false flags and cross-owner rejection. Preserve existing cost/stock APIs. |
-| **B6-hosted — Founder/ops + Claude/Codex** | Provide an approved staging environment and fresh test owners; verify real Telegram auth, cross-shop rejection, save/reopen, price/cost/profit parity, queue replay, document access and deep links. Keep live sends disabled; validate scheduling/mute through isolated transport. |
-| **B6-restore — Claude + founder/ops** | Rehearse backup/restore on a staging copy and reconcile counts, currency totals and profit summaries. Record the result. |
+| **B6-hosted — ✅ backend verified on staging 2026-12-13 (33/33, see STAGING.md); real Telegram client/UI pending founder** | Provide an approved staging environment and fresh test owners; verify real Telegram auth, cross-shop rejection, save/reopen, price/cost/profit parity, queue replay, document access and deep links. Keep live sends disabled; validate scheduling/mute through isolated transport. |
+| **B6-restore — ✅ rehearsed 2026-12-13: 36/36 reconciliation lines identical (STAGING.md)** | Rehearse backup/restore on a staging copy and reconcile counts, currency totals and profit summaries. Record the result. |
 | **B6-device/copy — Codex + founder/native Khmer reviewer** | Record physical Android Telegram checks for viewport/safe areas, keyboard, back navigation, dark appearance and offline/reconnect; obtain native approval of financial warnings, confirmations and digest copy. |
 
 ## Deployment requirements and limits
