@@ -110,6 +110,24 @@ test('read failures show retry and never fall back to a separate shop', async ({
   expect(legacy).toEqual([]);
 });
 
+test('digest inputs wait for saved preferences so a slow read cannot overwrite an edit', async ({ page }) => {
+  const { backend } = await shop(page);
+  let release!: () => void;
+  const waiting = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/rest/v1/rpc/shop_bootstrap', async route => { await waiting; await route.fallback(); });
+  await page.getByRole('button', { name: C.settings, exact: true }).click();
+  try {
+    await expect(page.getByRole('checkbox')).toBeDisabled();
+    await expect(page.getByLabel(C.hour)).toBeDisabled();
+  } finally { release(); }
+  await page.getByRole('checkbox').uncheck();
+  await page.getByLabel(C.hour).selectOption('19');
+  await page.getByRole('button', { name: C.saveDigest }).click();
+  await confirm(page);
+  await expect.poll(() => backend.state.shops[0].digest_enabled).toBe(false);
+  expect(backend.state.shops[0].report_hour).toBe(19);
+});
+
 test('invalid launch target falls back to Home; real API date drives review in Khmer at 360px', async ({ page }, info) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await shop(page, { lang: 'km', go: 'item:../other-shop' });
@@ -210,4 +228,34 @@ test('reports display authoritative product values and clear stale figures on in
   await page.getByRole('button', { name: C.refresh, exact: true }).click();
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(page.getByTestId('profit-KHR')).toHaveCount(0);
+});
+
+test('customization: shop name, receipt appearance and product category/photo persist after reopening', async ({ page }) => {
+  const { backend } = await shop(page);
+  await page.getByRole('button', { name: C.settings, exact: true }).click();
+  await page.getByLabel(C.shopName).fill('Founder Mart');
+  await page.getByRole('button', { name: C.saveShop, exact: true }).click(); await confirm(page);
+  await page.getByRole('button', { name: C.receiptLook, exact: true }).click();
+  await page.getByLabel(L.invoicePhone).fill('012 345 678');
+  await page.getByRole('tab', { name: L.invoiceBlue, exact: true }).click();
+  await page.getByRole('button', { name: L.saveInvoiceTemplate, exact: true }).click();
+  await expect(page.getByRole('button', { name: C.receiptLook, exact: true })).toBeVisible();
+  expect(backend.state.shops[0]).toMatchObject({ name: 'Founder Mart', invoice_template: { phone: '012 345 678', accent: 'blue' } });
+
+  await page.goto('/?go=' + encodeURIComponent(`item:${ITEM}`));
+  await expect(page.getByRole('heading', { name: C.productLook })).toBeVisible();
+  await page.getByLabel(C.category).fill('Drinks');
+  await page.locator('input[type=file]').setInputFiles({ name: 'p.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==', 'base64') });
+  await page.getByRole('button', { name: C.saveLook, exact: true }).click();
+  await expect(page.getByText(C.saved).first()).toBeVisible();
+  expect(backend.state.items[0]).toMatchObject({ category: 'Drinks' });
+  expect(String(backend.state.items[0].photo_url)).toMatch(/^data:image\/jpeg;base64,/);
+
+  await page.reload();   // close and reopen: values come back from the server
+  await expect(page.getByText('Founder Mart', { exact: true })).toBeVisible();
+  await expect(page.getByLabel(C.category)).toHaveValue('Drinks');
+  await page.goto('/?go=home'); await page.getByRole('button', { name: C.settings, exact: true }).click();
+  await page.getByRole('button', { name: C.receiptLook, exact: true }).click();
+  await expect(page.getByLabel(L.invoicePhone)).toHaveValue('012 345 678');
 });

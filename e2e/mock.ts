@@ -175,6 +175,14 @@ export function createBackend(opts: BackendOptions) {
       case 'confirm_day': { const row = { confirmed_at: '2026-12-12T12:00:00Z', no_missing_expenses: a.p_no_missing_expenses }; s.reviews[a.p_date] = row; return ok(row); }
       case 'dismiss_action': s.dismissed.push(`${a.p_kind}:${a.p_subject_id}`); return ok(null);
       case 'set_digest': s.shops[0].digest_enabled = a.p_enabled; return ok(null);
+      case 'get_shop_customization': case 'update_shop_customization': {
+        const p = s.shops.find(sh => sh.id === a.p_shop_id)!;
+        p.invoice_template ??= { businessName: '', phone: '', footer: '', accent: 'green', showSignature: true, language: p.language };
+        if (fn === 'update_shop_customization') Object.assign(p, a.p_patch.name ? { name: a.p_patch.name } : {}, a.p_patch.language ? { language: a.p_patch.language } : {},
+          a.p_patch.invoice_template ? { invoice_template: a.p_patch.invoice_template } : {});
+        return ok({ shop_id: p.id, name: p.name, shop_type: p.type, base_currency: p.currency, default_exchange_rate: p.default_exchange_rate ?? 4000, language: p.language, invoice_template: p.invoice_template });
+      }
+      case 'set_item_metadata': { const row = s.items.find(i => i.id === a.p_item_id)!; Object.assign(row, a.p_patch); return ok(normalizedItem(row)); }
       case 'log_events':
         for (const e of a.p_events) if (ALLOWED.includes(e.name)) s.events.push({ name: e.name, props: e.props ?? {} });
         return ok(a.p_events.length);

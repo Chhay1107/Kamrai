@@ -1,9 +1,9 @@
 import { createClient as supabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../lib/database.types';
-import { configureDb, getShopBootstrap, type ShopBootstrap } from '../lib/db';
+import { configureDb, getShopBootstrap, getShopCustomization, type ShopBootstrap } from '../lib/db';
 import { supabaseConfig, type Progress, type Client, type SupabaseConfig } from '../onboarding/api';
 import { createPostgresRepository, type Repository } from '../data/repository';
-import type { ShopState } from '../types/kamrai';
+import type { InvoiceTemplate, ShopState } from '../types/kamrai';
 export type RepositoryBootstrap = { repository: Repository; state: ShopState; bootstrap?: ShopBootstrap };
 /** Adapter used after verified bootstrap; no legacy business store. */
 export async function connectRepository(profile: { shop: NonNullable<Progress['shop']>; exchangeRate: number; ownerId: string; accessToken: () => Promise<string | null>; businessDate?: string; digestEnabled?: boolean }): Promise<RepositoryBootstrap> {
@@ -17,7 +17,10 @@ export async function connectRepository(profile: { shop: NonNullable<Progress['s
     products: [], sales: [], expenses: [], telegram: { connected: false, accountName: '', dailyReportEnabled: profile.digestEnabled ?? false, deliveryTime: `${String(p.report_hour).padStart(2, '0')}:00`, reportLanguage: p.language },
   };
   const repository = createPostgresRepository(p.id, state.shop, undefined, profile.businessDate);
-  Object.assign(state, await repository.load());
+  const [loaded, custom] = await Promise.all([repository.load(), getShopCustomization(p.id).catch(() => null)]);
+  Object.assign(state, loaded);
+  // Saved receipt appearance; on failure the editors re-read it from the server before saving.
+  if (custom?.invoice_template) state.shop.invoiceTemplate = custom.invoice_template as unknown as InvoiceTemplate;
   return { repository, state };
 }
 

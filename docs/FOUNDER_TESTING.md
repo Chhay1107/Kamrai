@@ -1,0 +1,55 @@
+# Founder test — Telegram Mini App staging
+
+**No standalone Android app is needed.** Use Telegram on your physical Android phone. This is founder testing, not permission to invite merchants.
+
+Open [@KamraiiBot](https://t.me/KamraiiBot) → **Open Kamrai**. Use only this staging bot (double “i”), not the production bot. Name your shop `FOUNDER TEST <date>`; use invented products and amounts. Never transfer money or scan/pay a real KHQR. Keep Telegram reports muted; do not request a live test digest.
+
+**Current status: not performed by founder.** Record phone model ___; Android ___; Telegram version ___; build/test date ___; reviewer ___. For every row enter **PASS / FAIL / BLOCKED / NOT RUN**, plus a short note. Desktop/browser simulations cannot sign off the physical rows.
+
+## Physical Android checks — all rows require your phone
+
+| ID | Do this | Expected result | Result |
+|---|---|---|---|
+| P1 | Launch from the staging bot, accept consent, create your test shop. Close/reopen the Mini App. | Sign-in succeeds without a second legacy invitation/login; the same shop reopens. | Not run |
+| P2 | Visit Today, Sell, Products, Reports and Shop/Telegram. Scroll long content. | No clipped Khmer, horizontal scrolling, hidden controls or content under Telegram/system bars. Check top and bottom safe areas. | Not run |
+| P3 | Edit a price/expense with the numeric keyboard open; scroll to the save control. | Input and confirmation stay reachable. Closing the keyboard keeps input. Android Back first dismisses the keyboard without saving a record. | Not run |
+| P4 | Use Telegram Back and Android Back through cart, payment and an approval dialog. Cancel an approval. Try closing with a cart/pending entry. | Predictable return, no unintended sale/edit, no duplicate save, no lost pending entry; closing confirmation appears when appropriate. | Not run |
+| P5 | Repeat P2–P4 with Telegram light and dark appearance, including switching while open. | Text, error/warning states and dialogs remain legible; headers/navigation and keyboard transitions are consistent. Record mismatches; do not approve solely from light mode. | Not run |
+| P6 | With POS already loaded, enable airplane mode, record one familiar sale. | Clearly provisional/waiting to sync; it must not look server-saved or show confident updated profit. | Not run |
+| P7 | Reconnect, wait for synced status, then close/reopen. Check history and stock. | Exactly one queued sale appears, stock changes once, profit agrees, no duplicate receipt. Cold launch without network may show retry rather than a usable shop. | Not run |
+| P8 | Complete the merchant workflow below, including cancel then confirm on a real change. | Financial figures and approval boundaries match; no change happens merely by reading an action. | Not run |
+| P9 | Download invoice and daily report; save/open the files on the phone. | Both PDFs open, show the saved shop appearance and stored amounts; no internal costs on the customer invoice. | Ready after the next staging deploy. Path: Sales history → sale → Download invoice PDF; Reports → Download daily report PDF |
+| P10 | Change shop/receipt appearance, photo/category and product details; close/reopen. | Saved values persist; a failed save retains input and does not claim success. | Ready after the next staging deploy. Paths: Today → Shop and Telegram (shop name, language, Receipt appearance); Products → product → Category and photo |
+| P11 | Mute Telegram insight and change hour, confirming the dialog. Reopen. | Settings persist; no notification is sent by saving. Leave muted after testing. | Not run |
+| P12 | Open review/actions/product destinations from available in-app links, then Back. | Correct shop and destination; unknown targets return to Today. If a real Telegram deep link is unavailable, mark that part Not run; do not send a digest to manufacture one. | Not run |
+
+P6/P11 also have locally tested fixes awaiting staging release; obtain the updated staging build before signing those rows off. P9/P10 are known retained-functionality dependencies, not phone-setup errors. Do not count their backend API checks as merchant UI passes.
+
+## One complete merchant workflow
+
+1. Add three test products: **Tea** price 5,000៛ / cost 3,000៛ / stock 10; **Loss item** price 2,500៛ / cost 3,000៛ / stock 5; **Unknown item** price 5,000៛ / cost blank / stock 5. Setup practice sales must not enter real totals.
+2. Sell **2 Tea**, apply **1,000៛ total discount** and record cash. Receipt total **9,000៛**, Tea stock **8**. Add **1,000៛ operating expense**. Estimated profit **2,000៛** (9,000 − 6,000 − 1,000).
+3. Sell one **Loss item**. See a **500៛ loss** warning before save. Cancel once, then explicitly choose to sell anyway; use merchant-confirmed KHQR only as a test record. Daily estimated profit becomes **1,500៛**.
+4. On Today, inspect the below-cost issue. Propose **3,500៛** selling price. Cancel first: price unchanged. Confirm next: new sale uses 3,500៛, old sale stays 2,500៛. After that new sale, daily estimated profit returns to **2,000៛**.
+5. Sell one **Unknown item**. A distinct unknown-cost warning appears. The headline becomes **Profit incomplete**, not a numeric estimate. Review the affected sale, explicitly backfill **3,000៛** for it. Daily estimate becomes **4,000៛**. Do not assume a past-cost fix also sets future catalogue cost.
+6. Review the day, confirming sales/expense completeness only after checking the records. Confirmed review persists. Repeat the offline/reconnect test separately; its additional sale changes these totals.
+
+Do not clear or delete test data to “fix” a mismatch. Record the sale/time and stop the affected workflow.
+
+## Native Khmer review
+
+Give [KHMER_REVIEW.md](KHMER_REVIEW.md) to a native Khmer retailer/reviewer. Review the exact on-screen wording and generated digest samples; supply corrections by source key. No native approval has been received. The samples are generated locally and are not live Telegram messages.
+
+## Send back this result
+
+```text
+Device / Android / Telegram / date:
+P1–P12: PASS / FAIL / BLOCKED / NOT RUN (each)
+Merchant workflow step and actual vs expected figures:
+Offline: count before / queued / after reconnect / after reopen:
+PDF and customization results:
+Light/dark, keyboard or Back problems:
+Khmer reviewer / approved keys / exact corrections:
+```
+
+Omit tokens, Telegram sign-in codes and real merchant information. Final pilot GO requires the failed/blocked gates to clear; an unperformed test remains unperformed.

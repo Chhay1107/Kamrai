@@ -27,3 +27,25 @@ export async function downloadDocument(kind: 'invoice' | ReportPeriod, snapshot:
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
+
+/** Connected (Postgres) shops: the server builds the PDF from saved records and settings; only ids/date are sent. */
+export async function downloadOwnerDocument(kind: 'invoice' | 'daily', input: { shopId: string; saleId?: string; date?: string }, token: string | null, filename: string) {
+  if (!token) throw new Error('not_authenticated');
+  const app = getMiniApp();
+  const response = await fetch(`/api/documents/${kind}`, { method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ ...input, nativeDownload: Boolean(app) }), signal: AbortSignal.timeout(30000) });
+  if (!response.ok) throw new Error(response.status === 401 ? 'not_authenticated' : response.status === 403 ? 'not_the_owner' : 'network');
+  // The server answers with a short-lived link only when it has an HTTPS public URL; otherwise with the PDF itself.
+  if (app && response.headers.get('content-type')?.includes('application/json')) {
+    const file = await response.json() as { url: string; filename: string };
+    if (app.downloadFile && app.isVersionAtLeast('8.0')) app.downloadFile({ url: file.url, file_name: filename });
+    else app.openLink(file.url);
+    return;
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url; link.download = filename.replace(/[^A-Za-z0-9_.-]/g, '-');
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}

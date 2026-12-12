@@ -9,6 +9,23 @@ const profile: ShopProfile = { name: 'Test shop', businessType: 'grocery', curre
 const cart: CartItem[] = [{ productId: 'item-1', name: 'Water', unitPrice: 5000 / 4000, unitCost: 3000 / 4000, quantity: 1 }, { productId: null, name: 'Custom', unitPrice: 1 / 4000, unitCost: null, quantity: 1 }];
 const api = (override: Partial<RepositoryApi>): RepositoryApi => ({ listItems: async () => [], listExpenses: async () => [], listQueuedExpenses: async () => [], listQueuedSales: async () => [], flushQueue: async () => ({ synced: 0, rejected: 0, pending: 0 }), ...override }) as RepositoryApi;
 
+test('pending checkout inspection finishes without an online catalogue request', async () => {
+  let reads = 0;
+  const repo = createPostgresRepository('s', profile, api({
+    listItems: async () => { reads++; throw new Error('offline'); },
+    listQueuedSales: async () => [{ id: 'pending', status: 'pending', input: { shopId: 's' } }] as any,
+  }));
+  assert.deepEqual(await repo.failedDrafts(), []);
+  assert.equal(reads, 0);
+});
+test('rejected drafts remain inspectable when catalogue enrichment fails', async () => {
+  const repo = createPostgresRepository('s', profile, api({
+    listItems: async () => { throw new Error('offline'); },
+    listQueuedSales: async () => [{ id: 'rejected', status: 'failed', lastError: 'item_not_found', input: { shopId: 's', lines: [{ itemId: 'gone', qty: 1 }] } }] as any,
+  }));
+  assert.deepEqual(await repo.failedDrafts(), [{ id: 'rejected', kind: 'sale', description: '1 × —', error: 'item_not_found' }]);
+});
+
 test('presentation bridge preserves each riel and USD cent; invalid inputs never become zero', () => {
   for (const n of [1, 2, 37, 501, 5000]) assert.equal(toMinor(fromMinor(n, 'KHR', 4000), 'KHR', 4000), n);
   assert.equal(parseMinorInput('0.01', 'USD'), 1);
@@ -97,4 +114,12 @@ test('default expense date is populated for queued entries and server fields win
   assert.match((await queued.addExpense(input, 'e')).expense.date, /^\d{4}-\d{2}-\d{2}$/);
   const synced = createPostgresRepository('s', profile, api({ addExpense: async () => ({ status: 'synced', expense: { amount_minor: 1, category: 'other', expense_date: '2026-12-12', created_at: '2026-12-12T00:00:00Z', note: null } as any }) }));
   assert.equal((await synced.addExpense(input, 'e')).expense.date, '2026-12-12');
+});
+test('saved customization is mapped from the server row (category, icon, photo, flags)', () => {
+  const row = { id: 'i', name: 'Tea', currency: profile.currency, price_minor: 100, cost_minor: null, track_stock: false, stock_qty: 0, active: true, created_at: '2026-12-13T00:00:00Z',
+    name_km: 'តែ', category: 'Drinks', visual: 'coffee', photo_url: 'data:image/jpeg;base64,AA==', frequently_sold: true, verified: false };
+  assert.deepEqual((({ nameKm, category, visual, photoUrl, frequentlySold, verified }) => ({ nameKm, category, visual, photoUrl, frequentlySold, verified }))(productFromRow(row as any, profile)),
+    { nameKm: 'តែ', category: 'Drinks', visual: 'coffee', photoUrl: 'data:image/jpeg;base64,AA==', frequentlySold: true, verified: false });
+  const plain = productFromRow({ ...row, name_km: '', category: '', visual: '', photo_url: null, frequently_sold: undefined, verified: undefined } as any, profile);
+  assert.deepEqual([plain.visual, plain.photoUrl, plain.verified], ['package', undefined, true]);
 });

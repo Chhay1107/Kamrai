@@ -1,70 +1,71 @@
 # Kamrai pilot readiness
 
-**NO-GO — updated 2026-12-13.** *(B6 update: founder staging live at @KamraiiBot from `97bd0ac`; B6-hosted backend checks 33/33 and B6-restore rehearsal pass. Remaining: B1-PDF/customization UI wiring (Codex), founder phone test, B6-device/copy.)* B1-PDF and B1-customization backend fixes are complete locally on top of `7a45709`, contract v1.4, and ready for Codex integration. Connected screens still need the integrations below; this is not whole-product acceptance. B2–B5 were not revisited and B6 remains unchanged. Acceptance standards are unchanged.
+**NO-GO — 2026-12-13.** Staging backend acceptance and restore evidence pass. Two frontend integration fixes pass locally with real staging APIs but are not deployed. Retained PDF/customization UI, real Telegram/Android testing and native Khmer approval remain open. No unperformed test is counted as passed.
 
-Scope: affected checks only, following [the approved plan](IMPLEMENTATION_PLAN.md) and [MVP scope](MVP_PLAN.md). No production data, live notifications, commits, pushes or deployments were used.
+## B1 customization and PDF UI — Claude (covering for Codex), 2026-12-13
 
-## Verified fixes
+**Root cause of "customization not found":** Telegram was serving the latest staging build (`bb67ec3`, page served with `no-cache`). That build simply had no customization UI. The connected (Postgres) app rendered only language and digest settings, the product screen had no photo or category, the receipt and reports showed "PDF not available", and saved metadata was dropped when loading (`productFromRow` hard-coded the category and icon). The backend (migration 0014) was complete.
 
-| Previous issue | Current evidence |
+**Fix (reuses Codex's existing editors; no backend change):**
+- Settings → shop name save (confirmed) and language saved to the server; Settings → **Receipt appearance** opens the existing `InvoiceTemplateScreen`, now loaded from and saved to the server.
+- The product detail screen gains **Category and photo**: the existing category presets, icon grid and `readProductPhoto`, saved through `set_item_metadata`. The products list shows the photo or icon and the category.
+- `productFromRow` maps category, icon, photo and flags. Startup loads the saved receipt template.
+- The receipt shows **Download invoice PDF** and Reports shows **Download daily report PDF**, through the hosted owner-document gateway (Telegram native download).
+
+**Files:**
+- `src/screens/ConnectedScreens.tsx`, `src/screens/InvoiceTemplateScreen.tsx` (optional `initial`/`onSave`), `src/screens/ProductScreens.tsx` (exports)
+- `src/data/repository.ts`, `src/data/connectRepository.ts`, `src/services/documents.ts`, `src/i18n/connected.ts` (new en/km strings, Khmer unreviewed)
+- Tests: `e2e/mock.ts`, `e2e/connected-journey.spec.ts`, `src/data/repository.test.ts`, `e2e/staging-ui-verify.mjs` (the customization check now saves and re-reads)
+
+**Results:**
+
+| Check | Result |
 |---|---|
-| B1: returning owner entered the legacy store | Normal `/` now shares the verified onboarding session, loads `shop_bootstrap`, uses the owner/shop-scoped repository and never calls legacy login/snapshot sync. The old expected-failure annotation is removed; entry genuinely passes. Bootstrap failure/retry and staff rejection pass. **B1 remains partial** for retained functionality below. |
-| B2: overlapping digest claims | Actual SQL rejects overlapping/forced claims during the lease; expiry recovery and lease release pass. |
-| B3: failed digest never retried next hour | Actual SQL accepts the next-hour retry; delivered/muted shops and attempts beyond three are excluded. |
-| B4: tied timestamps lost sales | Actual SQL returns all five rows exactly once over three pages. Frontend passes both cursor fields; browser history retains all 51 tied rows. |
-| B5: token URL leaked through transport errors | Real handler with invented token/fake transport passes redaction; no credential URL is returned or persisted. |
+| TS | 146/146 |
+| Server | 32/32 |
+| Playwright | 34/34 (new customization round-trip, including reload) |
+| Legacy suite | 2/2 |
+| Build | OK |
+| Local candidate against real staging APIs (`staging-ui-verify.mjs`) | **14 pass, 0 blocked, 0 fail** (was 12/2/0). PDF control present; receipt appearance saves and persists after reopening. |
 
-Frontend fixes cover authoritative Home/reports, unknown-cost status, evidenced Guardian fixes, explicit record-change confirmations, cost/backfill/restock, server-dated daily review, digest settings and whitelisted deep links. Onboarding collects optional cost/opening stock. Reopened receipts use stored totals, discounts and costs; confirmed voids refresh profit. Pending writes suppress confident profit/review; existing checkout and expense recovery remain operational. Financial formulas remain in Claude's SQL/shared helpers.
+**Not yet deployed to staging.** P9/P10 need a staging redeploy, then the founder's phone test.
 
-The normal-entry browser journey passes: **sell at 2,500៛ against 3,000៛ cost → see the loss/cause → explicitly approve 3,500៛ price → next sale uses it while history stays unchanged → reconcile daily profit → confirm review → save digest preferences without sending**. Actual SQL independently passes the same financial journey and formats its owner insight in Khmer/English. Unknown-cost backfill and the 3,500៛ weighted-average restock preview also pass.
+## B6 evidence from this verification
 
-## B1 backend results — 2026-12-13
-
-Migration **0014** persists receipt appearance in `shops.invoice_template` and bounded product metadata/photo/category columns in `items`. Owner-only settings/metadata RPCs reject foreign owners and staff; RLS blocks cross-shop photo reads. Fresh reads preserve saved values. This proves backend persistence, not application-close/reopen acceptance, which remains frontend work.
-
-The Node PDF gateway now forwards the current user JWT and public anon key to `owner_document`; Supabase verifies the JWT and SQL asserts ownership of the requested shop. PDFs use stored totals, allocated line discounts, historical cost snapshots and existing SQL profit summaries. Unknown costs suppress gross/estimated profit; known contribution stays separate. Currency amounts use their stored units, including saved cash tender/change currencies. Existing PDF layout/fonts/renderer are reused. No legacy session or dual write is created for Postgres owners.
-
-| Targeted command | Result |
+| Layer | Actual result and boundary |
 |---|---|
-| `node e2e/pilot-document-auth-acceptance.mjs` | **Pass, exit 0:** 43 actual SQL checks; invoice/daily PDF **200/200**; seven missing/forged/expired/role/foreign-owner/shop/snapshot-injection requests rejected; no legacy records created |
-| `node --test server/postgres-documents.test.mjs server/documents.test.mjs server/miniapp.test.mjs src/lib/db.test.ts` | **32/32**: new document/config/security models, existing PDF/session regressions, customization wrappers and sale/expense queue regressions; also uses the 43 SQL checks |
-| `npm run build`; `git diff --check` | Pass; existing bundle warning remains |
+| Hosted staging APIs | **33/33 passed again** with `e2e/staging-hosted-verify.mjs`, fresh synthetic `B6 TEST` owners, real staging Supabase and Railway. Valid Telegram HMAC auth and forged rejection; owner/shop RLS and PDF isolation; cash/KHQR, inventory, authoritative profit/Guardian, history, customization rereads, PDFs and fresh-session persistence. Telegram launch data was test-generated with the staging token: **not a real Telegram client login**. Deep-link checks in this suite prove HTTP serving only. |
+| Deployed merchant UI | Headless 360px browser, actual hosted JS/APIs, simulated Telegram shell: **3 passed, 1 blocked, 1 failed**, then stopped. Entry/shop restoration, loss-making sale and explicitly approved next-sale price passed. Receipt PDF control was absent. Offline checkout remained on “Saving…” for the five-second assertion window. Subsequent checks were not reached in that run. |
+| Local candidate → real staging APIs | `B6_APP_URL=http://127.0.0.1:5177 node e2e/staging-ui-verify.mjs`: **12 passed, 2 blocked, 0 failed**, intentional exit 1 for the two B1 UI blockers. Provisional offline save, exactly-once reconnect/reopen, confirmed mute/hour persistence, actual review/actions/item/invalid routing and no horizontal overflow pass. Only Telegram shell is simulated; no API response mocks. **This is not deployed-build or physical-device acceptance.** |
+| Affected regressions | Repository unit tests **13/13**; four focused Playwright checks pass (offline/rejected drafts, slow preference loading, signature journey). Build/whitespace pass; existing bundle-size warning remains. No comprehensive suites repeated. |
+| Restore evidence | Reviewed Claude's completed staging → isolated Postgres restore rehearsal in [STAGING.md](STAGING.md). Independently compared source/restored reconciliation files `20261212T173314Z`: **36/36 lines, byte-identical**, SHA256 `d02ad67f19b0e0d64df3910d848509886475093386736b18b3b8b48cf35c0d7c`. Counts, currency totals, inventory/ledger and per-shop profit match. Did not repeat the restoration. |
+| Real Telegram / physical Android | **Not performed here.** Founder chose to test the Telegram Mini App personally. No phone results supplied. A standalone Android app is not required. |
+| Native Khmer | **Pending; no approval received.** Exact source strings and locally generated complete/incomplete/empty digest samples are in [KHMER_REVIEW.md](KHMER_REVIEW.md). No live test digest was sent. |
 
-SQL runs actual migrations in a disposable local cluster with no external database URL. The HTTP acceptance uses those actual SQL document payloads, the real Node route and PDF renderer, with isolated PostgREST transport/signature simulation. It does **not** establish real hosted Supabase verification; B6 is unchanged. Only B1 tests and essential affected regressions ran. No live notifications, production data changes, commits, pushes or deployments.
+Staging: [@KamraiiBot](https://t.me/KamraiiBot), `https://kamrai-staging-staging.up.railway.app`. [STAGING.md](STAGING.md) records snapshot `bb67ec3` and backend verification against `97bd0ac`; this turn did not redeploy or independently establish a new deployed commit. Current checkout is `32baf5e` plus the uncommitted fixes below. The Supabase CLI's linked project is production: this verification used only explicit staging endpoints.
 
-Contracts, request/response structures, constraints, paths and frontend acceptance criteria: [IMPLEMENTATION_PLAN §4.8](IMPLEMENTATION_PLAN.md#48-b1-documents-and-retained-customization-v14-frontend-handoff). No unresolved B1 backend defect is known from these checks. Backend completion does not close the frontend gates below.
+## Resolved locally, awaiting staging verification
 
-## Previous frontend/backend validation — 2026-12-12
+- **B6-offline — Codex:** successful queued checkout awaited `failedDrafts()`, which always fetched the online product catalogue. Queue inspection now checks local records first and avoids that fetch when no rejected sales exist; failed catalogue enrichment cannot hide rejected drafts. Provisional offline checkout and exactly-once replay pass against real staging APIs with the local candidate. No record-loss claim is made about the deployed delay.
+- **B6-preferences — Codex:** real API latency exposed edits being overwritten by the initial settings read; a requested mute could remain enabled. Inputs now stay disabled until saved preferences load (and while the read fails). Delayed-read regression and confirmed mute/hour/reopen pass locally. The failing preference run used a local frontend with the real staging backend; deployed preference behavior is not independently signed off.
 
-| Affected check | Actual result |
+No backend schema/function changes, production data, live messages, commit, push or deployment in this verification. Isolated staging test records were added and left labelled for traceability. B2–B5 were not revisited. Existing backend B1 acceptance remains valid; no new backend defect was identified.
+
+## Exact remaining pilot blockers
+
+| Gate / owner | Minimum exit condition |
 |---|---|
-| Disposable Postgres: original acceptance probe | **13/13**, plus actual payload formatting; exit 0 |
-| Disposable Postgres: migration 0013 tests only | **19/19**; exit 0 |
-| Digest transport security probe | **1/1** |
-| Flag-on browser acceptance/regressions | **30 distinct scenarios passed** across focused runs: onboarding, checkout/expense queue, entry and connected journey. Later copy/layout reruns also passed. |
-| Flag-off cash/KHQR regression | **2/2** |
-| Targeted repository/history/routing/onboarding/localization unit tests | **29/29** |
-| Production build / whitespace check | Passed; existing main-bundle warning (~598 kB minified) remains |
-| Previous PDF boundary | Failed 2/2 on 2026-12-12; superseded by the successful B1 backend checks above |
+| **B6 frontend candidate — Codex + staging release owner** | Review/release the two fixes to staging, then rerun `e2e/staging-ui-verify.mjs` against the actual hosted origin. Local candidate results cannot close this gate. Keep production unchanged. |
+| **B1 retained UI dependencies — Codex** | Connect existing receipt/daily PDF controls and persisted shop/receipt/photo/category editors to the completed v1.4 APIs. Verify merchant save → close/reopen and downloads through the UI, including owner denial. These controls remain unavailable; backend PDF 200s do not close the UI gate. No B1 feature work was added during this B6-only turn. |
+| **B6 real Telegram + Android — Founder, supported by Codex** | Complete P1–P12 in [FOUNDER_TESTING.md](FOUNDER_TESTING.md) on physical Android Telegram after the candidate/dependencies are available. Supply actual results for authentication, safe areas/layout, keyboard/Back, light/dark, offline replay and full merchant workflow. Report blocked/unperformed steps explicitly. |
+| **B6 native Khmer — Founder/native reviewer + Codex** | Review the keyed financial strings, warnings, confirmations and exact digest samples; provide reviewer/date, approved keys and precise corrections. Retest any changed copy in Telegram. No generated translation or developer inspection substitutes for approval. |
 
-Browser tests run actual frontend/client logic with isolated contract transport; they do **not** establish hosted Supabase/Telegram integration. SQL checks run actual migrations in disposable local Postgres. No full audit suites were repeated. A settled 360×740 Khmer Home screenshot was inspected; no horizontal overflow was found. Physical-device and native-copy acceptance are still open.
+## Founder handoff
 
-Reproduce with `python3 e2e/pilot-backend-acceptance.py`, `node --test e2e/pilot-digest-security-acceptance.ts`, and the affected Playwright files `connected-journey`, `frontend-phase1`, `onboarding`, `pilot-acceptance` (plus `e2e/legacy.config.ts`). The PDF command now uses the v1.4 owner route and passes as described above.
+Start at [FOUNDER_TESTING.md](FOUNDER_TESTING.md): staging bot, isolated data, expected financial figures, phone-only checklist and a short results form. Review [KHMER_REVIEW.md](KHMER_REVIEW.md) with a native Khmer retailer. Known unavailable PDF/customization controls are marked blocked; do not retry them as a phone-setup problem. Digest cron remains unscheduled per staging evidence; saving preferences sent no notifications.
 
-## Exact unresolved pilot gates
+## Non-blocking limitations and release boundary
 
-| Gate / responsible agent | Minimum action required |
-|---|---|
-| **B1-PDF frontend — Codex (X6); backend ready** | Wire `services/documents.ts` and connected receipt/report controls to §4.8 using the current in-memory token and IDs/date only. Handle PDF Blob/native download, loading/auth/error and pending-write states. Verify downloads and authoritative values through the actual merchant UI; remove unavailable text only after passing. No client financial snapshot calculations. |
-| **B1-customization frontend — Codex; backend ready** | Load/map saved settings and product metadata on bootstrap; connect existing shop/receipt/product editors to `getShopCustomization`, `updateShopCustomization`, `setItemMetadata`/creation fields. Verify confirmed saves, failures, close/reopen, nullable photo clearing, false flags and cross-owner rejection. Preserve existing cost/stock APIs. |
-| **B6-hosted — ✅ backend verified on staging 2026-12-13 (33/33, see STAGING.md); real Telegram client/UI pending founder** | Provide an approved staging environment and fresh test owners; verify real Telegram auth, cross-shop rejection, save/reopen, price/cost/profit parity, queue replay, document access and deep links. Keep live sends disabled; validate scheduling/mute through isolated transport. |
-| **B6-restore — ✅ rehearsed 2026-12-13: 36/36 reconciliation lines identical (STAGING.md)** | Rehearse backup/restore on a staging copy and reconcile counts, currency totals and profit summaries. Record the result. |
-| **B6-device/copy — Codex + founder/native Khmer reviewer** | Record physical Android Telegram checks for viewport/safe areas, keyboard, back navigation, dark appearance and offline/reconnect; obtain native approval of financial warnings, confirmations and digest copy. |
+Fresh owner-only, single-device, KHR-first pilot; USD stays in separate minor units. Cold launch requires a connection; queues work after loading the shop. KHQR is merchant-confirmed, not bank-verified. Partial returns, credit, multi-shop, simulations, themes and charging remain deferred. Main bundle is ~598 kB minified; performance and dark/keyboard behavior still need the phone checks, so no device performance pass is claimed.
 
-## Deployment requirements and limits
-
-After these gates pass and founder approval: apply migrations **through 0014**, deploy `telegram-auth`/`nightly-report`, configure HTTPS app URL, public Supabase settings, server-only JWT/bot/service credentials and Vault values; verify **hourly `0 * * * *`** cron and one bot-update consumer. B1 PDF Node configuration additionally needs server `SUPABASE_URL` + public `SUPABASE_ANON_KEY`; never use the service key for user document requests. Deployment was not performed.
-
-Pilot scope remains fresh shops, owner-only, single device, KHR-first; USD cents stay separate. Cold launch needs a connection; sales/expenses can queue after the shop loads. Full voids are supported; partial returns, credit, restock reversal, staff privacy, multi-shop, simulations, Stars and themes remain deferred. Bundle reduction is a non-blocking follow-up pending device measurements. No temporary production mocks were introduced.
-
-**Stop for founder approval. Do not invite retailers or deploy this candidate yet.**
+Restore is accepted for the rehearsed backup, not proof of ongoing backup operations. Follow [STAGING.md](STAGING.md) before an approved pilot release. **Do not invite retailers or deploy to production yet.** Reassess GO after every blocker above has actual acceptance evidence.

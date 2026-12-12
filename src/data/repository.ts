@@ -22,9 +22,12 @@ export type RepositoryApi = Pick<typeof db, 'listItems' | 'listExpenses' | 'crea
 export function productFromRow(row: db.Item, profile: ShopProfile): Product {
   if (row.currency !== profile.currency) throw new Error('bad_currency');
   if (!row.id || typeof row.name !== 'string' || !row.name.trim() || !Number.isSafeInteger(row.price_minor) || row.price_minor < 0 || (row.cost_minor !== null && (!Number.isSafeInteger(row.cost_minor) || row.cost_minor < 0)) || (row.track_stock && !Number.isSafeInteger(row.stock_qty))) throw new Error('bad_input');
-  return { id: row.id, name: row.name, category: profile.language === 'km' ? 'មិនមានប្រភេទ' : 'Uncategorized', cost: row.cost_minor === null ? null : fromMinor(row.cost_minor, profile.currency, profile.exchangeRate),
+  // Saved customization (migration 0014): category, visual, photo and flags come from the server row.
+  return { id: row.id, name: row.name, nameKm: row.name_km || undefined, category: row.category || (profile.language === 'km' ? 'មិនមានប្រភេទ' : 'Uncategorized'),
+    cost: row.cost_minor === null ? null : fromMinor(row.cost_minor, profile.currency, profile.exchangeRate),
     price: fromMinor(row.price_minor, profile.currency, profile.exchangeRate), stock: row.track_stock ? row.stock_qty : null,
-    visual: 'package', createdAt: row.created_at, archived: !row.active, verified: true };
+    visual: (row.visual || 'package') as Product['visual'], photoUrl: row.photo_url ?? undefined, frequentlySold: row.frequently_sold ?? false,
+    createdAt: row.created_at, archived: !row.active, verified: row.verified ?? true };
 }
 export function createPostgresRepository(shopId: string, profile: ShopProfile, api: RepositoryApi = db, businessDate?: string): Repository {
   const minor = (n: number) => toMinor(n, profile.currency, profile.exchangeRate);
@@ -70,9 +73,14 @@ export function createPostgresRepository(shopId: string, profile: ShopProfile, a
     async voidExpense(id) { await api.voidExpense(id); },
     async correctStock(itemId, qty) { return productFromRow(await api.adjustStock(itemId, qty), profile); },
     async failedDrafts() {
-      const [sales, expenses, items] = await Promise.all([api.listQueuedSales(), api.listQueuedExpenses(), api.listItems(shopId)]);
+      const [sales, expenses] = await Promise.all([api.listQueuedSales(), api.listQueuedExpenses()]);
+      const failedSales = sales.filter(row => row.input.shopId === shopId && row.status === 'failed');
+      // Inspect the durable queues first. A successful offline save must not wait
+      // for a catalogue fetch merely to discover that there are no rejected drafts.
+      const items = failedSales.length && !(typeof navigator !== 'undefined' && navigator.onLine === false)
+        ? await api.listItems(shopId).catch(() => []) : [];
       return [
-        ...sales.filter(row => row.input.shopId === shopId && row.status === 'failed').map(row => ({ id: row.id, kind: 'sale' as const,
+        ...failedSales.map(row => ({ id: row.id, kind: 'sale' as const,
           description: row.input.lines.map(line => `${line.qty} × ${line.name ?? items.find(item => item.id === line.itemId)?.name ?? '—'}`).join(', '), error: row.lastError ?? '' })),
         ...expenses.filter(row => row.input.shopId === shopId && row.status === 'failed').map(row => ({ id: row.id, kind: 'expense' as const,
           description: `${formatMinor(row.input.amountMinor, row.input.currency)} · ${row.input.expenseDate}`, error: row.lastError ?? '' })),

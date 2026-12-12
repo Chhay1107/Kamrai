@@ -14,9 +14,24 @@ Updated **2026-12-13**, contract **v1.4**. Scope/ownership: [IMPLEMENTATION_PLAN
 | X6 / Codex + Claude | RPC-backed reports, paginated history, authoritative receipts and confirmed voids pass locally. **Backend ready (B1):** owner-JWT document route and authoritative models pass. Codex must connect actual download controls and pass merchant UI acceptance; see §4.8. |
 | X7 / Codex | Approved deep links, invalid-target fallback, digest hour/mute and explicit confirmation integrated. Settings send no test notifications. Hosted validation pending. |
 | Retained customization / Claude + Codex | **Backend ready (B1):** migration 0014 and typed owner APIs persist identity/receipt/photo/category/metadata. Codex must map saved fields, reuse editors and verify application reopen/isolation. Connected language choice is session-only; initial shop identity is persisted by onboarding. |
-| X8 / Codex; C6 / Claude; ops/founder | **Open:** real staging auth/integration, restore rehearsal, physical Android Telegram/dark/keyboard/offline checks and native Khmer approval. No deployment authorized. |
+| X8 / Codex; C6 / Claude; ops/founder | Backend hosted/restore evidence accepted. **Open:** release/verify frontend fixes, real Telegram/physical Android and native Khmer approval; B1 UI dependencies remain. No production deployment authorized. |
 
-## B6 staging and restore — 2026-12-13
+## B1 customization/PDF UI — 2026-12-13 (Claude covering for Codex)
+
+- Connected app now has shop name and language (saved to the server), Settings → Receipt appearance (existing editor, saved to the server), Product → Category and photo (existing presets, icons and photo upload), invoice and daily PDF downloads, and saved product metadata mapped on load.
+- Tests: TS 146/146, server 32/32, Playwright 34/34, legacy 2/2, build OK. `staging-ui-verify` against real staging APIs: 14/0/0.
+- **Pending:** staging redeploy (needs approval), founder P9/P10 on the phone, native Khmer review of the new strings.
+
+## B6 current verification — 2026-12-13
+
+- **Hosted APIs:** independently reran staging acceptance **33/33**, isolated synthetic owners only; no live messages. HMAC-signed test launch data is not a real Telegram client session. Restore reconciliation independently checked: **36/36 lines byte-identical** (no new restore run).
+- **Hosted UI:** actual deployed frontend + staging APIs, simulated Telegram shell: **3 pass / 1 blocked / 1 fail**, then stopped at offline “Saving…” delay. Receipt download control absent. Full hosted UI acceptance remains open.
+- **Fixed locally:** repository failed-draft inspection no longer blocks successful offline writes on a catalogue read; digest controls wait for the initial saved preferences so edits are not silently overwritten. No backend changes.
+- **Candidate with real staging APIs:** **12 pass / 2 B1 UI blockers / 0 fail**. Queue/reconnect exactly once, reopened records, mute/hour confirmation/persistence, deep-link routing and 360px layout pass. This was a local candidate, **not a staging deploy**. Affected checks: repository **13/13**, focused Playwright **4/4**, build/whitespace pass.
+- **Founder chose self-testing in Telegram.** Physical Android/real client and native Khmer approvals remain **not performed/pending**. No standalone Android app is needed. [FOUNDER_TESTING.md](FOUNDER_TESTING.md) and [KHMER_REVIEW.md](KHMER_REVIEW.md) contain the exact handoff and approval records.
+- **Remaining:** staging release owner/Codex must release and verify these fixes; Codex must finish the already documented B1 PDF/customization UI dependencies separately; founder/native reviewer supplies actual phone/copy results. No commit, push, deployment, production mutation or live notification this turn. Overall **NO-GO**, see [PILOT_READINESS.md](PILOT_READINESS.md).
+
+## Prior B6 staging and restore — Claude, 2026-12-13
 
 - Founder staging is live: Railway env `staging`, Supabase "Kamrai Staging", bot @KamraiiBot. It runs `97bd0ac` with migrations 0001–0014; the digest job is unscheduled and no Vault secrets exist.
 - **B6-hosted:** `e2e/staging-hosted-verify.mjs` passes **33/33** against real staging: Telegram-signed auth, forged-auth rejection, cross-shop isolation (RPC, RLS, PDF 403, anon), checkout and replay idempotency, profit (incomplete -> 5,000៛/4,000៛), Guardian evidence and approvals, inventory (weighted cost), keyset history, Home, customization, owner PDFs, persistence across logins, deep links.
@@ -52,7 +67,7 @@ Updated **2026-12-13**, contract **v1.4**. Scope/ownership: [IMPLEMENTATION_PLAN
 
 1. **Codex:** integrate the completed v1.4 B1 contracts into document controls and existing customization editors; load saved fields on reopen. No legacy dual writes, anonymous hosted document access or client financial calculations.
 2. **Codex:** verify actual merchant save/reopen/download flows, owner isolation and affected POS/profit regressions. Keep unavailable functionality explicit until accepted.
-3. **Founder/ops:** authorize/provide staging and device/native reviewer access. **Claude:** restore rehearsal and deployed types/config validation. **Codex:** hosted/mobile acceptance.
+3. **Staging release owner + Codex:** review/release the frontend candidate and verify the hosted UI. **Founder/native reviewer:** return the phone checklist and keyed copy approval. Restore evidence already passes; do not repeat it without a new reason.
 4. Reassess GO only after every remaining gate in PILOT_READINESS clears. No invitations, commit, push or deployment in this increment.
 
 Scope defaults remain fresh shops/no import, unknown legacy zero costs, owner-only digest, KHR-first single device. Partial returns, credit, staff privacy, multi-shop, restock reversal, simulations, themes and charging remain deferred. Device measurements and later bundle reduction are non-blocking improvements; investor work stays deferred.

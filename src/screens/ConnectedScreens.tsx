@@ -13,6 +13,12 @@ import { experience, writeError } from '../i18n/profitExperience';
 import { t } from '../i18n/translations';
 import { BottomNav } from '../components/BottomNav';
 import { BottomSheet, Button, ConfirmDialog, FormField, SkeletonCard, TopHeader } from '../components/ui';
+import { ProductVisual } from '../components/ProductVisual';
+import { CATEGORY_PRESETS, VISUAL_CHOICES } from './ProductScreens';
+import { InvoiceTemplateScreen } from './InvoiceTemplateScreen';
+import { readProductPhoto } from '../utils/productPhoto';
+import { downloadOwnerDocument } from '../services/documents';
+import type { InvoiceTemplate, Product } from '../types/kamrai';
 
 const panel = 'rounded-2xl border border-[#E2E8F0] bg-white p-4 space-y-3';
 function useCopy() { return connectedText(useApp().shop.language); }
@@ -146,7 +152,7 @@ export function ConnectedProducts() {
   return <Frame title={copy.products}><Button onClick={() => { app.setSelectedProductId(null); app.navigate('add-product'); }}>{copy.create}</Button>
     {!app.products.length && <p>{copy.noRecords}</p>}
     {app.products.filter(p => !p.archived).map(p => <button key={p.id} className={`${panel} w-full text-left`} onClick={() => { app.setSelectedProductId(p.id); app.navigate('product-detail'); }}>
-      <span className="block font-bold break-words">{p.name}</span><span className="block text-sm">{copy.price}: {formatMinor(toMinor(p.price, app.shop.currency, app.shop.exchangeRate), app.shop.currency)}</span>
+      <span className="flex items-center gap-3"><ProductVisual visual={p.visual} photoUrl={p.photoUrl} size="sm" /><span><span className="block font-bold break-words">{p.name}</span><span className="block text-xs text-[#64748B]">{p.category}</span></span></span><span className="block text-sm">{copy.price}: {formatMinor(toMinor(p.price, app.shop.currency, app.shop.exchangeRate), app.shop.currency)}</span>
       <span className="block text-sm">{copy.cost}: {p.cost === null ? copy.unknown : formatMinor(toMinor(p.cost, app.shop.currency, app.shop.exchangeRate), app.shop.currency)} · {copy.stock}: {p.stock ?? '—'}</span>
     </button>)}
   </Frame>;
@@ -204,6 +210,7 @@ export function ConnectedProduct({ create = false }: { create?: boolean }) {
       <section className={panel}><FormField label={copy.stock} inputMode="numeric" value={count} onChange={e => setCount(e.target.value)} />
         <Button disabled={stock === null} onClick={() => approval.ask(copy.correctStock, `${name}: ${stock}`, () => app.correctStock(product.id, stock!))}>{copy.correctStock}</Button>
       </section>
+      <ProductLook product={product} onSaved={apply} />
       <Button variant="destructive" onClick={() => approval.ask(copy.archive, `${name}. ${copy.archiveHint}`, async () => { await api.updateItem(product.id, { active: false }); await app.reloadRepository(); app.navigate('products'); })}>{copy.archive}</Button>
     </>}
     <p className="text-xs text-[#64748B]">{copy.online}</p>{approval.dialog}
@@ -227,7 +234,7 @@ export function ConnectedReports() {
         <p>{copy.sales}: {formatMinor(p.net_minor, app.shop.currency)}</p><p>{copy.contribution}: {p.unknown_cost_lines ? copy.incomplete : formatMinor(p.contribution_minor, app.shop.currency)}</p>
       </div>)}
     </section><Button variant="secondary" onClick={() => app.navigate('sales-history')}>{copy.records}</Button>
-    <p className="text-xs text-[#64748B]">{copy.pdfUnavailable}</p>
+    <PdfButton label={`${copy.dailyPdf} · ${range.to}`} run={async () => downloadOwnerDocument('daily', { shopId: c.bootstrap.shop_id, date: range.to }, await c.client.accessToken(), `kamrai-daily-${range.to}.pdf`)} />
   </Frame>;
 }
 export function ConnectedHistory() {
@@ -271,7 +278,7 @@ export function ConnectedReceipt({ success = false }: { success?: boolean }) {
         <p>{copy.cost}: {line.unit_cost_minor === null ? copy.unknown : formatMinor(line.unit_cost_minor, sale.currency as api.Currency)}</p>
       </div>)}
       {sale.status === 'completed' && sale.business_date === c.businessDate && <Button variant="destructive" onClick={() => approval.ask(copy.voidSale, copy.voidHint, async () => { await api.voidSale(sale.id, 'Owner confirmed'); await app.reloadRepository(); })}>{copy.voidSale}</Button>}
-      <p className="text-xs text-[#64748B]">{copy.pdfUnavailable}</p>
+      {!queued && <PdfButton label={copy.invoice} run={async () => downloadOwnerDocument('invoice', { shopId: c.bootstrap.shop_id, saleId: sale.id }, await c.client.accessToken(), `kamrai-invoice-${sale.business_date}.pdf`)} />}
     </section>}
     <Button onClick={() => app.navigate('pos')}>{copy.sell}</Button><Button variant="secondary" onClick={() => app.navigate('home')}>{copy.home}</Button>{approval.dialog}
   </Frame>;
@@ -281,18 +288,71 @@ export function ConnectedSettings() {
   const read = useRead(() => api.getShopBootstrap(), [c.revision]);
   const [enabled, setEnabled] = useState(c.bootstrap.digest_enabled), [hour, setHour] = useState(String(c.bootstrap.report_hour));
   useEffect(() => { if (read.data) { setEnabled(read.data.digest_enabled); setHour(String(read.data.report_hour)); } }, [read.data]);
+  const [name, setName] = useState(app.shop.name);
+  const setLanguage = async (language: 'en' | 'km') => {
+    try { await api.updateShopCustomization(c.bootstrap.shop_id, { language }); app.setLanguage(language); }
+    catch (error) { app.showToast(writeError(error, app.shop.language), 'error'); }
+  };
   return <Frame title={copy.settings}><section className={panel}>
-    <h2 className="font-bold">{app.shop.name}</h2><p>{copy.currency}: {app.shop.currency}</p><p>{copy.rate}: {app.shop.exchangeRate}</p>
-    <label className="block space-y-2"><span>{copy.language}</span><select className="w-full min-h-12 border rounded-xl p-3" value={app.shop.language} onChange={e => app.setLanguage(e.target.value as 'en' | 'km')}><option value="km">ខ្មែរ</option><option value="en">English</option></select></label>
+    <h2 className="font-bold">{copy.shopDetails}</h2>
+    <FormField label={copy.shopName} maxLength={60} value={name} onChange={e => setName(e.target.value)} />
+    <Button variant="secondary" disabled={!name.trim() || name.trim() === app.shop.name} onClick={() => approval.ask(copy.saveShop, name.trim(), async () => {
+      const saved = await api.updateShopCustomization(c.bootstrap.shop_id, { name: name.trim() }); app.updateShop({ name: saved.name });
+    })}>{copy.saveShop}</Button>
+    <p>{copy.currency}: {app.shop.currency}</p><p>{copy.rate}: {app.shop.exchangeRate}</p>
+    <label className="block space-y-2"><span>{copy.language}</span><select className="w-full min-h-12 border rounded-xl p-3" value={app.shop.language} onChange={e => void setLanguage(e.target.value as 'en' | 'km')}><option value="km">ខ្មែរ</option><option value="en">English</option></select></label>
+    <Button variant="secondary" onClick={() => app.navigate('invoice-template')}>{copy.receiptLook}</Button>
   </section><section className={panel}><h2 className="font-bold">{copy.digest}</h2><ReadState read={read} />
-    <label className="flex min-h-12 gap-3 items-center"><input type="checkbox" className="size-5" checked={enabled} onChange={e => setEnabled(e.target.checked)} /><span>{enabled ? copy.enabled : copy.muted}</span></label>
-    <label className="block space-y-2"><span>{copy.hour}</span><select className="w-full min-h-12 border rounded-xl p-3" value={hour} onChange={e => setHour(e.target.value)}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}</select></label>
+    <label className="flex min-h-12 gap-3 items-center"><input type="checkbox" className="size-5" disabled={read.loading || !!read.error} checked={enabled} onChange={e => setEnabled(e.target.checked)} /><span>{enabled ? copy.enabled : copy.muted}</span></label>
+    <label className="block space-y-2"><span>{copy.hour}</span><select className="w-full min-h-12 border rounded-xl p-3" disabled={read.loading || !!read.error} value={hour} onChange={e => setHour(e.target.value)}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}</select></label>
     <p className="text-sm">{copy.digestNote}</p>
     <Button disabled={read.loading || !!read.error} onClick={() => approval.ask(copy.saveDigest, `${enabled ? copy.enabled : copy.muted} · ${hour}:00`, async () => {
       // Each acknowledged response is reflected on refresh; never send a notification here.
       await c.client.setReportHour(c.bootstrap.shop_id, Number(hour)); await api.setDigest(c.bootstrap.shop_id, enabled);
     })}>{copy.saveDigest}</Button>
   </section>{approval.dialog}</Frame>;
+}
+/** Reuses the existing receipt editor; reads and saves the shop's server-side template. */
+export function ConnectedInvoiceTemplate() {
+  const c = useConnectedRequired(); const copy = useCopy();
+  const read = useRead(() => api.getShopCustomization(c.bootstrap.shop_id), [c.bootstrap.shop_id]);
+  if (read.loading || read.error || !read.data) return <Frame title={copy.receiptLook}><ReadState read={read} /></Frame>;
+  return <InvoiceTemplateScreen initial={read.data.invoice_template as unknown as InvoiceTemplate} onSave={async template => {
+    if (!navigator.onLine) throw new Error('network');
+    await api.updateShopCustomization(c.bootstrap.shop_id, { invoice_template: template as unknown as api.ShopCustomization['invoice_template'] }); c.refresh();
+  }} />;
+}
+function PdfButton({ label, run }: { label: string; run: () => Promise<void> }) {
+  const { showToast } = useApp(); const copy = useCopy(); const [busy, setBusy] = useState(false);
+  return <Button variant="secondary" disabled={busy} onClick={() => { setBusy(true); void run().catch(() => showToast(copy.pdfError, 'error')).finally(() => setBusy(false)); }}>{busy ? '…' : label}</Button>;
+}
+/** Category, built-in icon and optional photo (existing product editor choices); saved via set_item_metadata. */
+function ProductLook({ product, onSaved }: { product: Product; onSaved: (row: api.Item) => void }) {
+  const app = useApp(); const copy = useCopy();
+  const [category, setCategory] = useState(product.category), [visual, setVisual] = useState(product.visual);
+  const [photo, setPhoto] = useState<string | null>(product.photoUrl ?? null), [busy, setBusy] = useState(false);
+  useEffect(() => { setCategory(product.category); setVisual(product.visual); setPhoto(product.photoUrl ?? null); }, [product.id, product.category, product.visual, product.photoUrl]);
+  const chip = (active: boolean) => `pressable min-h-[38px] px-3 rounded-lg text-[13px] font-semibold border ${active ? 'bg-[#15803D] text-white border-[#15803D]' : 'bg-white text-[#17211B] border-[#E2E8F0]'}`;
+  return <section className={panel}><h2 className="font-bold">{copy.productLook}</h2>
+    <ProductVisual visual={visual} photoUrl={photo ?? undefined} size="lg" />
+    <FormField label={copy.category} maxLength={120} value={category} onChange={e => setCategory(e.target.value)} />
+    <div className="flex flex-wrap gap-2">{Array.from(new Set([...CATEGORY_PRESETS, product.category])).map(name =>
+      <button type="button" key={name} aria-pressed={category === name} className={chip(category === name)} onClick={() => setCategory(name)}>{name}</button>)}</div>
+    <p className="text-sm font-semibold">{copy.photo}</p>
+    <div className="flex flex-wrap gap-2"><label className={`${chip(false)} inline-flex items-center cursor-pointer`}>{copy.uploadPhoto}
+      <input type="file" accept="image/*" className="hidden" onChange={async e => { const file = e.target.files?.[0]; e.target.value = ''; if (!file) return;
+        try { setPhoto(await readProductPhoto(file)); } catch { app.showToast(copy.photoError, 'error'); } }} /></label>
+      {photo && <button type="button" className={chip(false)} onClick={() => setPhoto(null)}>{copy.removePhoto}</button>}</div>
+    <div className="grid grid-cols-6 gap-2">{VISUAL_CHOICES.map(v => <button type="button" key={v} aria-label={v} aria-pressed={!photo && visual === v}
+      className={`pressable p-1.5 rounded-xl border flex items-center justify-center ${!photo && visual === v ? 'border-[#15803D] ring-1 ring-[#15803D]' : 'border-[#E2E8F0] bg-white'}`}
+      onClick={() => { setVisual(v); setPhoto(null); }}><ProductVisual visual={v} size="sm" /></button>)}</div>
+    <Button disabled={busy || !category.trim()} onClick={async () => {
+      setBusy(true);
+      try { onSaved(await api.setItemMetadata(product.id, { category: category.trim(), visual, photo_url: photo })); app.showToast(copy.saved); }
+      catch (error) { app.showToast(writeError(error, app.shop.language), 'error'); }  // choices stay for retry
+      finally { setBusy(false); }
+    }}>{busy ? experience(app.shop.language).saving : copy.saveLook}</Button>
+  </section>;
 }
 export default function ConnectedScreens() {
   const { screen } = useApp();
@@ -308,6 +368,7 @@ export default function ConnectedScreens() {
     case 'sale-success': return <ConnectedReceipt success />;
     case 'transaction-detail': return <ConnectedReceipt />;
     case 'settings': case 'telegram': case 'telegram-preview': return <ConnectedSettings />;
+    case 'invoice-template': return <ConnectedInvoiceTemplate />;
     default: return null;
   }
 }

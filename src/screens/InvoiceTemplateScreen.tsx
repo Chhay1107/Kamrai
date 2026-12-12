@@ -5,11 +5,23 @@ import { invoiceDocument, templateFor } from '../utils/documents';
 import type { InvoiceTemplate, Sale } from '../types/kamrai';
 import { PaperPreview } from '../components/PaperPreview';
 import { Button, FormField, SegmentedControl, TopHeader } from '../components/ui';
+import { writeError } from '../i18n/profitExperience';
 
-export function InvoiceTemplateScreen() {
+/** `initial`/`onSave` connect the same editor to the server (connected shops); without them it edits local state. */
+export function InvoiceTemplateScreen({ initial, onSave }: { initial?: InvoiceTemplate; onSave?: (template: InvoiceTemplate) => Promise<void> } = {}) {
   const { shop, sales, updateShop, goBack, showToast } = useApp();
   const labels = t(shop.language);
-  const [template, setTemplate] = useState<InvoiceTemplate>(() => templateFor(shop));
+  const [template, setTemplate] = useState<InvoiceTemplate>(() => initial ?? templateFor(shop));
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await onSave?.(template);
+      updateShop({ invoiceTemplate: template }); showToast(labels.toastSaved); goBack();
+    } catch (error) { showToast(writeError(error, shop.language), 'error'); }  // input is kept for retry
+    finally { setSaving(false); }
+  };
   const sample: Sale = sales[0] || { id: 'PREVIEW', items: [], subtotal: 0, discount: 0, total: 0,
     paymentMethod: 'cash', status: 'completed', createdAt: new Date().toISOString() };
   const change = (patch: Partial<InvoiceTemplate>) => setTemplate(prev => ({ ...prev, ...patch }));
@@ -41,7 +53,7 @@ export function InvoiceTemplateScreen() {
         <PaperPreview document={invoiceDocument({ ...shop, invoiceTemplate: template }, sample)} />
       </main>
       <div className="shrink-0 bg-white border-t border-[#E2E8F0] p-4 safe-bottom">
-        <Button onClick={() => { updateShop({ invoiceTemplate: template }); showToast(labels.toastSaved); goBack(); }}>{labels.saveInvoiceTemplate}</Button>
+        <Button disabled={saving} onClick={() => void save()}>{labels.saveInvoiceTemplate}</Button>
       </div>
     </div>
   );

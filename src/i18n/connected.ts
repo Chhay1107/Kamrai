@@ -1,6 +1,7 @@
 import type { Language } from '../types/kamrai';
 const en = {
   pdfUnavailable: 'PDF downloads are not available for this shop connection yet.',
+  shopDetails: 'Shop details', shopName: 'Shop name', saveShop: 'Save shop name', receiptLook: 'Receipt appearance', productLook: 'Category and photo', category: 'Category', photo: 'Photo or icon', uploadPhoto: 'Upload photo', removePhoto: 'Remove photo', saveLook: 'Save category and photo', photoError: 'Please choose a smaller image.', dailyPdf: 'Download daily report PDF',
   home: 'Today', actions: 'Profit Guardian', review: 'Review the day', reviewHint: 'Check your sales and add any missing expenses before confirming.',
   estimate: 'Estimated operating profit', gross: 'Gross profit', incomplete: 'Profit incomplete', known: 'Contribution from known costs', missing: 'Sold item lines without cost',
   sales: 'Net sales', costs: 'Goods cost', expenses: 'Business expenses', refunds: 'Refunds', explanation: 'Sales, less goods costs and business expenses. This estimate is not cash in hand.',
@@ -23,6 +24,7 @@ const en = {
 };
 const km: typeof en = {
   pdfUnavailable: 'មិនទាន់អាចទាញយក PDF សម្រាប់ការភ្ជាប់ហាងនេះបាន។',
+  shopDetails: 'ព័ត៌មានហាង', shopName: 'ឈ្មោះហាង', saveShop: 'រក្សាឈ្មោះហាង', receiptLook: 'រូបរាងវិក្កយបត្រ', productLook: 'ប្រភេទ និងរូបភាព', category: 'ប្រភេទ', photo: 'រូបភាព ឬរូបតំណាង', uploadPhoto: 'បញ្ចូលរូប', removePhoto: 'លុបរូប', saveLook: 'រក្សាប្រភេទ និងរូបភាព', photoError: 'សូមជ្រើសរើសរូបភាពតូចជាងនេះ។', dailyPdf: 'ទាញយករបាយការណ៍ប្រចាំថ្ងៃ PDF',
   home: 'ថ្ងៃនេះ', actions: 'ការពារចំណេញ', review: 'ពិនិត្យបញ្ជីប្រចាំថ្ងៃ', reviewHint: 'ពិនិត្យការលក់ និងបញ្ចូលចំណាយដែលខ្វះ មុនពេលបញ្ជាក់។',
   estimate: 'ចំណេញប្រតិបត្តិការប៉ាន់ស្មាន', gross: 'ចំណេញដុល', incomplete: 'ចំណេញមិនទាន់ពេញលេញ', known: 'ចំណេញពីទំនិញដែលមានថ្លៃដើម', missing: 'មុខទំនិញលក់ដែលខ្វះថ្លៃដើម',
   sales: 'ការលក់សុទ្ធ', costs: 'ថ្លៃដើមទំនិញ', expenses: 'ចំណាយអាជីវកម្ម', refunds: 'ប្រាក់សងវិញ', explanation: 'ការលក់ ដកថ្លៃដើមទំនិញ និងចំណាយអាជីវកម្ម។ ជាការប៉ាន់ស្មាន មិនមែនសាច់ប្រាក់ក្នុងដៃទេ។',

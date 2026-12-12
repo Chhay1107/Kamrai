@@ -33,7 +33,7 @@ import {
   TopHeader,
 } from '../components/ui';
 
-const VISUAL_CHOICES: ProductVisualType[] = [
+export const VISUAL_CHOICES: ProductVisualType[] = [
   'water',
   'noodles',
   'soda',
@@ -48,7 +48,7 @@ const VISUAL_CHOICES: ProductVisualType[] = [
   'package',
 ];
 
-const CATEGORY_PRESETS = ['Drinks', 'Food', 'Snacks', 'Groceries', 'General'];
+export const CATEGORY_PRESETS = ['Drinks', 'Food', 'Snacks', 'Groceries', 'General'];
 
 /* ---------------- SCREEN 12: PRODUCTS ---------------- */
 export const ProductsScreen: React.FC = () => {
