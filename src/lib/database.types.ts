@@ -184,6 +184,13 @@ export type Database = {
       };
       items: {
         Row: {
+          name_km: string;
+          category: string;
+          visual: string;
+          photo_url: string | null;
+          frequently_sold: boolean;
+          verified: boolean;
+
           active: boolean;
           aliases: string[];
           cost_minor: number | null;
@@ -200,6 +207,13 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          name_km?: string;
+          category?: string;
+          visual?: string;
+          photo_url?: string | null;
+          frequently_sold?: boolean;
+          verified?: boolean;
+
           active?: boolean;
           aliases?: string[];
           cost_minor?: number | null;
@@ -215,6 +229,13 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          name_km?: string;
+          category?: string;
+          visual?: string;
+          photo_url?: string | null;
+          frequently_sold?: boolean;
+          verified?: boolean;
+
           active?: boolean;
           aliases?: string[];
           cost_minor?: number | null;
@@ -482,6 +503,7 @@ export type Database = {
       };
       shops: {
         Row: {
+          invoice_template: Json;
           base_currency: string;
           created_at: string;
           default_exchange_rate: number;
@@ -500,6 +522,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          invoice_template?: Json;
           base_currency?: string;
           created_at?: string;
           default_exchange_rate?: number;
@@ -517,6 +540,7 @@ export type Database = {
           voice_enabled?: boolean;
         };
         Update: {
+          invoice_template?: Json;
           base_currency?: string;
           created_at?: string;
           default_exchange_rate?: number;
@@ -819,6 +843,10 @@ export type Database = {
       };
     };
     Functions: {
+      get_shop_customization: { Args: { p_shop_id: string }; Returns: Json };
+      update_shop_customization: { Args: { p_shop_id: string; p_patch: Json }; Returns: Json };
+      set_item_metadata: { Args: { p_item_id: string; p_patch: Json }; Returns: Database['public']['Tables']['items']['Row'] };
+      owner_document: { Args: { p_shop_id: string; p_kind: string; p_sale_id?: string; p_date?: string }; Returns: Json };
       accept_staff_invite: { Args: { p_token: string }; Returns: string };
       admin_audit_log: {
         Args: { p_limit?: number };

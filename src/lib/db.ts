@@ -441,3 +441,25 @@ export async function getVoiceDraft(entryId: string): Promise<VoiceEntry | null>
 export async function markVoiceEntryEdited(entryId: string, corrected: boolean, saleId?: string): Promise<string> {
   return check(await sb().rpc('voice_resolve_in_app', { p_entry_id: entryId, p_corrected: corrected, p_sale_id: saleId })) as unknown as string;
 }
+
+// B1 retained customization. Owner-only; currency/cost/stock stay on existing financial contracts.
+export type ReceiptAppearance = {
+  businessName: string; phone: string; footer: string; accent: 'green' | 'ink' | 'blue'; showSignature: boolean; language: 'km' | 'en';
+}
+export interface ShopCustomization {
+  shop_id: string; name: string; shop_type: 'drinks_food' | 'accessories_goods' | 'general' | null;
+  base_currency: Currency; default_exchange_rate: number; language: 'km' | 'en'; invoice_template: ReceiptAppearance;
+}
+export type ShopCustomizationPatch = Partial<Pick<ShopCustomization, 'name' | 'shop_type' | 'default_exchange_rate' | 'language' | 'invoice_template'>>;
+export type ItemMetadataPatch = Partial<Pick<Item, 'name_km' | 'category' | 'visual' | 'photo_url' | 'frequently_sold' | 'verified'>>;
+export async function getShopCustomization(shopId: string): Promise<ShopCustomization> {
+  return check(await sb().rpc('get_shop_customization', { p_shop_id: shopId })) as unknown as ShopCustomization;
+}
+export async function updateShopCustomization(shopId: string, patch: ShopCustomizationPatch): Promise<ShopCustomization> {
+  return check(await sb().rpc('update_shop_customization', { p_shop_id: shopId, p_patch: patch })) as unknown as ShopCustomization;
+}
+export async function setItemMetadata(itemId: string, patch: ItemMetadataPatch): Promise<Item> {
+  return check(await sb().rpc('set_item_metadata', { p_item_id: itemId, p_patch: patch }));
+}
+export interface OwnerPdfRequest { shopId: string; saleId?: string; date?: string; nativeDownload?: boolean }
+export interface OwnerPdfDownload { url: string; filename: string }

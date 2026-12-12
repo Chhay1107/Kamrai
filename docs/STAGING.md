@@ -2,7 +2,16 @@
 
 Isolated Telegram Mini App staging for the founder. **Not a merchant pilot.** No production service, bot, database or Supabase project is changed.
 
-## Current staging (deployed 2026-12-12 from `eea0986` + Dockerfile build-arg fix)
+## Current staging (redeployed 2026-12-13 with Codex B1)
+
+- **Live build:** snapshot `bb67ec3`, which is `7a45709` plus Codex's uncommitted B1 working tree (not on any branch; rebuild it from the commit id). Migration 0014 was applied to staging. `SUPABASE_URL` and `SUPABASE_ANON_KEY` are set for the PDF gateway (owner JWT only, never the service key).
+- **Checks:**
+  - SQL 471/471; pilot probes 13/13 and B1 43/43; document auth probe passes.
+  - TS 143/143; server 32/32.
+  - Playwright 32 (the pilot-entry test now passes normally) plus legacy 2/2; build OK.
+  - On staging: RLS on every table; the new functions are not executable by anon; no cron jobs. The PDF route returns 401 without a token or with a forged one. The bundle has no production ref and no service key. Production health is 200.
+
+## First staging deploy (2026-12-12 from `eea0986` + Dockerfile build-arg fix)
 
 - Mini App: **https://t.me/KamraiiBot**, opened from the menu button. Web origin: `https://kamrai-staging-staging.up.railway.app`.
 - Supabase project `Kamrai Staging` (`pakbxr…`, Tokyo `ap-northeast-1`), migrations 0001–0013 applied. Reach the database through the session pooler `aws-1-ap-northeast-1.pooler.supabase.com:5432` with user `postgres.<ref>`; the direct host is IPv6-only.
@@ -59,7 +68,7 @@ Isolated Telegram Mini App staging for the founder. **Not a merchant pilot.** No
 
 Depends on the revision deployed. Codex's B1 cutover is in progress and not yet committed.
 
-| Area | `eea0986` (current commit) | After Codex's B1 commit |
+| Area | `eea0986` (first deploy) | B1 snapshot `bb67ec3` (live) |
 |---|---|---|
 | Telegram login, consent, shop setup, items with cost, practice sale (Supabase) | ✅ | ✅ |
 | POS cash/KHQR, loss and unknown-cost warnings, expenses | ✅ legacy store, which is **separate** from the Supabase shop | ✅ Supabase |

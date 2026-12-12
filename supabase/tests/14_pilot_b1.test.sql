@@ -1,0 +1,67 @@
+begin;
+\ir support/fixtures.sql
+select tap.login('00000000-0000-0000-0000-0000000000a1');
+select tap.is(public.get_shop_customization('00000000-0000-0000-0000-0000000000a2')->>'name', 'Shop A', 'B1 default identity reads');
+select tap.is(public.update_shop_customization('00000000-0000-0000-0000-0000000000a2',
+ '{"name":"My store","shop_type":"general","language":"en","default_exchange_rate":4200,"invoice_template":{"businessName":"Receipt name","phone":"012345678","footer":"Thank you","accent":"blue","showSignature":false,"language":"en"}}')->>'name', 'My store', 'B1 owner updates identity');
+select tap.is(public.get_shop_customization('00000000-0000-0000-0000-0000000000a2')->'invoice_template'->>'accent', 'blue', 'B1 receipt appearance persists on new read');
+select tap.is(public.get_shop_customization('00000000-0000-0000-0000-0000000000a2')->>'default_exchange_rate', '4200', 'B1 rate persists');
+select tap.throws($q$select public.update_shop_customization('00000000-0000-0000-0000-0000000000a2','{"owner_id":"x"}')$q$, 'bad_input', 'B1 cannot transfer ownership via settings');
+select tap.throws($q$select public.update_shop_customization('00000000-0000-0000-0000-0000000000a2','{"base_currency":"KHR"}')$q$, 'bad_input', 'B1 cannot reinterpret historical currency');
+select tap.throws($q$select public.update_shop_customization('00000000-0000-0000-0000-0000000000a2','{"name":null}')$q$, 'bad_input', 'B1 null name rejected');
+select tap.throws($q$select public.update_shop_customization('00000000-0000-0000-0000-0000000000a2','{"invoice_template":{}}')$q$, 'bad_input', 'B1 incomplete receipt rejected');
+select tap.throws($q$select public.update_shop_customization('00000000-0000-0000-0000-0000000000a2','{"default_exchange_rate":0}')$q$, 'bad_input', 'B1 invalid rate rejected');
+select tap.throws($q$select public.update_shop_customization('00000000-0000-0000-0000-0000000000a2','{"default_exchange_rate":4200.5}')$q$, 'bad_input', 'B1 rate cannot be silently rounded');
+select tap.is((public.set_item_metadata('00000000-0000-0000-0000-0000000000a3', '{"name_km":"តែ","category":"Drinks","visual":"coffee","photo_url":"data:image/png;base64,YQ==","frequently_sold":true,"verified":false}')).category, 'Drinks', 'B1 product metadata saved');
+select tap.is((select photo_url from public.items where id='00000000-0000-0000-0000-0000000000a3'), 'data:image/png;base64,YQ==', 'B1 photo persists on independent read');
+select tap.is((select name_km from public.items where id='00000000-0000-0000-0000-0000000000a3'), 'តែ', 'B1 Khmer name persists');
+select tap.is((public.set_item_metadata('00000000-0000-0000-0000-0000000000a3','{"category":"Tea"}')).photo_url, 'data:image/png;base64,YQ==', 'B1 partial edit retains photo');
+select tap.throws($q$select public.set_item_metadata('00000000-0000-0000-0000-0000000000a3','{"cost_minor":0}')$q$, 'bad_input', 'B1 metadata cannot bypass cost log');
+select tap.throws($q$select public.set_item_metadata('00000000-0000-0000-0000-0000000000a3','{"photo_url":"https://other.example/photo"}')$q$, 'bad_input', 'B1 remote photo fetch not introduced');
+select tap.throws($q$select public.set_item_metadata('00000000-0000-0000-0000-0000000000a3','{"visual":"script"}')$q$, 'bad_input', 'B1 invalid visual rejected');
+select tap.throws($q$select public.set_item_metadata('00000000-0000-0000-0000-0000000000a3','{"frequently_sold":"yes"}')$q$, 'bad_input', 'B1 boolean type enforced');
+select tap.throws($q$select public.set_item_metadata('00000000-0000-0000-0000-0000000000a3','{"photo_url":"data:image/svg+xml;base64,YQ=="}')$q$, 'bad_input', 'B1 SVG photo rejected');
+select tap.throws($q$update public.items set category='Bypass' where id='00000000-0000-0000-0000-0000000000a3'$q$, 'permission denied', 'B1 direct metadata update denied');
+select tap.throws($q$update public.shops set invoice_template='{}' where id='00000000-0000-0000-0000-0000000000a2'$q$, 'permission denied', 'B1 direct receipt update denied');
+
+select public.create_sale('15000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-0000000000a2','USD',4000,'khqr',
+ '[{"item_id":"00000000-0000-0000-0000-0000000000a3","qty":2}]',p_discount_minor=>100);
+select public.set_item_cost('00000000-0000-0000-0000-0000000000a3',999,'New future cost');
+create temp table docs (kind text, j jsonb);
+insert into docs values ('invoice',public.owner_document('00000000-0000-0000-0000-0000000000a2','invoice','15000000-0000-0000-0000-000000000001'));
+select tap.is((select j->'sale'->>'total_minor' from docs where kind='invoice'), '300', 'B1 invoice stored total');
+select tap.is((select j->'sale'->>'discount_minor' from docs where kind='invoice'), '100', 'B1 invoice discount from stored allocations');
+select tap.is((select j->'sale'->'lines'->0->>'discount_minor' from docs where kind='invoice'), '100', 'B1 allocated line discount retained');
+select tap.is((select j->'sale'->'lines'->0->>'line_net_minor' from docs where kind='invoice'), '300', 'B1 allocated line net retained');
+select tap.is((select j->'sale'->'lines'->0->>'unit_cost_minor' from docs where kind='invoice'), '50', 'B1 historical cost unaffected by future cost');
+insert into docs values ('daily_complete',public.owner_document('00000000-0000-0000-0000-0000000000a2','daily'));
+select tap.is((select jsonb_path_query_first(j, '$.summary[*] ? (@.currency == "USD")')->>'estimated_profit_minor' from docs where kind='daily_complete'), '200', 'B1 daily uses SQL authoritative profit');
+select public.create_sale('15000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-0000000000a2','USD',4000,'khqr',
+ '[{"name":"Unknown cost sale","qty":1,"unit_price_minor":100}]');
+insert into docs values ('daily',public.owner_document('00000000-0000-0000-0000-0000000000a2','daily'));
+select tap.is((select jsonb_path_query_first(j, '$.summary[*] ? (@.currency == "USD")')->'estimated_profit_minor' from docs where kind='daily'), 'null'::jsonb, 'B1 unknown cost keeps headline profit null');
+select tap.is((select jsonb_path_query_first(j, '$.summary[*] ? (@.currency == "USD")')->>'known_contribution_minor' from docs where kind='daily'), '200', 'B1 known contribution separate from profit');
+select tap.is((select j->'shop'->'invoice_template'->>'businessName' from docs where kind='invoice'), 'Receipt name', 'B1 PDF uses saved appearance');
+select '# B1_DOCUMENT_FIXTURE ' || jsonb_object_agg(kind,j)::text from docs;
+select tap.throws($q$select public.owner_document('00000000-0000-0000-0000-0000000000a2','invoice','00000000-0000-0000-0000-000000000001')$q$, 'sale_not_found', 'B1 missing sale fails');
+select tap.throws($q$select public.owner_document('00000000-0000-0000-0000-0000000000a2','daily',null,public.pp_today()+1)$q$, 'bad_input', 'B1 future report rejected');
+reset role;
+select tap.login('00000000-0000-0000-0000-0000000000b1');
+select tap.throws($q$select public.get_shop_customization('00000000-0000-0000-0000-0000000000a2')$q$, 'not_the_owner', 'B1 other owner cannot read settings');
+select tap.throws($q$select public.update_shop_customization('00000000-0000-0000-0000-0000000000a2','{"name":"Stolen"}')$q$, 'not_the_owner', 'B1 other owner cannot edit settings');
+select tap.throws($q$select public.set_item_metadata('00000000-0000-0000-0000-0000000000a3','{"category":"Stolen"}')$q$, 'not_the_owner', 'B1 other owner cannot edit product');
+select tap.is((select count(*)::int from public.items where id='00000000-0000-0000-0000-0000000000a3'),0, 'B1 other owner cannot read product photo');
+select tap.throws($q$select public.owner_document('00000000-0000-0000-0000-0000000000a2','daily')$q$, 'not_the_owner', 'B1 other owner cannot export report');
+select tap.throws($q$select public.owner_document('00000000-0000-0000-0000-0000000000b2','invoice','15000000-0000-0000-0000-000000000001')$q$, 'sale_not_found', 'B1 own shop cannot export foreign invoice');
+reset role;
+insert into public.shop_members(shop_id,user_id,role) values ('00000000-0000-0000-0000-0000000000a2','00000000-0000-0000-0000-0000000000b1','staff');
+select tap.login('00000000-0000-0000-0000-0000000000b1');
+select tap.throws($q$select public.owner_document('00000000-0000-0000-0000-0000000000a2','daily')$q$, 'not_the_owner', 'B1 staff cannot export profit');
+select tap.throws($q$select public.set_item_metadata('00000000-0000-0000-0000-0000000000a3','{"category":"Staff edit"}')$q$, 'not_the_owner', 'B1 staff cannot edit metadata');
+select tap.throws($q$insert into public.items(shop_id,name,price_minor,category) values ('00000000-0000-0000-0000-0000000000a2','Staff item',100,'Custom')$q$, 'not_the_owner', 'B1 insert grant cannot bypass metadata ownership');
+reset role;
+set local role anon;
+select tap.throws($q$select public.owner_document('00000000-0000-0000-0000-0000000000a2','daily')$q$, 'permission denied', 'B1 anon cannot export');
+select tap.throws($q$select public.get_shop_customization('00000000-0000-0000-0000-0000000000a2')$q$, 'permission denied', 'B1 anon cannot read settings');
+reset role;
+rollback;

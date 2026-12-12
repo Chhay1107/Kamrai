@@ -9,6 +9,7 @@ import { invoiceDocument, reportDocument, dateInZone } from '../src/utils/docume
 import { renderPdf } from './pdf.mjs';
 import { validateTelegramInitData, matchesInvite } from './miniapp-auth.mjs';
 import { validateShopState } from './shop-state.mjs';
+import { createPostgresDocuments } from './postgres-documents.mjs';
 
 const error = (message, status) => Object.assign(new Error(message), { status });
 const json = (response, status, value) => {
@@ -30,7 +31,7 @@ async function body(request) {
 }
 
 export function createApp({ store, bot, now = () => new Date(), distDir = resolve('dist'),
-  botToken = '', pilotInviteCode = '', miniAppOnly = false, publicAppUrl = '' }) {
+  botToken = '', pilotInviteCode = '', miniAppOnly = false, publicAppUrl = '', postgresDocuments = null }) {
   const requests = new Map();
   const manualReports = new Map();
   const downloads = new Map();
@@ -82,6 +83,23 @@ export function createApp({ store, bot, now = () => new Date(), distDir = resolv
         }
         const credential = request.headers.authorization?.replace(/^Bearer /, '');
         const authenticated = store.authenticate(credential, now());
+        // Postgres owners keep their current session. Verification and owner/shop
+        // authorization happen in PostgREST + owner_document, never in SQLite.
+        if (!authenticated && postgresDocuments && url.pathname.startsWith('/api/documents/') && request.method === 'POST') {
+          const input = await body(request);
+          const kind = url.pathname.split('/').pop();
+          const model = await postgresDocuments(credential, kind, input);
+          const buffer = await renderPdf(model);
+          if (input.nativeDownload && publicAppUrl) {
+            if (downloads.size >= 100) throw error('Too many pending downloads. Try again shortly.', 429);
+            const key = `${secret()}.pdf`, filename = `kamrai-${kind}.pdf`;
+            downloads.set(key, { filename, buffer, expires: Date.now() + 5 * 60000 });
+            return json(response, 200, { url: `${publicAppUrl.replace(/\/$/, '')}/api/documents/download/${key}`, filename });
+          }
+          response.writeHead(200, { 'Content-Type': 'application/pdf', 'Cache-Control': 'no-store',
+            'Content-Disposition': `attachment; filename="kamrai-${kind}.pdf"`, 'X-Content-Type-Options': 'nosniff' });
+          return response.end(buffer);
+        }
         if (miniAppOnly && !authenticated?.owner_id) throw error('Open Kamrai from Telegram to sign in.', 401);
         if (url.pathname.startsWith('/api/miniapp/')) {
           if (!authenticated?.owner_id) throw error('Sign in with Telegram first.', 401);
@@ -216,10 +234,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const publicAppUrl = process.env.PUBLIC_APP_URL || '';
   const miniAppOnly = process.env.MINI_APP_ONLY === 'true';
   const pilotInviteCode = process.env.PILOT_INVITE_CODE || '';
-  if (miniAppOnly && (!token || pilotInviteCode.length < 12)) throw new Error('Set the bot token and a private pilot invitation code of at least 12 characters.');
+  const postgresDocuments = createPostgresDocuments({ url: process.env.SUPABASE_URL, anonKey: process.env.SUPABASE_ANON_KEY });
+  if (miniAppOnly && !postgresDocuments && (!token || pilotInviteCode.length < 12)) throw new Error('Set the bot token and a private pilot invitation code of at least 12 characters.');
   if (publicAppUrl && !/^https:\/\/[^/]+/.test(publicAppUrl)) throw new Error('PUBLIC_APP_URL must use HTTPS.');
   const bot = createBot({ store, api: token ? telegramApi(token) : null, publicAppUrl });
-  const server = createApp({ store, bot, botToken: token, pilotInviteCode, miniAppOnly, publicAppUrl });
+  const server = createApp({ store, bot, botToken: token, pilotInviteCode, miniAppOnly, publicAppUrl, postgresDocuments });
   server.listen(Number(process.env.PORT || 3001), process.env.HOST || '127.0.0.1', () => {
     console.log('Kamrai report server started.');
     if (!token) console.log('Telegram is not configured. Add TELEGRAM_BOT_TOKEN to .env and restart.');

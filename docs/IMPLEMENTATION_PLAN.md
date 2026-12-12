@@ -1,8 +1,8 @@
 # Kamrai Implementation Plan (P0)
 
-**Status:** Proposed. Awaiting founder approval; no code changes until approved. **Date:** 2026-12-12.
+**Status:** Approved for implementation; B1 backend extension authorized 2026-12-13. **Date:** 2026-12-12.
 **Inputs:** [MVP_AUDIT.md](MVP_AUDIT.md) (technical baseline) and [MVP_PLAN.md](MVP_PLAN.md) (product scope). This document does not repeat either.
-**Contract version:** `v1.3`. Any change to section 4 needs a changelog line in section 9 and must be acknowledged by both owners.
+**Contract version:** `v1.4`. Any change to section 4 needs a changelog line in section 9 and must be acknowledged by both owners.
 
 ## 1. Final technical recommendations
 
@@ -15,7 +15,7 @@
    - The Telegram auth Edge Function.
    - The `create_sale`, `void_sale` and `refund_sale` idempotency.
    - The stock-movement ledger and practice-sale handling.
-   - The PDFs: the frontend posts a snapshot built from Postgres data to the existing `/api/documents/*` snapshot route, so the server needs no change.
+   - The PDFs retain the existing renderer/layout. Postgres owners use the authenticated server-data route in §4.8; client snapshots are not accepted on that route.
 6. **Integer minor units only** (KHR riel, USD cents), stored per currency and never mixed. Each shop sells in its `base_currency`. Cash tender and change in the other currency keep the existing logic.
 
 ## 2. Review of the MVP_PLAN scope
@@ -175,6 +175,41 @@ Also `bad_range` (read ranges: `from <= to`, at most 400 days). The PostgREST er
 
 Codex calls only these wrappers, never `rpc()` directly: `createSale` (offline queue, `discountMinor`), `voidSale`, `addExpense` (offline queue), `voidExpense`, `listExpenses`, `listItems`, `createItem`, `updateItem` (name, price, threshold, track_stock, active, aliases only), `setItemCost`, `adjustStock`, `restockItem`, `backfillSaleCosts`, `confirmDay`, `dismissAction`, `setDigest`, `flushQueue`, `startQueueSync`, `listQueuedSales`, `listQueuedExpenses`. Checkout previews use `src/lib/profit.ts` (`checkoutWarnings`, `weightedAverageCost`, `allocateDiscount`). Reads (v1.2): `getShopBootstrap`, `getHomeOverview`, `getProfitSummary`, `getProductProfit`, `getProfitActions`, `listSales` (keyset: pass the last row's `created_at` as `before` and `id` as `beforeId`), `setSaleLineCost` (owner; custom lines whose `fix` is `set_line_cost`). Session: `createClient(...).accessToken()` from `src/onboarding/api.ts` is the in-memory token provider for supabase-js `accessToken`. `getDailySummary` was removed (it counted unknown cost as 0).
 
+### 4.8 B1 documents and retained customization (v1.4, frontend handoff)
+
+Implemented in `20260101000014_pilot_documents_customization.sql`, `src/lib/db.ts`, `src/lib/database.types.ts`, `server/postgres-documents.mjs` and `server/index.mjs`. Frontend integration is still required; B2–B6 are unchanged.
+
+**Shop persistence** (all RPCs owner-only):
+
+- `getShopCustomization(shopId)` → `{shop_id,name,shop_type,base_currency,default_exchange_rate,language,invoice_template}`.
+- `updateShopCustomization(shopId, patch)` → the same saved object. Patch keys: `name` (1–60 characters), `shop_type` (existing three values or null), `language` (`km|en`), `default_exchange_rate` (whole 1–100000), `invoice_template`. Omitted fields stay unchanged. Currency/owner/financial-history changes are rejected.
+- `invoice_template` is the **complete** existing editor object: `{businessName,phone,footer,accent,showSignature,language}`. Limits: 120/60/500 characters; accents `green|ink|blue`; boolean signature; `km|en`. Stored in `shops.invoice_template`. Appearance remains the existing receipt branding, not a new theme system.
+
+**Product persistence:** new `items` fields are `name_km` (≤200), `category` (1–120), `visual` (existing 12 icon keys), `photo_url` (nullable PNG/JPEG/WebP base64 data URL, ≤700000 characters), `frequently_sold` and `verified` (booleans). `listItems()` returns them. `createItem()` accepts these in its existing insert; non-default metadata requires the owner. `setItemMetadata(itemId, patch)` patches only these six keys and returns the saved item. Clear a photo with null. Defaults: empty Khmer name, General/package, no photo, false/true. No remote photo fetches, SVG, arbitrary JSON or new storage service. Existing name, price, aliases, active/archive and threshold fields retain their contracts; cost/stock still use audited functions.
+
+**Document HTTP contract:**
+
+```http
+POST /api/documents/invoice
+Authorization: Bearer <await client.accessToken()>
+Content-Type: application/json
+
+{"shopId":"<uuid>","saleId":"<uuid>"}
+```
+
+Daily report: `POST /api/documents/daily` with `{"shopId":"<uuid>","date":"YYYY-MM-DD"}`; omitted date uses SQL Phnom Penh today. Response: `200 application/pdf` bytes. Optional `nativeDownload:true` returns `200 application/json` `{url,filename}` when HTTPS `PUBLIC_APP_URL` is configured; the opaque download URL expires after five minutes. Otherwise PDF bytes are returned. Never log or persist the bearer token. No client snapshot, totals, summary or costs are accepted. Missing/expired/invalid credentials → 401; owner denial → 403; invalid request/missing sale → 400; unavailable upstream → 503, fixed safe error text.
+
+Node configuration: `SUPABASE_URL` + **public anon** `SUPABASE_ANON_KEY`, both required together. It forwards the user's JWT to PostgREST RPC `owner_document(p_shop_id,p_kind,p_sale_id?,p_date?)`; Supabase verifies the JWT, then `assert_owner` scopes the shop. No service-role credentials or legacy session/dual write. Legacy flag-off routes remain separate. The Node gateway does not need the JWT signing secret.
+
+`owner_document` returns `{kind,date,generated_at,shop,sale,summary,sales}`. Invoice `sale` is the stored sales row plus `discount_minor` (SQL sum of stored allocations) and `lines` (stored net/discount/historical cost snapshots). Daily `summary` is exactly `profit_summary` per currency; `sales` lists stored totals/status/date/currency. All values share one SQL statement snapshot. Renderer uses these amounts without recalculating profit or converting at today's exchange rate. Unknown costs keep headline gross/estimated profit incomplete, with known contribution separately labelled. Invoice output never exposes internal costs. Existing PDF renderer, fonts and page layout are reused.
+
+**Codex integration:**
+
+1. `ConnectedApp`/repository: fetch `getShopCustomization` on bootstrap/reopen; map `invoice_template` to `shop.invoiceTemplate`. Map product snake-case fields in `productFromRow`; preserve nullable photos and booleans. Use existing business-type mapping, currency stays fixed.
+2. `ConnectedScreens`, `InvoiceTemplateScreen`, `ProductScreens`, `AppContext`: reuse existing editors, await confirmed owner writes, retain input on failure and refresh saved responses. Existing `updateShop()` local mutations must not be treated as persisted in repository mode. Product metadata may be included at creation; edits use `setItemMetadata`, independently from logged financial edits.
+3. `services/documents.ts`/connected receipt/reports: use the shared in-memory token, send IDs/date only, handle Blob or native download response, loading/401/error states and pending-queue warning. Remove the current unavailable message only after integration passes. Do not reuse legacy snapshot financial calculations for previews.
+4. Acceptance: actual merchant UI save → close/reopen retains identity/template/photo/category/metadata; another owner/staff cannot edit/export. Both owner PDFs open; missing/expired/tampered/foreign-shop requests fail. PDF totals/discounts/historical costs agree with stored records; missing costs remain incomplete; currencies stay separate. Existing cash/KHQR POS and profit screens must still pass affected regressions.
+
 ## 5. Tasks and sequence
 
 The phases are sequential. Inside a phase, C and X run in parallel against contract v1.
@@ -192,7 +227,7 @@ The phases are sequential. Inside a phase, C and X run in parallel against contr
 | C4 | Claude | `profit_summary`, `product_profit`, `profit_actions`, `home_overview`, `confirm_day`, `dismiss_action`; retire the `daily_summary` callers | Migration `…0012_profit_reads.sql`, tests `12_*.sql`, `db.ts` | C1 | Each action kind has a positive and a negative test. `missing_cost` cannot be dismissed. Profit is `null` whenever any unknown-cost line exists. |
 | X4 | Codex | Home: recorded → completeness → up to 3 actions with evidence and fix or dismiss; daily review flow | `HomeScreen.tsx` | C4 | The figures match `home_overview` exactly. After a fix, the action disappears on refresh. |
 | X5 | Codex | Products: cost (with "unknown"), opening stock, restock (quantity plus total cost, previewing the unit cost via `weightedAverageCost`), stock correction, backfill confirmation | `ProductScreens.tsx`, `onboarding/screens.tsx` | C3, C4 | The 10@3,000៛ + 10@4,000៛ case shows 3,500៛. A backfill lists the affected sales before confirming. |
-| X6 | Codex | Reports and profit-by-product on the read RPCs; PDFs via the snapshot route | `ReportScreens.tsx`, `services/documents.ts` | C4 | No client-side profit maths in reports. PDFs open from Postgres data. |
+| X6 | Codex | Reports and profit-by-product on the read RPCs; PDFs via §4.8 owner route | `ReportScreens.tsx`, `services/documents.ts` | C4 | No client-side profit maths in reports. PDFs open from Postgres data. |
 | **Phase 3: Telegram** | | | | | |
 | C5 | Claude | Hourly cron, `digest_due`/`claim`/`mark_sent`, `nightly-report` rewrite, Khmer/English copy, `web_app` button | Migration `…0013`, `supabase/functions/nightly-report/*`, `_shared/report.ts` | C4 | Function tests: one send per shop/day under concurrent invocations; a failure is retried at most 3 times; the incomplete-day wording is used; owners only; the token is never logged. |
 | X7 | Codex | `?go=` deep-link routing, digest settings (time, mute) | `App.tsx`, `TelegramScreens.tsx`, `SettingsScreens.tsx` | C5 | Unknown `go` values fall back to Home. Mute takes effect from the next hour. |
@@ -238,6 +273,8 @@ Stars and Plus gating, the weekly review, restock reversal, partial refunds, cre
 5. **Q5:** Who reviews the Khmer copy for warnings and the digest?
 
 ## 9. Changelog
+
+- v1.4 (2026-12-13, authorized B1 fixes): owner-authenticated server-data PDFs; retained shop/receipt/product customization persistence and typed wrappers (§4.8). Frontend handoff pending; no B2–B6 changes.
 
 - v1 (2026-12-12): Initial contracts.
 - v1.3 (2026-12-12, pilot blockers B2–B5): `list_sales` gains `p_before_id` (stable cursor); `digest_claim` takes an exclusive lease; failed digests retry on later hours the same day; digest errors use fixed codes.

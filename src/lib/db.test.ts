@@ -3,6 +3,7 @@ import 'fake-indexeddb/auto';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { configureDb, createSale, flushQueue, listQueuedSales, isRetryable, phnomPenhToday, addExpense, listQueuedExpenses, createSaleRpcArgs, type CreateSaleInput } from './db.ts';
+import { getShopCustomization, updateShopCustomization, setItemMetadata } from './db.ts';
 
 /** Fake Supabase client whose create_sale mimics the SQL function: idempotent on p_id. */
 function fakeClient() {
@@ -35,6 +36,23 @@ const input = (over: Partial<CreateSaleInput> = {}): CreateSaleInput => ({
 let n = 0;
 let f: ReturnType<typeof fakeClient>;
 beforeEach(() => { f = fakeClient(); configureDb(f.client, { queueName: `test-${++n}` }); });
+
+test('customization uses owner RPCs and preserves explicit photo clearing and false flags', async () => {
+  await getShopCustomization('shop-1');
+  await updateShopCustomization('shop-1', { name: 'Saved identity', language: 'km' });
+  await setItemMetadata('item-1', { photo_url: null, frequently_sold: false, verified: false });
+  assert.deepEqual(f.calls, [
+    { fn:'get_shop_customization',args:{p_shop_id:'shop-1'} },
+    { fn:'update_shop_customization',args:{p_shop_id:'shop-1',p_patch:{name:'Saved identity',language:'km'}} },
+    { fn:'set_item_metadata',args:{p_item_id:'item-1',p_patch:{photo_url:null,frequently_sold:false,verified:false}} },
+  ]);
+});
+test('owner denial remains an error for customization reads and writes', async () => {
+  f.state.reject = { code:'42501',message:'not_the_owner' };
+  await assert.rejects(getShopCustomization('foreign'), /not_the_owner/);
+  await assert.rejects(updateShopCustomization('foreign',{name:'Other'}), /not_the_owner/);
+  await assert.rejects(setItemMetadata('foreign',{category:'Other'}), /not_the_owner/);
+});
 
 test('online: sale is sent once and the queue ends up empty', async () => {
   const r = await createSale(input());

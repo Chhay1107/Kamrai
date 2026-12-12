@@ -1,28 +1,33 @@
-// Diagnostic for the hosted PDF boundary. Isolated SQLite and invented credentials;
-// no Telegram transport or external database. Exit 1 means PDF acceptance is blocked.
-// The current server has no Postgres-JWT verifier configuration at all. When Claude
-// agrees that contract, configure its isolated signing key here before closing this gate.
-import { createApp } from '../server/index.mjs';
-import { createStore } from '../server/store.mjs';
-import { snapshot } from '../server/fixtures.mjs';
-import { signJwtHS256 } from '../supabase/functions/_shared/jwt.ts';
-
-const store = createStore(':memory:');
-const server = createApp({ store, bot: { status: () => ({ ready: false }) }, miniAppOnly: true });
-await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+// Actual SQL payloads -> actual hosted HTTP route -> existing PDF renderer.
+// PostgREST transport/signature verification are isolated simulations; no live sends.
+import assert from 'node:assert/strict';
+import { documentHarness, sqlFixtures, SHOP, SALE } from './postgres-document-harness.mjs';
+const harness = await documentHarness(sqlFixtures());
 try {
-  const token = await signJwtHS256({ sub: '00000000-0000-4000-8000-000000000001',
-    role: 'authenticated', aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 }, 'isolated-test-secret-only');
-  for (const kind of ['invoice', 'daily']) {
-    const data = snapshot();
-    if (kind === 'invoice') data.sales = data.sales.slice(0, 1);
-    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/documents/${kind}`, {
-      method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ snapshot: data }),
-    });
-    const passed = response.status === 200 && response.headers.get('content-type')?.startsWith('application/pdf');
-    console.log(`${passed ? 'PASS' : 'FAIL'} ${kind}: expected authenticated PDF (200); actual ${response.status}`);
-    if (!passed) process.exitCode = 1;
-    await response.arrayBuffer();
+  const owner = await harness.token();
+  const request = (kind, token, input = {}) => fetch(`${harness.base}/api/documents/${kind}`, {
+    method: 'POST', headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), 'content-type': 'application/json' },
+    body: JSON.stringify({ shopId: SHOP, ...(kind === 'invoice' ? { saleId: SALE } : {}), ...input }),
+  });
+  for (const kind of ['invoice','daily']) {
+    const response = await request(kind, owner);
+    assert.equal(response.status, 200, `${kind} authorized`);
+    assert.match(response.headers.get('content-type'), /application\/pdf/);
+    assert.equal(Buffer.from(await response.arrayBuffer()).subarray(0,5).toString(), '%PDF-');
+    console.log(`PASS ${kind}: authorized PDF 200`);
   }
-} finally { await new Promise(resolve => server.close(resolve)); store.close(); }
+  for (const [name, token, input, expected] of [
+    ['missing token', null, {}, 401], ['forged token', `${owner}tampered`, {}, 401],
+    ['expired token', await harness.token({ exp: 1 }), {}, 401],
+    ['wrong role', await harness.token({ role: 'service_role' }), {}, 401],
+    ['other owner', await harness.token({ sub: '00000000-0000-0000-0000-0000000000b1' }), {}, 403],
+    ['foreign shop', owner, { shopId: '00000000-0000-0000-0000-0000000000b2' }, 403],
+    ['client snapshot injection', owner, { snapshot: { total: 1 } }, 400],
+  ]) {
+    const response = await request('daily', token, input);
+    assert.equal(response.status, expected, name); await response.arrayBuffer();
+    console.log(`PASS ${name}: rejected ${expected}`);
+  }
+  assert.equal(harness.store.db.prepare('select count(*) n from shop_states').get().n, 0, 'no legacy dual write');
+  console.log('PASS no legacy business records created');
+} finally { await harness.close(); }
