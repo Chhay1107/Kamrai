@@ -35,7 +35,8 @@ export interface Client {
   getProgress(): Promise<Progress | null>;
   saveProgress(step: StepId, data?: Record<string, unknown>, flow?: Flow): Promise<void>;
   createShop(name: string, type: ShopType, currency: Currency, language: 'km' | 'en'): Promise<string>;
-  saveItems(shopId: string, items: { id: string; name: string; priceMinor: number }[]): Promise<number>;
+  /** costMinor omitted/null = unknown cost (never 0). stockQty given = the item tracks stock from that opening quantity. */
+  saveItems(shopId: string, items: { id: string; name: string; priceMinor: number; costMinor?: number | null; stockQty?: number }[]): Promise<number>;
   setReportHour(shopId: string, hour: number): Promise<void>;
   completeOnboarding(shopId: string): Promise<{ trialEndsAt: string }>;
   createInvite(shopId: string): Promise<{ token: string; expiresAt: string }>;
@@ -92,7 +93,7 @@ export function createClient(cfg: SupabaseConfig, initData: string, fetchImpl: F
     createShop: (name, type, currency, language) =>
       rpc<string>('create_shop', { p_name: name, p_type: type, p_currency: currency, p_language: language }),
     saveItems: (shopId, items) => rpc<number>('save_onboarding_items', {
-      p_shop_id: shopId, p_items: items.map((i) => ({ id: i.id, name: i.name, price_minor: i.priceMinor })),
+      p_shop_id: shopId, p_items: items.map((i) => ({ id: i.id, name: i.name, price_minor: i.priceMinor, cost_minor: i.costMinor ?? null, ...(i.stockQty !== undefined ? { stock_qty: i.stockQty } : {}) })),
     }),
     async setReportHour(shopId, hour) { await rpc('set_report_hour', { p_shop_id: shopId, p_hour: hour }); },
     async completeOnboarding(shopId) {

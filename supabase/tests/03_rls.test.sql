@@ -38,9 +38,9 @@ with u as (update public.items set name = 'hacked' where shop_id = '00000000-000
 select tap.is((select count(*)::int from public.items), 2, 'A still sees own 2 items');
 with u as (update public.items set name = 'Green Tea' where id = '00000000-0000-0000-0000-0000000000a3' returning 1)
   select tap.is((select count(*)::int from u), 1, 'A can update own item');
--- moving an item to another shop is blocked by WITH CHECK
+-- moving an item to another shop is blocked (shop_id is not an updatable column since migration 0011)
 select tap.throws($$update public.items set shop_id = '00000000-0000-0000-0000-0000000000b2' where id = '00000000-0000-0000-0000-0000000000a3'$$,
-  'row-level security', 'A cannot move an item into B');
+  'permission denied', 'A cannot move an item into B');
 
 -- direct writes to ledger tables / plan fields are not allowed at all
 select tap.throws($$insert into public.sales (id, shop_id, currency, exchange_rate, total_minor) values (gen_random_uuid(), '00000000-0000-0000-0000-0000000000a2', 'USD', 4000, 1)$$,

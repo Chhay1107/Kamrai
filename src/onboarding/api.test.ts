@@ -56,7 +56,10 @@ test('items go out as integer minor units with client ids', async () => {
   const f = fake({ rpc: () => 3 });
   const c = createClient(cfg, 'I', f.fetchImpl);
   await c.saveItems('s1', [{ id: 'i1', name: 'Tea', priceMinor: 150 }]);
-  assert.deepEqual(f.calls.at(-1)!.body, { p_shop_id: 's1', p_items: [{ id: 'i1', name: 'Tea', price_minor: 150 }] });
+  assert.deepEqual(f.calls.at(-1)!.body, { p_shop_id: 's1', p_items: [{ id: 'i1', name: 'Tea', price_minor: 150, cost_minor: null }] },
+    'no cost entered = unknown (null), never 0');
+  await c.saveItems('s1', [{ id: 'i2', name: 'Water', priceMinor: 1000, costMinor: 600, stockQty: 24 }]);
+  assert.deepEqual(f.calls.at(-1)!.body.p_items, [{ id: 'i2', name: 'Water', price_minor: 1000, cost_minor: 600, stock_qty: 24 }]);
 });
 
 test('practice sale: payment "other", marked practice, catalogue lines only', async () => {

@@ -6,6 +6,8 @@
 // Offline rule: createSale() writes the sale (with its client-generated UUID) to IndexedDB FIRST,
 // then tries to send it. If the network is down it stays queued and flushQueue() resends the SAME
 // UUID later; create_sale() is idempotent on that UUID, so a retry can never double-count a sale.
+// Expenses use the same rule (addExpense / add_expense). Restock, cost and stock edits are online only.
+// API contract: docs/IMPLEMENTATION_PLAN.md §4. Money is integer minor units; unknown cost is null, never 0.
 import Dexie, { type Table } from 'dexie';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Tables, TablesInsert } from './database.types.ts';
@@ -22,8 +24,8 @@ export interface SaleLineInput {
   itemId?: string;           // catalogue item; omit for a custom line
   name?: string;             // required for a custom line
   qty: number;
-  unitPriceMinor?: number;   // override (discount); required for a custom line
-  unitCostMinor?: number;    // custom line only
+  unitPriceMinor?: number;   // price override; required for a custom line
+  unitCostMinor?: number;    // custom line only; omit when unknown (stored as null, never 0)
 }
 
 export interface CreateSaleInput {
@@ -39,6 +41,7 @@ export interface CreateSaleInput {
   changeMinor?: number;
   createdAt?: string;        // ISO time the sale happened on the device (defaults to now)
   note?: string;
+  discountMinor?: number;    // sale-level discount; the server splits it over lines (largest remainder)
 }
 
 export type CreateSaleResult =
@@ -86,11 +89,22 @@ export interface QueuedSale {
   lastError?: string;
 }
 
+export interface QueuedExpense {
+  id: string;                  // = expense UUID
+  input: AddExpenseInput & { id: string };
+  queuedAt: number;
+  attempts: number;
+  status: 'pending' | 'failed';
+  lastError?: string;
+}
+
 class SaleQueue extends Dexie {
   sales!: Table<QueuedSale, string>;
+  expenses!: Table<QueuedExpense, string>;
   constructor(name = 'kamrai-queue') {
     super(name);
     this.version(1).stores({ sales: 'id, status, queuedAt' });
+    this.version(2).stores({ sales: 'id, status, queuedAt', expenses: 'id, status, queuedAt' });
   }
 }
 
@@ -117,6 +131,7 @@ export function createSaleRpcArgs(s: CreateSaleInput & { id: string }) {
     p_currency_paid: s.currencyPaid, p_paid_minor: s.paidMinor,
     p_change_currency: s.changeCurrency, p_change_minor: s.changeMinor,
     p_created_at: s.createdAt, p_note: s.note,
+    p_discount_minor: s.discountMinor,
   };
 }
 
@@ -140,22 +155,50 @@ async function sendQueued(row: QueuedSale): Promise<CreateSaleResult> {
   return { status: 'rejected', id: row.id, error: message };
 }
 
+async function sendQueuedExpense(row: QueuedExpense): Promise<AddExpenseResult> {
+  let res: Awaited<ReturnType<ReturnType<typeof sb>['rpc']>>;
+  try {
+    res = await sb().rpc('add_expense', addExpenseRpcArgs(row.input));
+  } catch (e) {
+    res = { data: null, error: { message: e instanceof Error ? e.message : 'network error', code: '' } } as typeof res;
+  }
+  if (!res.error) {
+    await q().expenses.delete(row.id);
+    return { status: 'synced', expense: res.data as unknown as Expense };
+  }
+  const message = res.error.message;
+  if (isRetryable(res.error)) {
+    await q().expenses.update(row.id, { attempts: row.attempts + 1, lastError: message });
+    return { status: 'queued', id: row.id, error: message };
+  }
+  await q().expenses.update(row.id, { attempts: row.attempts + 1, lastError: message, status: 'failed' });
+  return { status: 'rejected', id: row.id, error: message };
+}
+
 let flushing: Promise<FlushResult> | undefined;
 export interface FlushResult { synced: number; rejected: number; pending: number }
 
-/** Sends queued sales oldest-first. Stops at the first network failure. Safe to call any time. */
+/** Sends queued sales, then queued expenses, oldest-first. Stops at the first network failure. Safe to call any time. */
 export function flushQueue(): Promise<FlushResult> {
   if (flushing) return flushing;
   flushing = (async () => {
-    let synced = 0, rejected = 0;
-    const rows = await q().sales.where('status').equals('pending').sortBy('queuedAt');
-    for (const row of rows) {
+    let synced = 0, rejected = 0, offline = false;
+    for (const row of await q().sales.where('status').equals('pending').sortBy('queuedAt')) {
       const r = await sendQueued(row);
       if (r.status === 'synced') synced++;
       else if (r.status === 'rejected') rejected++;
-      else break;                                            // still offline: keep order, try later
+      else { offline = true; break; }                        // still offline: keep order, try later
     }
-    const pending = await q().sales.where('status').equals('pending').count();
+    if (!offline) {
+      for (const row of await q().expenses.where('status').equals('pending').sortBy('queuedAt')) {
+        const r = await sendQueuedExpense(row);
+        if (r.status === 'synced') synced++;
+        else if (r.status === 'rejected') rejected++;
+        else break;
+      }
+    }
+    const pending = await q().sales.where('status').equals('pending').count()
+      + await q().expenses.where('status').equals('pending').count();
     return { synced, rejected, pending };
   })().finally(() => { flushing = undefined; });
   return flushing;
@@ -163,6 +206,8 @@ export function flushQueue(): Promise<FlushResult> {
 
 export const listQueuedSales = (): Promise<QueuedSale[]> => q().sales.orderBy('queuedAt').toArray();
 export const discardQueuedSale = (id: string): Promise<void> => q().sales.delete(id);
+export const listQueuedExpenses = (): Promise<QueuedExpense[]> => q().expenses.orderBy('queuedAt').toArray();
+export const discardQueuedExpense = (id: string): Promise<void> => q().expenses.delete(id);
 
 /** Retry on reconnect and every `intervalMs`. Returns a stop function. */
 export function startQueueSync(intervalMs = 30_000): () => void {
@@ -198,8 +243,100 @@ export async function listItems(shopId: string, opts: { includeInactive?: boolea
   return check(await query);
 }
 
-export async function upsertItem(item: TablesInsert<'items'>): Promise<Item> {
-  return check(await sb().from('items').upsert(item).select().single());
+/** Create an item. cost_minor null/omitted = unknown; stock_qty with track_stock = opening stock (both logged). */
+export async function createItem(item: TablesInsert<'items'>): Promise<Item> {
+  return check(await sb().from('items').insert(item).select().single());
+}
+
+/** Fields the client may edit directly. Cost and stock change only through setItemCost / adjustStock / restockItem. */
+export type ItemEdit = Partial<Pick<Item, 'name' | 'price_minor' | 'low_stock_threshold' | 'track_stock' | 'active' | 'aliases'>>;
+export async function updateItem(itemId: string, edit: ItemEdit): Promise<Item> {
+  return check(await sb().from('items').update(edit).eq('id', itemId).select().single());
+}
+
+/** Cost for FUTURE sales (null = unknown). Past sales keep their snapshot. Logged. */
+export async function setItemCost(itemId: string, costMinor: number | null, reason?: string): Promise<Item> {
+  return check(await sb().rpc('set_item_cost', { p_item_id: itemId, p_cost_minor: costMinor, p_reason: reason })) as unknown as Item;
+}
+
+/** Stock count correction to the counted quantity (>= 0). Logged as 'adjustment'; starts tracking stock. */
+export async function adjustStock(itemId: string, newQty: number): Promise<Item> {
+  return check(await sb().rpc('adjust_stock', { p_item_id: itemId, p_new_qty: newQty })) as unknown as Item;
+}
+
+export interface RestockResult { purchase_id: string; item_id: string; stock_qty: number; cost_minor: number | null }
+/** Restock with quantity + TOTAL cost (item currency). Weighted-average cost. Online only; reuse `id` to retry. */
+export async function restockItem(input: { id?: string; itemId: string; qty: number; totalCostMinor: number; note?: string }): Promise<RestockResult> {
+  return check(await sb().rpc('restock_item', {
+    p_id: input.id ?? crypto.randomUUID(), p_item_id: input.itemId, p_qty: input.qty,
+    p_total_cost_minor: input.totalCostMinor, p_note: input.note,
+  })) as unknown as RestockResult;
+}
+
+/** Owner only. Fills an UNKNOWN cost on the given past sale lines (from the action evidence the owner confirmed). */
+export async function backfillSaleCosts(itemId: string, costMinor: number, saleItemIds: string[]): Promise<{ updated: number }> {
+  return check(await sb().rpc('backfill_sale_costs', { p_item_id: itemId, p_cost_minor: costMinor, p_sale_item_ids: saleItemIds })) as unknown as { updated: number };
+}
+
+// ------------------------------------------------------------------ expenses (offline-capable)
+
+export type Expense = Tables<'expenses'>;
+export type ExpenseCategory = 'transportation' | 'rent' | 'electricity' | 'packaging' | 'other' | 'owner_withdrawal';
+export interface AddExpenseInput {
+  id?: string;               // client UUID; generated if omitted. Reuse it to retry.
+  shopId: string;
+  amountMinor: number;       // > 0
+  currency: Currency;
+  category: ExpenseCategory; // owner_withdrawal is recorded but excluded from profit
+  expenseDate?: string;      // YYYY-MM-DD; defaults to the server's Phnom Penh today; never in the future
+  note?: string;             // <= 200 chars
+}
+export type AddExpenseResult =
+  | { status: 'synced'; expense: Expense }
+  | { status: 'queued'; id: string; error: string }
+  | { status: 'rejected'; id: string; error: string };
+
+export function addExpenseRpcArgs(e: AddExpenseInput & { id: string }) {
+  return {
+    p_id: e.id, p_shop_id: e.shopId, p_amount_minor: e.amountMinor, p_currency: e.currency,
+    p_category: e.category, p_expense_date: e.expenseDate, p_note: e.note,
+  };
+}
+
+export async function addExpense(input: AddExpenseInput): Promise<AddExpenseResult> {
+  const prepared = { ...input, id: input.id ?? crypto.randomUUID(), expenseDate: input.expenseDate ?? phnomPenhToday() };
+  const existing = await q().expenses.get(prepared.id);
+  const row: QueuedExpense = existing ?? { id: prepared.id, input: prepared, queuedAt: Date.now(), attempts: 0, status: 'pending' };
+  if (!existing) await q().expenses.put(row);                // durable before any network call
+  else if (existing.status === 'failed') await q().expenses.update(row.id, { status: 'pending' });
+  return sendQueuedExpense({ ...row, status: 'pending' });
+}
+
+export async function voidExpense(expenseId: string): Promise<Expense> {
+  return check(await sb().rpc('void_expense', { p_id: expenseId })) as unknown as Expense;
+}
+
+export async function listExpenses(shopId: string, from: string, to: string): Promise<Expense[]> {
+  return check(await sb().from('expenses').select('*').eq('shop_id', shopId)
+    .gte('expense_date', from).lte('expense_date', to).order('expense_date', { ascending: false }));
+}
+
+// ------------------------------------------------------------------ daily review, actions, digest
+
+export type DayReview = Tables<'day_reviews'>;
+export async function confirmDay(shopId: string, date: string, noMissingExpenses: boolean): Promise<DayReview> {
+  return check(await sb().rpc('confirm_day', { p_shop_id: shopId, p_date: date, p_no_missing_expenses: noMissingExpenses })) as unknown as DayReview;
+}
+
+export type DismissableActionKind = 'price_below_cost' | 'loss_sales' | 'negative_stock' | 'day_unreviewed';
+/** Hides an action for 7 days. 'missing_cost' cannot be dismissed. */
+export async function dismissAction(shopId: string, kind: DismissableActionKind, subjectId: string): Promise<void> {
+  check(await sb().rpc('dismiss_action', { p_shop_id: shopId, p_kind: kind, p_subject_id: subjectId }));
+}
+
+/** Owner only. Mutes or unmutes the daily Telegram digest. The hour is set with set_report_hour. */
+export async function setDigest(shopId: string, enabled: boolean): Promise<void> {
+  check(await sb().rpc('set_digest', { p_shop_id: shopId, p_enabled: enabled }));
 }
 
 export async function closeDay(

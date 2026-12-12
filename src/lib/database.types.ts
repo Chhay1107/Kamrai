@@ -186,7 +186,7 @@ export type Database = {
         Row: {
           active: boolean;
           aliases: string[];
-          cost_minor: number;
+          cost_minor: number | null;
           created_at: string;
           currency: string;
           id: string;
@@ -202,7 +202,7 @@ export type Database = {
         Insert: {
           active?: boolean;
           aliases?: string[];
-          cost_minor?: number;
+          cost_minor?: number | null;
           created_at?: string;
           currency?: string;
           id?: string;
@@ -217,7 +217,7 @@ export type Database = {
         Update: {
           active?: boolean;
           aliases?: string[];
-          cost_minor?: number;
+          cost_minor?: number | null;
           created_at?: string;
           currency?: string;
           id?: string;
@@ -296,15 +296,17 @@ export type Database = {
       };
       sale_items: {
         Row: {
+          discount_minor: number;
           id: string;
           item_id: string | null;
           line_cost_minor: number | null;
+          line_net_minor: number | null;
           line_total_minor: number | null;
           name: string;
           qty: number;
           sale_id: string;
           shop_id: string;
-          unit_cost_minor: number;
+          unit_cost_minor: number | null;
           unit_price_minor: number;
         };
         ComputedFields: never;
@@ -313,11 +315,13 @@ export type Database = {
           item_id?: string | null;
           line_cost_minor?: never;
           line_total_minor?: never;
+          line_net_minor?: never;
+          discount_minor?: number;
           name: string;
           qty: number;
           sale_id: string;
           shop_id: string;
-          unit_cost_minor?: number;
+          unit_cost_minor?: number | null;
           unit_price_minor: number;
         };
         Update: {
@@ -325,11 +329,13 @@ export type Database = {
           item_id?: string | null;
           line_cost_minor?: never;
           line_total_minor?: never;
+          line_net_minor?: never;
+          discount_minor?: number;
           name?: string;
           qty?: number;
           sale_id?: string;
           shop_id?: string;
-          unit_cost_minor?: number;
+          unit_cost_minor?: number | null;
           unit_price_minor?: number;
         };
         Relationships: [
@@ -479,6 +485,7 @@ export type Database = {
           base_currency: string;
           created_at: string;
           default_exchange_rate: number;
+          digest_enabled: boolean;
           id: string;
           join_code: string;
           language: string;
@@ -496,6 +503,7 @@ export type Database = {
           base_currency?: string;
           created_at?: string;
           default_exchange_rate?: number;
+          digest_enabled?: boolean;
           id?: string;
           join_code?: string;
           language?: string;
@@ -512,6 +520,7 @@ export type Database = {
           base_currency?: string;
           created_at?: string;
           default_exchange_rate?: number;
+          digest_enabled?: boolean;
           id?: string;
           join_code?: string;
           language?: string;
@@ -639,6 +648,87 @@ export type Database = {
             referencedColumns: ["shop_id", "id"];
           },
         ];
+      };
+      action_dismissals: {
+        Row: {
+          dismissed_by: string | null;
+          dismissed_until: string;
+          kind: string;
+          shop_id: string;
+          subject_id: string;
+        };
+        ComputedFields: never;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      day_reviews: {
+        Row: {
+          business_date: string;
+          confirmed_at: string;
+          confirmed_by: string | null;
+          no_missing_expenses: boolean;
+          shop_id: string;
+        };
+        ComputedFields: never;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      expenses: {
+        Row: {
+          amount_minor: number;
+          category: string;
+          created_at: string;
+          created_by: string | null;
+          currency: string;
+          expense_date: string;
+          id: string;
+          note: string | null;
+          shop_id: string;
+          voided_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      item_cost_log: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          id: number;
+          item_id: string;
+          new_cost_minor: number | null;
+          old_cost_minor: number | null;
+          reason: string | null;
+          sale_item_count: number | null;
+          shop_id: string;
+          source: string;
+        };
+        ComputedFields: never;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      stock_purchases: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          currency: string;
+          id: string;
+          item_id: string;
+          note: string | null;
+          qty: number;
+          shop_id: string;
+          stock_after: number;
+          total_cost_minor: number;
+          unit_cost_after_minor: number | null;
+        };
+        ComputedFields: never;
+        Insert: never;
+        Update: never;
+        Relationships: [];
       };
       voice_entries: {
         Row: {
@@ -833,6 +923,7 @@ export type Database = {
           p_created_at?: string;
           p_currency: string;
           p_currency_paid?: string;
+          p_discount_minor?: number;
           p_exchange_rate: number;
           p_id: string;
           p_lines: Json;
@@ -1037,6 +1128,27 @@ export type Database = {
         Args: { p_corrected: boolean; p_entry_id: string; p_sale_id?: string };
         Returns: string;
       };
+      add_expense: {
+        Args: { p_amount_minor: number; p_category: string; p_currency: string; p_expense_date?: string; p_id: string; p_note?: string; p_shop_id: string };
+        Returns: {
+          amount_minor: number; category: string; created_at: string; created_by: string | null; currency: string;
+          expense_date: string; id: string; note: string | null; shop_id: string; voided_at: string | null;
+        };
+      };
+      adjust_stock: { Args: { p_item_id: string; p_new_qty: number }; Returns: Database['public']['Tables']['items']['Row'] };
+      backfill_sale_costs: { Args: { p_cost_minor: number; p_item_id: string; p_sale_item_ids: string[] }; Returns: Json };
+      confirm_day: {
+        Args: { p_date: string; p_no_missing_expenses: boolean; p_shop_id: string };
+        Returns: { business_date: string; confirmed_at: string; confirmed_by: string | null; no_missing_expenses: boolean; shop_id: string };
+      };
+      dismiss_action: { Args: { p_kind: string; p_shop_id: string; p_subject_id: string }; Returns: undefined };
+      restock_item: { Args: { p_id: string; p_item_id: string; p_note?: string; p_qty: number; p_total_cost_minor: number }; Returns: Json };
+      set_digest: { Args: { p_enabled: boolean; p_shop_id: string }; Returns: undefined };
+      set_item_cost: { Args: { p_cost_minor: number | null; p_item_id: string; p_reason?: string }; Returns: Database['public']['Tables']['items']['Row'] };
+      void_expense: { Args: { p_id: string }; Returns: {
+          amount_minor: number; category: string; created_at: string; created_by: string | null; currency: string;
+          expense_date: string; id: string; note: string | null; shop_id: string; voided_at: string | null;
+        } };
       void_sale: {
         Args: { p_reason?: string; p_sale_id: string };
         Returns: {

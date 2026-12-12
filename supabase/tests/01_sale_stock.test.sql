@@ -60,9 +60,13 @@ select tap.throws($$select public.create_sale('10000000-0000-0000-0000-000000000
   'USD', null, 'cash', '[{"item_id":"00000000-0000-0000-0000-0000000000a3","qty":1}]', 'USD', 100)$$,
   'insufficient_payment', 'cash tendered below total rejected');
 reset role;
--- A manual stock edit by the shop (plain UPDATE through RLS) is also recorded in the ledger.
+-- A stock correction (adjust_stock; direct UPDATE of stock_qty is not granted since 0011) is recorded in the ledger.
 select tap.login('00000000-0000-0000-0000-0000000000a1');
-update public.items set stock_qty = 20 where id = '00000000-0000-0000-0000-0000000000a3';
+select tap.throws($$update public.items set stock_qty = 99 where id = '00000000-0000-0000-0000-0000000000a3'$$,
+  'permission denied', 'direct stock UPDATE is not allowed');
+select tap.throws($$update public.items set cost_minor = 1 where id = '00000000-0000-0000-0000-0000000000a3'$$,
+  'permission denied', 'direct cost UPDATE is not allowed');
+do $$ begin perform public.adjust_stock('00000000-0000-0000-0000-0000000000a3', 20); end $$;
 reset role;
 select tap.is((select delta from public.stock_movements where item_id = '00000000-0000-0000-0000-0000000000a3' and reason = 'adjustment'), 13,
   'manual stock edit 7 -> 20 logged as adjustment +13');

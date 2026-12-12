@@ -2,11 +2,12 @@
 import 'fake-indexeddb/auto';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { configureDb, createSale, flushQueue, listQueuedSales, isRetryable, phnomPenhToday, type CreateSaleInput } from './db.ts';
+import { configureDb, createSale, flushQueue, listQueuedSales, isRetryable, phnomPenhToday, addExpense, listQueuedExpenses, createSaleRpcArgs, type CreateSaleInput } from './db.ts';
 
 /** Fake Supabase client whose create_sale mimics the SQL function: idempotent on p_id. */
 function fakeClient() {
   const sales = new Map<string, any>();
+  const expenses = new Map<string, any>();
   const calls: any[] = [];
   const state = { online: true, reject: undefined as undefined | { code: string; message: string } };
   const client = {
@@ -14,12 +15,16 @@ function fakeClient() {
       calls.push({ fn, args });
       if (!state.online) throw new TypeError('Failed to fetch');
       if (state.reject) return { data: null, error: state.reject };
+      if (fn === 'add_expense') {
+        if (!expenses.has(args.p_id)) expenses.set(args.p_id, { id: args.p_id, amount_minor: args.p_amount_minor });
+        return { data: expenses.get(args.p_id), error: null };
+      }
       if (fn !== 'create_sale') return { data: [], error: null };
       if (!sales.has(args.p_id)) sales.set(args.p_id, { id: args.p_id, total_minor: 100 });
       return { data: sales.get(args.p_id), error: null };
     },
   };
-  return { client: client as any, sales, calls, state };
+  return { client: client as any, sales, expenses, calls, state };
 }
 
 const input = (over: Partial<CreateSaleInput> = {}): CreateSaleInput => ({
@@ -120,4 +125,34 @@ test('isRetryable', () => {
 test('phnomPenhToday uses the +07:00 day', () => {
   assert.equal(phnomPenhToday(new Date('2026-03-10T16:30:00Z')), '2026-03-10');
   assert.equal(phnomPenhToday(new Date('2026-03-10T17:30:00Z')), '2026-03-11');
+});
+
+test('sale discount is passed to create_sale; custom line without cost sends no cost (unknown)', () => {
+  const args = createSaleRpcArgs({ ...input({ discountMinor: 1000, lines: [{ name: 'Bag', qty: 1, unitPriceMinor: 500 }] }), id: 'x' });
+  assert.equal(args.p_discount_minor, 1000);
+  assert.equal(args.p_lines[0].unit_cost_minor, undefined);
+});
+
+test('expense: queued offline with its UUID, sent once when back online (shares the sale queue flush)', async () => {
+  f.state.online = false;
+  const r = await addExpense({ shopId: 'shop-1', amountMinor: 1000, currency: 'KHR', category: 'electricity' });
+  assert.equal(r.status, 'queued');
+  const [queued] = await listQueuedExpenses();
+  assert.match(queued.input.expenseDate!, /^\d{4}-\d{2}-\d{2}$/, 'date fixed at entry time (Phnom Penh)');
+  await createSale(input());                                   // a queued sale too
+  f.state.online = true;
+  assert.deepEqual(await flushQueue(), { synced: 2, rejected: 0, pending: 0 });
+  assert.equal(f.expenses.size, 1);
+  assert.ok(f.calls.filter((c) => c.fn === 'add_expense').every((c) => c.args.p_id === queued.id));
+  await addExpense({ id: queued.id, shopId: 'shop-1', amountMinor: 1000, currency: 'KHR', category: 'electricity' });
+  assert.equal(f.expenses.size, 1, 'retrying the same id never creates a second expense');
+});
+
+test('expense rejection is not retried and does not block the queue', async () => {
+  f.state.reject = { code: '22023', message: 'bad_category' };
+  const r = await addExpense({ shopId: 'shop-1', amountMinor: 1, currency: 'KHR', category: 'rent' });
+  assert.equal(r.status, 'rejected');
+  f.state.reject = undefined;
+  assert.deepEqual(await flushQueue(), { synced: 0, rejected: 0, pending: 0 });
+  assert.equal((await listQueuedExpenses())[0].status, 'failed');
 });
