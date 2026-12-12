@@ -16,7 +16,6 @@ export type Currency = 'USD' | 'KHR';
 export type PaymentMethod = 'cash' | 'khqr' | 'other';
 export type Item = Tables<'items'>;
 export type Sale = Tables<'sales'>;
-export type DailySummaryRow = Database['public']['Functions']['daily_summary']['Returns'][number];
 export type CashClosing = Tables<'cash_closings'>;
 type Client = SupabaseClient<Database>;
 
@@ -348,8 +347,75 @@ export async function closeDay(
   })) as unknown as CashClosing;
 }
 
-export async function getDailySummary(shopId: string, date: string): Promise<DailySummaryRow[]> {
-  return check(await sb().rpc('daily_summary', { p_shop_id: shopId, p_date: date }));
+// ------------------------------------------------------------------ reads (§4.3; server-computed, authoritative)
+// getDailySummary was removed: daily_summary predates nullable cost and counts unknown cost as 0.
+
+export interface ShopBootstrap {
+  user_id: string; shop_id: string; name: string; shop_type: string | null;
+  base_currency: Currency; default_exchange_rate: number; language: 'km' | 'en';
+  role: 'owner' | 'staff' | 'cashier'; report_hour: number; digest_enabled: boolean;
+  onboarding_completed: boolean; plan: string; plan_expires_at: string;
+  business_date: string;     // server Phnom Penh "today"; never derive it from the device clock
+}
+/** The signed-in user's shop (owned first). null = no shop yet (send them to onboarding). */
+export async function getShopBootstrap(): Promise<ShopBootstrap | null> {
+  return check(await sb().rpc('shop_bootstrap')) as unknown as ShopBootstrap | null;
+}
+
+export type ProfitSummaryRow = Database['public']['Functions']['profit_summary']['Returns'][number];
+/** One row per currency (KHR, USD). gross/estimated profit are null when any sale line has unknown cost. Range <= 400 days. */
+export async function getProfitSummary(shopId: string, from: string, to: string): Promise<ProfitSummaryRow[]> {
+  return check(await sb().rpc('profit_summary', { p_shop_id: shopId, p_from: from, p_to: to }));
+}
+
+export type ProductProfitRow = Database['public']['Functions']['product_profit']['Returns'][number];
+/** Completed sales only, newest-range by net sales. item_id null = a custom line (grouped by name). */
+export async function getProductProfit(shopId: string, from: string, to: string): Promise<ProductProfitRow[]> {
+  return check(await sb().rpc('product_profit', { p_shop_id: shopId, p_from: from, p_to: to }));
+}
+
+export type ActionKind = 'missing_cost' | 'price_below_cost' | 'loss_sales' | 'negative_stock' | 'day_unreviewed';
+export interface ProfitAction {
+  kind: ActionKind;
+  subject_id: string;          // item uuid | 'custom:<name>' | 'YYYY-MM-DD' (day_unreviewed)
+  subject_name: string;
+  currency: Currency | null;   // null for negative_stock (impact = units) and day_unreviewed (impact = sale count)
+  period: { from: string; to: string };
+  impact_minor: number;
+  line_count: number;
+  evidence: string[];          // sale_item ids (pass to backfillSaleCosts / setSaleLineCost after the owner confirms)
+  fix: 'set_cost' | 'set_line_cost' | 'edit_price' | 'adjust_stock' | 'review_day';
+}
+/** Ranked actions (missing cost first). Default 3, max 20. Dismissed ones are hidden for 7 days (not missing_cost). */
+export async function getProfitActions(shopId: string, limit = 3): Promise<ProfitAction[]> {
+  return check(await sb().rpc('profit_actions', { p_shop_id: shopId, p_limit: limit })) as unknown as ProfitAction[];
+}
+
+export interface HomeOverview {
+  date: string;
+  summary: ProfitSummaryRow[];
+  review: { confirmed_at: string | null; no_missing_expenses: boolean };
+  actions: ProfitAction[];
+  last_sale_at: string | null;
+}
+export async function getHomeOverview(shopId: string): Promise<HomeOverview> {
+  return check(await sb().rpc('home_overview', { p_shop_id: shopId })) as unknown as HomeOverview;
+}
+
+export interface SaleLineRow {
+  id: string; item_id: string | null; name: string; qty: number;
+  unit_price_minor: number; discount_minor: number; line_net_minor: number;
+  unit_cost_minor: number | null; line_cost_minor: number | null;
+}
+export type SaleWithLines = Sale & { lines: SaleLineRow[] };
+/** Newest first. For the next page pass the last row's created_at as `before`. limit <= 200. */
+export async function listSales(shopId: string, from: string, to: string, opts: { limit?: number; before?: string } = {}): Promise<SaleWithLines[]> {
+  return check(await sb().rpc('list_sales', { p_shop_id: shopId, p_from: from, p_to: to, p_limit: opts.limit, p_before: opts.before })) as unknown as SaleWithLines[];
+}
+
+/** Owner only. Fills an UNKNOWN cost (in the sale currency) on custom (non-catalogue) sale lines. */
+export async function setSaleLineCost(shopId: string, saleItemIds: string[], costMinor: number): Promise<{ updated: number }> {
+  return check(await sb().rpc('set_sale_line_cost', { p_shop_id: shopId, p_sale_item_ids: saleItemIds, p_cost_minor: costMinor })) as unknown as { updated: number };
 }
 
 /** Today's date in Phnom Penh as YYYY-MM-DD (what the server uses as the business day). */

@@ -109,3 +109,13 @@ test('event log: waits before consent, flushes after, keeps a failed batch for r
   assert.equal(log.size(), 0);
   assert.deepEqual(sent[1].props, { step: 'welcome' });
 });
+
+test('accessToken: reuses the in-memory session, signs in when missing, null before consent', async () => {
+  const f = fake();
+  const c = createClient(cfg, 'INIT', f.fetchImpl);
+  assert.equal(await c.accessToken(), 'tok1');
+  assert.equal(await c.accessToken(), 'tok1', 'no second sign-in while the token is fresh');
+  assert.equal(f.logins(), 1);
+  const g = fake({ auth: { consent_required: true, language: 'en' } });
+  assert.equal(await createClient(cfg, 'INIT', g.fetchImpl).accessToken(), null);
+});

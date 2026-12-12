@@ -1149,6 +1149,16 @@ export type Database = {
           amount_minor: number; category: string; created_at: string; created_by: string | null; currency: string;
           expense_date: string; id: string; note: string | null; shop_id: string; voided_at: string | null;
         } };
+      home_overview: { Args: { p_shop_id: string }; Returns: Json };
+      list_sales: { Args: { p_before?: string; p_from: string; p_limit?: number; p_shop_id: string; p_to: string }; Returns: Json };
+      product_profit: {
+        Args: { p_from: string; p_shop_id: string; p_to: string };
+        Returns: { item_id: string | null; name: string; currency: string; qty: number; net_minor: number; known_cost_minor: number; contribution_minor: number; unknown_cost_lines: number; loss_lines: number; loss_minor: number }[];
+      };
+      profit_actions: { Args: { p_limit?: number; p_shop_id: string }; Returns: Json };
+      profit_summary: { Args: { p_from: string; p_shop_id: string; p_to: string }; Returns: { currency: string; sales_count: number; net_sales_minor: number; refunds_minor: number; known_cost_minor: number; unknown_cost_net_minor: number; unknown_cost_lines: number; operating_expenses_minor: number; known_contribution_minor: number; profit_complete: boolean; gross_profit_minor: number | null; estimated_profit_minor: number | null }[] };
+      set_sale_line_cost: { Args: { p_cost_minor: number; p_sale_item_ids: string[]; p_shop_id: string }; Returns: Json };
+      shop_bootstrap: { Args: never; Returns: Json };
       void_sale: {
         Args: { p_reason?: string; p_sale_id: string };
         Returns: {

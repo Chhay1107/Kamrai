@@ -1,6 +1,6 @@
 # Kamrai P0 Task Tracker
 
-Source of truth for scope and contracts: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) (contract **v1.1**). Updated 2026-12-12.
+Source of truth for scope and contracts: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) (contract **v1.2**). Updated 2026-12-12. QA findings and readiness: [QA_REPORT.md](QA_REPORT.md).
 
 ## API readiness for Codex
 
@@ -9,8 +9,10 @@ Source of truth for scope and contracts: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION
 | Write contract (§4.2): sales with discount, expenses, restock, cost, stock, backfill, review, dismiss, digest mute | **Ready.** Implemented and tested | `src/lib/db.ts` wrappers (§4.7) |
 | Checkout and restock preview maths | **Ready** | `src/lib/profit.ts`: `checkoutWarnings`, `weightedAverageCost`, `allocateDiscount` |
 | Onboarding items with cost and opening stock | **Ready** | `createClient().saveItems(..., { costMinor?, stockQty? })` |
-| Read contract (§4.3): `profit_summary`, `product_profit`, `profit_actions`, `home_overview` | **Contract frozen; backend in C4.** Codex can build against the mock | Shapes in §4.3; mock values from `summarize()` in `profit.ts` |
-| Telegram digest and `?go=` deep links (§4.5) | Contract frozen; backend in C5 | Allowed `go` targets in §4.5 |
+| Read contract (§4.3): `profit_summary`, `product_profit`, `profit_actions`, `home_overview` | **Ready.** Implemented and tested (C4) | `getProfitSummary`, `getProductProfit`, `getProfitActions`, `getHomeOverview` |
+| Shop bootstrap, sales history, session token (Codex gaps 1–3) | **Ready** | `getShopBootstrap`, `listSales`, `createClient(...).accessToken()` |
+| Custom-line cost repair | **Ready** | `setSaleLineCost` (action `fix = set_line_cost`) |
+| Telegram digest and `?go=` deep links (§4.5) | **Ready (backend, C5).** Not deployed | The app must route `go=home|review|actions|item:<uuid>` |
 
 ## Completed
 
@@ -30,16 +32,17 @@ Source of truth for scope and contracts: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION
 
 **Test results** (2026-12-12): SQL 357/357, TS 119/119, server 25/25, `npm run build` OK. E2E was not run (no frontend changes).
 
+- **C4/C5 and QA fixes** (migration `…0012_profit_reads.sql`): profit reads and actions; `shop_bootstrap`, `list_sales`, `set_sale_line_cost`; the digest moved off the 0-cost `daily_summary` to `digest_due` (hourly at each shop's hour, owners only, atomic claim, at most 3 attempts, incomplete-profit wording, Mini App button); `getDailySummary` removed; `accessToken()` added. Tests: `12_profit_reads` (52), digest handler and formatter rewritten. **Results:** SQL 409/409, TS 134/134, server 25/25, e2e 19/19 plus legacy 2/2, build OK.
+
 ## In progress
 
 - **Codex X1–X3:** Phase 1 frontend increment implemented and tested against the typed client through a test-only HTTP adapter. Production Postgres cutover remains blocked; see the Codex handoff below. These tasks are not yet marked complete.
 
 ## Remaining (in order)
 
-1. **C4:** `profit_summary`, `product_profit`, `profit_actions`, `home_overview` in migration `…0012`; move `nightly_report_payload` off `daily_summary`; SQL tests for G2, G9, G10 and G11, plus a parity check against `profit.ts`.
-2. **C5:** hourly cron, `digest_due`/`claim`/`mark_sent`, the `nightly-report` rewrite (owners only, a `web_app` button, the incomplete-day wording) and function tests. No live Telegram sends.
-3. **C6:** security pass, backup/restore rehearsal on a copy, README and `.env.example` updates.
-4. **Codex X1–X8** (see the plan).
+1. **Codex:** X1 cutover using the new bootstrap, session and sales wrappers, then X4–X7 and X8 (see QA_REPORT §5).
+2. **Ops (needs approval):** apply 0011–0012 to the pilot Supabase project; deploy `telegram-auth` and `nightly-report`; set the Vault secrets and `PUBLIC_APP_URL`; confirm the hourly cron.
+3. **C6 (Claude):** backup/restore rehearsal on a copy once the project exists; README and `.env.example` updates; regenerate `database.types.ts`.
 
 ## Changes needing Codex coordination
 
@@ -48,7 +51,8 @@ Source of truth for scope and contracts: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION
 - `create_sale` now takes the cart-level discount as `discountMinor`. Do not pre-split it or lower unit prices for a discount.
 - An expense date defaults to Phnom Penh today; future dates are rejected with `future_date`.
 - `onboarding/api.ts` is shared: Claude changed only the `saveItems` payload. Codex owns the onboarding screens that collect cost and stock.
-- Error keys (§4.6) need Khmer and English strings (Codex).
+- Error keys (§4.6) need Khmer and English strings (Codex), including the new `bad_range`.
+- **New in v1.2:** `getDailySummary` is removed; use `getProfitSummary`. Show "Profit incomplete" whenever `profit_complete = false` and label gross and estimated profit separately. Pass action `evidence` ids to `backfillSaleCosts` (`set_cost`) or `setSaleLineCost` (`set_line_cost`) only after the owner confirms. Use `bootstrap.business_date` as "today".
 
 ## Blockers and open questions
 
@@ -64,7 +68,7 @@ Source of truth for scope and contracts: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION
 - **X3 (partial):** Expense forms await acceptance/queueing, retain input on rejection, validate cents/whole riel, and localize errors. The repository path supports withdrawals labelled as excluded from profit, immutable expense void with confirmation, and failed-draft recovery. Existing local expense editing remains available on the original path.
 - Khmer/English copy added for these flows; native merchant review is still required. Shared form controls have unique labels/error associations; confirmation dialogs have accessible names, keyboard focus handling, and disabled controls while saving. No new dependencies or backend changes.
 
-### Claude dependencies / contract gaps
+### Claude dependencies / contract gaps (resolved in v1.2; see QA_REPORT §1, items 4–6 and 3)
 
 1. **Verified shop bootstrap:** expose a typed wrapper returning the actual shop profile, including `base_currency`, `default_exchange_rate`, language/type, owner role, digest settings, and server business date. `get_onboarding_progress` lacks the rate; frontend must not assume 4,000 for a returning shop.
 2. **Session handoff:** expose the verified Telegram session/token refresh provider in memory for `configureDb`. The onboarding client currently keeps its token private. Do not persist tokens in browser business storage or introduce a second account/store.

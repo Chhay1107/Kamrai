@@ -60,7 +60,7 @@ select tap.login('00000000-0000-0000-0000-0000000000b1');
 select tap.is((select count(*)::int from public.shops), 2, 'B now sees own shop + joined shop A');
 reset role;
 
--- ---- nightly payload: only shops with sales; recipients; cash difference
+-- ---- digest payload (replaced nightly_report_payload in 0012): only active shops; OWNER recipients; cash difference
 select tap.login('00000000-0000-0000-0000-0000000000a1');
 do $$ begin
   perform public.create_sale('60000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-0000000000a2',
@@ -68,16 +68,17 @@ do $$ begin
   perform public.close_day('00000000-0000-0000-0000-0000000000a2', (now() at time zone 'Asia/Phnom_Penh')::date, 150, 0);
 end $$;
 reset role;
+update public.shops set onboarding_completed_at = now();
 set local role service_role;
-create temp table p as select public.nightly_report_payload() as j;
+create temp table p as select public.digest_due(now(), (now() at time zone 'Asia/Phnom_Penh')::date, true) as j;
 grant all on p to public;
 reset role;
 select tap.is((select jsonb_array_length(j) from p), 1, 'payload has only the shop with sales (Shop B and Chan Store skipped)');
 select tap.is((select j->0->>'shop_name' from p), 'Shop A', 'payload is for Shop A');
-select tap.is((select jsonb_array_length(j->0->'recipients') from p), 2, 'recipients = A and joined B');
+select tap.is((select jsonb_array_length(j->0->'recipients') from p), 1, 'recipients = owner only (joined staff B gets no costs)');
 select tap.is((select j->0->'cash_closing'->>'diff_usd_minor' from p), '-50', 'cash difference = counted 150 - expected 200');
 select tap.is((select jsonb_array_length(j->0->'summary') from p), 2, 'summary has a USD and a KHR row');
 select tap.login('00000000-0000-0000-0000-0000000000a1');
-select tap.throws($$select public.nightly_report_payload()$$, 'permission denied', 'users cannot call nightly_report_payload');
+select tap.throws($$select public.digest_due()$$, 'permission denied', 'users cannot call digest_due');
 reset role;
 rollback;

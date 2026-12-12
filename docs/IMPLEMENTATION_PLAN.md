@@ -2,7 +2,7 @@
 
 **Status:** Proposed. Awaiting founder approval; no code changes until approved. **Date:** 2026-12-12.
 **Inputs:** [MVP_AUDIT.md](MVP_AUDIT.md) (technical baseline) and [MVP_PLAN.md](MVP_PLAN.md) (product scope). This document does not repeat either.
-**Contract version:** `v1.1`. Any change to section 4 needs a changelog line in section 9 and must be acknowledged by both owners.
+**Contract version:** `v1.2`. Any change to section 4 needs a changelog line in section 9 and must be acknowledged by both owners.
 
 ## 1. Final technical recommendations
 
@@ -169,11 +169,11 @@ estimated_profit_minor (gross_profit − operating_expenses; null if incomplete)
 
 `not_authenticated, not_a_member, not_the_owner, consent_required, id_required, id_conflict, sale_id_conflict, sale_id_required, bad_currency, bad_amount, bad_price, bad_qty, bad_category, bad_input, text_too_long, too_many_lines, no_lines, future_date, empty_sale, item_not_found, expense_not_found, sale_not_found, discount_exceeds_total, insufficient_payment, custom_line_needs_name_and_price, void_only_same_day, sale_is_voided, sale_is_refunded, not_dismissable, min_3_items, bad_item_name, bad_item_price, bad_item_cost, bad_item_stock`
 
-The PostgREST error `message` starts with the key. `sale_id_conflict` is kept (instead of `id_conflict`) on sales for backward compatibility.
+Also `bad_range` (read ranges: `from <= to`, at most 400 days). The PostgREST error `message` starts with the key. `sale_id_conflict` is kept (instead of `id_conflict`) on sales for backward compatibility.
 
 ### 4.7 Typed client (`src/lib/db.ts`)
 
-Codex calls only these wrappers, never `rpc()` directly: `createSale` (offline queue, `discountMinor`), `voidSale`, `addExpense` (offline queue), `voidExpense`, `listExpenses`, `listItems`, `createItem`, `updateItem` (name, price, threshold, track_stock, active, aliases only), `setItemCost`, `adjustStock`, `restockItem`, `backfillSaleCosts`, `confirmDay`, `dismissAction`, `setDigest`, `flushQueue`, `startQueueSync`, `listQueuedSales`, `listQueuedExpenses`. Checkout previews use `src/lib/profit.ts` (`checkoutWarnings`, `weightedAverageCost`, `allocateDiscount`). Phase 2 adds the read wrappers for section 4.3.
+Codex calls only these wrappers, never `rpc()` directly: `createSale` (offline queue, `discountMinor`), `voidSale`, `addExpense` (offline queue), `voidExpense`, `listExpenses`, `listItems`, `createItem`, `updateItem` (name, price, threshold, track_stock, active, aliases only), `setItemCost`, `adjustStock`, `restockItem`, `backfillSaleCosts`, `confirmDay`, `dismissAction`, `setDigest`, `flushQueue`, `startQueueSync`, `listQueuedSales`, `listQueuedExpenses`. Checkout previews use `src/lib/profit.ts` (`checkoutWarnings`, `weightedAverageCost`, `allocateDiscount`). Reads (v1.2): `getShopBootstrap`, `getHomeOverview`, `getProfitSummary`, `getProductProfit`, `getProfitActions`, `listSales` (keyset: pass the last `created_at` as `before`), `setSaleLineCost` (owner; custom lines whose `fix` is `set_line_cost`). Session: `createClient(...).accessToken()` from `src/onboarding/api.ts` is the in-memory token provider for supabase-js `accessToken`. `getDailySummary` was removed (it counted unknown cost as 0).
 
 ## 5. Tasks and sequence
 
@@ -240,4 +240,5 @@ Stars and Plus gating, the weekly review, restock reversal, partial refunds, cre
 ## 9. Changelog
 
 - v1 (2026-12-12): Initial contracts.
+- v1.2 (2026-12-12, C4/C5 + QA gaps): added `shop_bootstrap`, `list_sales`, `set_sale_line_cost`, the `accessToken()` provider, the `bad_range` error; `nightly_report_payload` was replaced by `digest_due`/`digest_claim`/`digest_mark` (hourly, owners only).
 - v1.1 (2026-12-12, C1–C3): `adjust_stock` drops `p_reason`; restocking an untracked item starts tracking; `profit_summary` adds `gross_profit_minor`; full error-code list; section 4.7 typed client. `upsertItem` is replaced by `createItem` + `updateItem`.

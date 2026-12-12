@@ -45,6 +45,9 @@ export interface Client {
   practiceSale(saleId: string, shopId: string, currency: Currency, lines: { itemId: string; qty: number }[]): Promise<void>;
   voidPracticeSale(saleId: string): Promise<void>;
   logEvents(events: { name: string; props?: Record<string, unknown>; shopId?: string }[]): Promise<void>;
+  /** Current session JWT, refreshed from Telegram initData when near expiry. In memory only: pass as the
+   *  supabase-js `accessToken` option for configureDb; never store it. null when the user has not consented. */
+  accessToken(): Promise<string | null>;
 }
 
 export function createClient(cfg: SupabaseConfig, initData: string, fetchImpl: FetchLike = (i, n) => fetch(i, n)): Client {
@@ -116,6 +119,13 @@ export function createClient(cfg: SupabaseConfig, initData: string, fetchImpl: F
       });
     },
     async voidPracticeSale(saleId) { await rpc('void_sale', { p_sale_id: saleId, p_reason: 'practice' }); },
+    async accessToken() {
+      if (!token || Date.now() > expiresAt - 30_000) {
+        const r = await auth('login');
+        if (!r || r.kind !== 'session') return null;
+      }
+      return token;
+    },
     async logEvents(events) {
       await rpc('log_events', { p_events: events.map((e) => ({ name: e.name, props: e.props ?? {}, shop_id: e.shopId })) });
     },

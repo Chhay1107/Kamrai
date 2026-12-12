@@ -1,11 +1,14 @@
 import { safeEqual } from '../_shared/jwt.ts';
 import { json, rpc, type Env, type FetchLike } from '../_shared/http.ts';
-import { formatReport, type Lang, type ShopReport } from '../_shared/report.ts';
+import { digestTarget, formatReport, openLabel, type Lang, type ShopReport } from '../_shared/report.ts';
 
 /**
- * Called by pg_cron (14:00 UTC = 21:00 Asia/Phnom_Penh) with the service role key.
- * Optional body { "date": "YYYY-MM-DD" } re-sends a past day; default = today in Phnom Penh.
- * Shops without sales on that day are not in the payload (filtered in SQL), so nobody is messaged.
+ * Daily digest. pg_cron calls this every hour (service role key); digest_due() returns the shops whose
+ * Phnom Penh report_hour is now, that are not muted, not yet sent today, and were active recently.
+ * Each shop is claimed atomically (digest_claim) before sending, so concurrent runs send at most once;
+ * a failed shop is retried on the next hourly run, at most 3 attempts per day. Owners only.
+ * Optional body { "date": "YYYY-MM-DD" } re-sends that day by hand (ignores hour and the sent marker, never mutes).
+ * A Telegram timeout after delivery can still duplicate a message (sendMessage has no idempotency key).
  */
 export async function handleNightlyReport(req: Request, env: Env, fetchImpl: FetchLike = fetch): Promise<Response> {
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
@@ -24,34 +27,54 @@ export async function handleNightlyReport(req: Request, env: Env, fetchImpl: Fet
       date = body.date;
     }
   } catch { /* empty body is fine */ }
+  const force = date !== undefined;
 
   let shops: ShopReport[];
   try {
-    shops = await rpc<ShopReport[]>(env, fetchImpl, 'nightly_report_payload', date ? { p_date: date } : {});
+    shops = await rpc<ShopReport[]>(env, fetchImpl, 'digest_due', force ? { p_date: date, p_force: true } : {});
   } catch (err) {
     console.error('nightly-report: payload failed:', err instanceof Error ? err.message : err);
     return json({ error: 'payload_failed' }, 500);
   }
 
-  let sent = 0;
+  const appUrl = /^https:\/\/[^/\s]+/.test(env.PUBLIC_APP_URL ?? '') ? env.PUBLIC_APP_URL!.replace(/\/$/, '') : '';
+  let sent = 0, skipped = 0;
   const failed: { shop_id: string; telegram_id: number; error: string }[] = [];
   for (const shop of shops) {
+    let claimed = false;
+    try {
+      claimed = await rpc<boolean>(env, fetchImpl, 'digest_claim', { p_shop_id: shop.shop_id, p_date: shop.date, p_force: force });
+    } catch (err) {
+      failed.push({ shop_id: shop.shop_id, telegram_id: 0, error: 'claim_failed' });
+      continue;
+    }
+    if (!claimed) { skipped++; continue; }
+
+    let shopSent = 0, lastError = '';
     for (const rcpt of shop.recipients) {
-      const text = formatReport(shop, rcpt.language as Lang);
+      const lang = (rcpt.language === 'km' ? 'km' : 'en') as Lang;
+      const target = digestTarget(shop);
       try {
         const res = await fetchImpl(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ chat_id: rcpt.telegram_id, text, disable_web_page_preview: true }),
+          body: JSON.stringify({
+            chat_id: rcpt.telegram_id, text: formatReport(shop, lang), disable_web_page_preview: true,
+            ...(appUrl ? { reply_markup: { inline_keyboard: [[{ text: openLabel(lang), web_app: { url: `${appUrl}/?go=${encodeURIComponent(target)}` } }]] } } : {}),
+          }),
         });
         if (!res.ok) throw new Error(`telegram ${res.status}`);
-        sent++;
+        sent++; shopSent++;
       } catch (err) {
         // never log the URL (it contains the bot token)
-        failed.push({ shop_id: shop.shop_id, telegram_id: rcpt.telegram_id, error: err instanceof Error ? err.message : 'error' });
+        lastError = err instanceof Error ? err.message : 'error';
+        failed.push({ shop_id: shop.shop_id, telegram_id: rcpt.telegram_id, error: lastError });
       }
     }
+    try {
+      await rpc(env, fetchImpl, 'digest_mark', { p_shop_id: shop.shop_id, p_date: shop.date, p_sent: shopSent > 0, p_error: lastError || null });
+    } catch { /* the claim already counted this attempt */ }
   }
-  console.log(`nightly-report: shops=${shops.length} sent=${sent} failed=${failed.length}`);
-  return json({ shops: shops.length, sent, failed });
+  console.log(`nightly-report: shops=${shops.length} sent=${sent} skipped=${skipped} failed=${failed.length}`);
+  return json({ shops: shops.length, sent, skipped, failed });
 }
