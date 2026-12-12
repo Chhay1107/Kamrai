@@ -3,6 +3,20 @@ import assert from 'node:assert/strict';
 import { back, next, skip, resume, progressLabel, checkItems, validShopName, FLOWS } from './steps.ts';
 import { parsePrice, priceToInput, formatMoney } from './money.ts';
 
+test('opening cost distinguishes unknown from zero; quantities must be whole and bounded', () => {
+  const rows = [
+    { id: '1', name: 'Unknown', price: '2000', cost: '', stock: '' },
+    { id: '2', name: 'Free', price: '2000', cost: '0', stock: '0' },
+    { id: '3', name: 'Known', price: '2000', cost: '1000', stock: '5' },
+  ];
+  const result = checkItems(rows, 'KHR');
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.valid.map(r => r.costMinor), [null, 0, 1000]);
+  assert.deepEqual(result.valid.map(r => r.stockQty), [undefined, 0, 5]);
+  for (const stock of ['-1', '1.5', '1000001']) assert.equal(checkItems([{ ...rows[0], stock }, ...rows.slice(1)], 'KHR').ok, false);
+  assert.equal(checkItems([{ ...rows[0], cost: '1.5' }, ...rows.slice(1)], 'KHR').ok, false);
+});
+
 test('owner flow has 7 steps and the progress label counts them', () => {
   assert.equal(FLOWS.owner.length, 7);
   assert.deepEqual(progressLabel('owner', 'welcome'), { current: 1, total: 7 });

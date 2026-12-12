@@ -2,6 +2,7 @@
 // plus a fake Telegram WebApp. It mirrors the rules the real SQL enforces (see supabase/tests/10_onboarding.test.sql),
 // so this test checks the UI flow; the SQL tests check the real database rules.
 import type { Page, Route } from '@playwright/test';
+import { allocateDiscount, summarize, weightedAverageCost } from '../src/lib/profit';
 
 type Json = Record<string, any>;
 const ALLOWED = ['onboarding_started', 'language_chosen', 'consented', 'shop_created', 'items_added', 'practice_sale_done',
@@ -17,6 +18,12 @@ export function createBackend(opts: BackendOptions) {
     shops: [] as Json[],
     items: [] as Json[],
     sales: [] as Json[],
+    expenses: [] as Json[],
+    purchases: [] as Json[],
+    reviews: {} as Json,
+    dismissed: [] as string[],
+    businessDate: '2026-12-12',
+    role: 'owner',
     events: [] as Json[],
     anonEvents: [] as string[],
     invites: opts.invite ? [{ token: opts.invite.token, shopName: opts.invite.shopName, used: false }] : [] as Json[],
@@ -27,6 +34,29 @@ export function createBackend(opts: BackendOptions) {
   let seq = 0;
   const fail = (code: string, status = 400) => ({ status, body: { message: code, code: '22023' } });
 
+  const normalizedItem = (i: Json) => ({ ...i, shop_id: i.shop_id ?? i.shop, currency: i.currency ?? s.shops.find(sh => sh.id === (i.shop_id ?? i.shop))?.currency ?? 'KHR',
+    cost_minor: i.cost_minor ?? null, stock_qty: i.stock_qty ?? 0, track_stock: i.track_stock ?? false, created_at: i.created_at ?? '2026-12-12T10:00:00Z', active: i.active !== false, aliases: [], low_stock_threshold: 0 });
+  const summary = (shopId: string, from: string, to: string) => summarize(s.sales.filter(sale => sale.shop_id === shopId).map(sale => ({ currency: sale.currency,
+    status: sale.status, businessDate: sale.business_date, lines: (sale.lines ?? []).map((l: Json) => ({ qty: l.qty, unitPriceMinor: l.unit_price_minor, unitCostMinor: l.unit_cost_minor, discountMinor: l.discount_minor })) })),
+    s.expenses.filter(e => e.shop_id === shopId).map(e => ({ currency: e.currency, amountMinor: e.amount_minor, category: e.category, expenseDate: e.expense_date, voided: !!e.voided_at })), from, to)
+    .map(row => Object.fromEntries(Object.entries(row).map(([key, value]) => [key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`), value])));
+  function actions(shopId: string) {
+    const result: Json[] = [];
+    const period = { from: '2026-11-29', to: s.businessDate };
+    const lines = s.sales.filter(sale => sale.shop_id === shopId && sale.status === 'completed').flatMap(sale => sale.lines ?? []);
+    for (const i of s.items.filter(i => (i.shop_id ?? i.shop) === shopId && i.active !== false)) {
+      const itemLines = lines.filter(l => l.item_id === i.id);
+      const missing = itemLines.filter(l => l.unit_cost_minor === null);
+      if (missing.length) result.push({ kind: 'missing_cost', rank: 1, subject_id: i.id, subject_name: i.name, currency: i.currency ?? s.shops[0]?.currency, period,
+        impact_minor: missing.reduce((n, l) => n + l.line_net_minor, 0), line_count: missing.length, evidence: missing.map(l => l.id), fix: 'set_cost' });
+      if (i.cost_minor != null && i.price_minor < i.cost_minor) result.push({ kind: 'price_below_cost', rank: 2, subject_id: i.id, subject_name: i.name, currency: i.currency ?? s.shops[0]?.currency, period,
+        impact_minor: i.cost_minor - i.price_minor, line_count: 0, evidence: [], fix: 'edit_price' });
+      const losses = itemLines.filter(l => l.line_cost_minor !== null && l.line_net_minor < l.line_cost_minor);
+      if (losses.length) result.push({ kind: 'loss_sales', rank: 3, subject_id: i.id, subject_name: i.name, currency: i.currency ?? s.shops[0]?.currency, period,
+        impact_minor: losses.reduce((n, l) => n + l.line_cost_minor - l.line_net_minor, 0), line_count: losses.length, evidence: losses.map(l => l.id), fix: 'edit_price' });
+    }
+    return result.filter(a => !s.dismissed.includes(`${a.kind}:${a.subject_id}`)).sort((a, b) => a.rank - b.rank);
+  }
   function rpc(fn: string, a: Json): { status: number; body: unknown } {
     s.calls.push(fn);
     if (s.failNext && s.failNext.fn === fn && s.failNext.times > 0) { s.failNext.times--; return fail('boom'); }
@@ -38,7 +68,7 @@ export function createBackend(opts: BackendOptions) {
         const shop = s.shops[0];
         return ok({ consented: true, flow: s.progress?.flow ?? 'owner', step: s.progress?.step ?? null, data: s.progress?.data ?? {},
           shop: shop ? { id: shop.id, name: shop.name, type: shop.type, currency: shop.currency, language: shop.language,
-            report_hour: shop.report_hour, role: 'owner', completed: Boolean(shop.completedAt), trial_ends_at: shop.trialEnds ?? null } : null });
+            report_hour: shop.report_hour, role: s.role, completed: Boolean(shop.completedAt), trial_ends_at: shop.trialEnds ?? null } : null });
       }
       case 'save_onboarding_progress':
         if (needConsent()) return needConsent()!;
@@ -59,8 +89,8 @@ export function createBackend(opts: BackendOptions) {
         for (const it of a.p_items) {
           if (!Number.isInteger(it.price_minor) || it.price_minor < 0) return fail('bad_item_price');
           const cur = s.items.find((x) => x.id === it.id);
-          if (cur) Object.assign(cur, { name: it.name, price_minor: it.price_minor, active: true });
-          else s.items.push({ id: it.id, shop: a.p_shop_id, name: it.name, price_minor: it.price_minor, active: true });
+          if (cur) Object.assign(cur, { name: it.name, price_minor: it.price_minor, cost_minor: it.cost_minor ?? null, stock_qty: it.stock_qty ?? 0, track_stock: it.stock_qty !== undefined, active: true });
+          else s.items.push({ id: it.id, shop: a.p_shop_id, name: it.name, price_minor: it.price_minor, cost_minor: it.cost_minor ?? null, stock_qty: it.stock_qty ?? 0, track_stock: it.stock_qty !== undefined, active: true });
         }
         const ids = a.p_items.map((i: Json) => i.id);
         s.items.forEach((x) => { if (!ids.includes(x.id)) x.active = false; });
@@ -68,9 +98,21 @@ export function createBackend(opts: BackendOptions) {
       }
       case 'set_report_hour': s.shops[0].report_hour = a.p_hour; return ok(null);
       case 'create_sale': {
-        const total = a.p_lines.reduce((sum: number, l: Json) => sum + l.qty * s.items.find((x) => x.id === l.item_id)!.price_minor, 0);
-        if (!s.sales.find((x) => x.id === a.p_id)) s.sales.push({ id: a.p_id, total, status: 'completed', note: a.p_note, payment: a.p_payment_method });
-        return ok({ id: a.p_id });
+        const existing = s.sales.find(sale => sale.id === a.p_id); if (existing) return ok(existing);
+        const gross = a.p_lines.map((l: Json) => l.qty * (l.unit_price_minor ?? s.items.find(x => x.id === l.item_id)?.price_minor));
+        const discount = allocateDiscount(gross, a.p_discount_minor ?? 0);
+        const lines = a.p_lines.map((l: Json, index: number) => {
+          const item = s.items.find(x => x.id === l.item_id);
+          const cost = item ? item.cost_minor ?? null : l.unit_cost_minor ?? null;
+          if (item?.track_stock) item.stock_qty -= l.qty;
+          return { id: `${a.p_id}-line-${index}`, item_id: l.item_id ?? null, name: item?.name ?? l.name, qty: l.qty,
+            unit_price_minor: gross[index] / l.qty, discount_minor: discount[index], line_net_minor: gross[index] - discount[index], unit_cost_minor: cost, line_cost_minor: cost === null ? null : l.qty * cost };
+        });
+        const total = gross.reduce((n: number, x: number) => n + x, 0) - (a.p_discount_minor ?? 0);
+        const row = { id: a.p_id, shop_id: a.p_shop_id, lines, total, total_minor: total, currency: a.p_currency, exchange_rate: a.p_exchange_rate ?? 4000,
+          created_at: a.p_created_at ?? new Date().toISOString(), business_date: s.businessDate, currency_paid: a.p_currency_paid ?? a.p_currency, paid_minor: a.p_paid_minor ?? total,
+          status: 'completed', note: a.p_note, payment: a.p_payment_method, payment_method: a.p_payment_method };
+        s.sales.push(row); return ok(row);
       }
       case 'void_sale': { const x = s.sales.find((q) => q.id === a.p_sale_id); if (x) x.status = 'voided'; return ok(x ?? null); }
       case 'complete_onboarding': {
@@ -98,6 +140,41 @@ export function createBackend(opts: BackendOptions) {
         s.progress = { flow: 'staff', step: 'done', data: {} };
         return ok('invited-shop');
       }
+      case 'shop_bootstrap': {
+        const p = s.shops[0]; if (!p) return ok(null);
+        return ok({ user_id: s.user?.id, shop_id: p.id, name: p.name, shop_type: p.type, base_currency: p.currency, default_exchange_rate: p.default_exchange_rate ?? 4000,
+          language: p.language, role: s.role, report_hour: p.report_hour, digest_enabled: p.digest_enabled ?? true, onboarding_completed: !!p.completedAt,
+          plan: p.plan, plan_expires_at: p.trialEnds, business_date: s.businessDate });
+      }
+      case 'profit_summary': return a.p_from > a.p_to ? fail('bad_range') : ok(summary(a.p_shop_id, a.p_from, a.p_to));
+      case 'home_overview': return ok({ date: s.businessDate, summary: summary(a.p_shop_id, s.businessDate, s.businessDate), review: s.reviews[s.businessDate] ?? { confirmed_at: null, no_missing_expenses: false }, actions: actions(a.p_shop_id).slice(0, 3), last_sale_at: s.sales.at(-1)?.created_at ?? null });
+      case 'profit_actions': return ok(actions(a.p_shop_id).slice(0, a.p_limit ?? 3));
+      case 'product_profit': return ok([]);
+      case 'list_sales': return ok(s.sales.filter(sale => sale.shop_id === a.p_shop_id && sale.business_date >= a.p_from && sale.business_date <= a.p_to && (!a.p_before || sale.created_at < a.p_before || (sale.created_at === a.p_before && sale.id < a.p_before_id)))
+        .sort((x, y) => y.created_at.localeCompare(x.created_at) || y.id.localeCompare(x.id)).slice(0, a.p_limit ?? 50));
+      case 'add_expense': {
+        const existing = s.expenses.find(e => e.id === a.p_id); if (existing) return ok(existing);
+        if (a.p_expense_date > s.businessDate) return fail('future_date');
+        const row = { id: a.p_id, shop_id: a.p_shop_id, amount_minor: a.p_amount_minor, currency: a.p_currency, category: a.p_category, expense_date: a.p_expense_date ?? s.businessDate, note: a.p_note, created_at: new Date().toISOString(), voided_at: null };
+        s.expenses.push(row); return ok(row);
+      }
+      case 'void_expense': { const row = s.expenses.find(e => e.id === a.p_id)!; row.voided_at = new Date().toISOString(); return ok(row); }
+      case 'set_item_cost': { const row = s.items.find(i => i.id === a.p_item_id)!; row.cost_minor = a.p_cost_minor; return ok(normalizedItem(row)); }
+      case 'adjust_stock': { const row = s.items.find(i => i.id === a.p_item_id)!; row.stock_qty = a.p_new_qty; row.track_stock = true; return ok(normalizedItem(row)); }
+      case 'restock_item': {
+        const existing = s.purchases.find(p => p.purchase_id === a.p_id); if (existing) return ok(existing);
+        const i = s.items.find(i => i.id === a.p_item_id)!;
+        i.cost_minor = weightedAverageCost(i.track_stock ? i.stock_qty : 0, i.cost_minor ?? null, a.p_qty, a.p_total_cost_minor); i.stock_qty = (i.track_stock ? i.stock_qty : 0) + a.p_qty; i.track_stock = true;
+        const row = { purchase_id: a.p_id, stock_qty: i.stock_qty, cost_minor: i.cost_minor }; s.purchases.push(row); return ok(row);
+      }
+      case 'backfill_sale_costs': case 'set_sale_line_cost': {
+        let updated = 0;
+        for (const sale of s.sales) for (const line of sale.lines ?? []) if (a.p_sale_item_ids.includes(line.id) && line.unit_cost_minor === null) { line.unit_cost_minor = a.p_cost_minor; line.line_cost_minor = line.qty * a.p_cost_minor; updated++; }
+        return ok({ updated });
+      }
+      case 'confirm_day': { const row = { confirmed_at: '2026-12-12T12:00:00Z', no_missing_expenses: a.p_no_missing_expenses }; s.reviews[a.p_date] = row; return ok(row); }
+      case 'dismiss_action': s.dismissed.push(`${a.p_kind}:${a.p_subject_id}`); return ok(null);
+      case 'set_digest': s.shops[0].digest_enabled = a.p_enabled; return ok(null);
       case 'log_events':
         for (const e of a.p_events) if (ALLOWED.includes(e.name)) s.events.push({ name: e.name, props: e.props ?? {} });
         return ok(a.p_events.length);
@@ -126,6 +203,16 @@ export function createBackend(opts: BackendOptions) {
       const out = rpc(fn, (req.postDataJSON() ?? {}) as Json);
       return reply(route, out.status, out.body);
     });
+    await page.route('**/rest/v1/items**', async route => {
+      const req = route.request(); if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+      const url = new URL(req.url());
+      if (req.method() === 'GET') return reply(route, 200, s.items.filter(i => i.active !== false).map(normalizedItem));
+      const body = req.postDataJSON();
+      if (req.method() === 'POST') { s.calls.push('create_item'); s.items.push(body); return reply(route, 201, normalizedItem(body)); }
+      const id = url.searchParams.get('id')?.replace('eq.', ''); const row = s.items.find(i => i.id === id)!;
+      s.calls.push('update_item'); Object.assign(row, body); return reply(route, 200, normalizedItem(row));
+    });
+    await page.route('**/rest/v1/expenses**', route => reply(route, 200, s.expenses));
     // Legacy status requests must also stay isolated; never proxy into a running local bot server.
     await page.route('**/api/telegram/**', route => reply(route, 200, { configured: false, ready: false, connected: false }));
     // the existing Mini App store, reached after onboarding

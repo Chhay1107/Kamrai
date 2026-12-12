@@ -62,7 +62,7 @@ export function resume(saved: Saved): StepId {
 import { parsePrice, type Currency } from './money.ts';
 
 export const MIN_ITEMS = 3;
-export interface ItemRow { id: string; name: string; price: string }
+export interface ItemRow { id: string; name: string; price: string; cost?: string; stock?: string }
 
 export function validShopName(name: string): boolean {
   const t = name.trim();
@@ -70,13 +70,17 @@ export function validShopName(name: string): boolean {
 }
 
 /** Rows that count: a name and a valid price. Returns the clean rows and the problems found. */
-export function checkItems(rows: ItemRow[], currency: Currency): { ok: boolean; valid: { id: string; name: string; priceMinor: number }[]; badRows: string[] } {
-  const valid: { id: string; name: string; priceMinor: number }[] = [];
+export function checkItems(rows: ItemRow[], currency: Currency): { ok: boolean; valid: { id: string; name: string; priceMinor: number; costMinor?: number | null; stockQty?: number }[]; badRows: string[] } {
+  const valid: { id: string; name: string; priceMinor: number; costMinor?: number | null; stockQty?: number }[] = [];
   const badRows: string[] = [];
   for (const r of rows) {
     const name = r.name.trim();
     const priceMinor = parsePrice(r.price, currency);
-    if (name.length >= 1 && name.length <= 80 && priceMinor !== null) valid.push({ id: r.id, name, priceMinor });
+    const costMinor = r.cost?.trim() ? parsePrice(r.cost, currency) : null;
+    const stockQty = r.stock?.trim() && /^\d+$/.test(r.stock) ? Number(r.stock) : undefined;
+    const costOk = !r.cost?.trim() || costMinor !== null;
+    const stockOk = !r.stock?.trim() || (stockQty !== undefined && Number.isSafeInteger(stockQty) && stockQty <= 1_000_000);
+    if (name.length >= 1 && name.length <= 80 && priceMinor !== null && costOk && stockOk) valid.push({ id: r.id, name, priceMinor, ...(r.cost !== undefined ? { costMinor } : {}), ...(stockQty !== undefined ? { stockQty } : {}) });
     else badRows.push(r.id);
   }
   return { ok: valid.length >= MIN_ITEMS && badRows.length === 0, valid, badRows };

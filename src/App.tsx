@@ -1,4 +1,8 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
+import { getMiniApp } from './services/miniapp';
+import { useConnected } from './context/ConnectedContext';
+const ConnectedApp = lazy(() => import('./components/ConnectedApp'));
+const ConnectedScreens = lazy(() => import('./screens/ConnectedScreens'));
 import { experience } from './i18n/profitExperience';
 import { BottomNav } from './components/BottomNav';
 import { Button } from './components/ui';
@@ -40,13 +44,15 @@ import { useVoicePrefill } from './hooks/useVoicePrefill';
 
 export const ScreenRouter: React.FC = () => {
   const { screen, toasts, goBack, cart, cloudSync, repositoryMode, repositoryStatus, shop, navigate } = useApp();
+  const connected = useConnected();
   const isMiniApp = Boolean(cloudSync) || repositoryMode;
   useVoicePrefill();
   useMiniAppChrome(screen, goBack, cart.length > 0 || (repositoryMode && repositoryStatus !== 'saved') || Boolean(cloudSync && cloudSync.status !== 'saved'));
 
   const renderScreen = () => {
-    // Until C4 and the shop/sales bootstrap arrive, never show legacy profit/history
-    // calculations or send a Postgres snapshot into the separate local backend.
+    if (repositoryMode && connected && !['pos', 'review-sale', 'payment-method', 'add-expense', 'expense-history'].includes(screen)) return <Suspense fallback={<p role="status" className="p-4">{experience(shop.language).loading}</p>}><ConnectedScreens /></Suspense>;
+    // Isolated repository fixtures have no owner-session read context. Keep those
+    // fixtures from falling through to legacy financial calculations.
     if (repositoryMode && !['pos', 'review-sale', 'payment-method', 'sale-success', 'add-expense', 'expense-history'].includes(screen)) {
       const copy = experience(shop.language);
       return <><main className="flex-1 overflow-auto p-5 space-y-4">
@@ -121,6 +127,7 @@ export const ScreenRouter: React.FC = () => {
 };
 
 export function App() {
+  if (import.meta.env.VITE_ONBOARDING === 'on' && getMiniApp()) return <Suspense fallback={null}><ConnectedApp /></Suspense>;
   return (
     <MiniAppGate>{account => <AppProvider key={account?.owner.id || 'local'} account={account}>
       <ScreenRouter />

@@ -1,6 +1,8 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useState, useMemo, useCallback, type ReactNode } from 'react';
 import { getMiniApp } from '../services/miniapp';
-import { supabaseConfig } from './api';
+import { createClient, supabaseConfig } from './api';
+
+import { OwnerSessionContext } from './session';
 
 const OnboardingApp = lazy(() => import('./OnboardingApp'));
 
@@ -10,13 +12,17 @@ const OnboardingApp = lazy(() => import('./OnboardingApp'));
  */
 export function OnboardingGate({ children }: { children: ReactNode }) {
   const [finished, setFinished] = useState(false);
+  const [openSell, setOpenSell] = useState(false);
   const cfg = supabaseConfig();
   const app = getMiniApp();
   const enabled = import.meta.env.VITE_ONBOARDING === 'on' && cfg !== null && app !== null;
-  if (!enabled || finished || !cfg || !app) return <>{children}</>;
+  const client = useMemo(() => cfg && app ? createClient(cfg, app.initData) : null, [cfg?.url, cfg?.anonKey, app?.initData]);
+  const finish = useCallback((sell = false) => { setOpenSell(sell); setFinished(true); }, []);
+  if (!enabled || !cfg || !app || !client) return <>{children}</>;
+  if (finished) return <OwnerSessionContext.Provider value={{ client, cfg, openSell }}>{children}</OwnerSessionContext.Provider>;
   return (
     <Suspense fallback={null}>
-      <OnboardingApp cfg={cfg} initData={app.initData} onFinished={() => setFinished(true)} />
+      <OnboardingApp cfg={cfg} initData={app.initData} client={client} onFinished={finish} />
     </Suspense>
   );
 }

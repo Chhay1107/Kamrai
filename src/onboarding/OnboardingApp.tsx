@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient, errorKey, type Client, type Progress, type SupabaseConfig } from './api';
 import { createEventLog } from './events';
-import { saveHandoff, type ShopType } from './handoff';
+import { type ShopType } from './handoff';
 import { priceToInput, type Currency } from './money';
 import { back as backStep, checkItems, next as nextStep, resume, skip as skipStep, validShopName, type Flow, type ItemRow, type StepId } from './steps';
 import { STAFF_PARAM, haptic, startParam, telegramLanguage, useBackButton, usePrimaryButton, webApp } from './telegram';
@@ -9,7 +9,7 @@ import templates from './templates.json';
 import { textFor, type Lang, type TextKey } from './translations';
 import { Consent, Declined, Done, ErrorBanner, Items, Join, Layout, Practice, Primary, ReportPreview, Secondary, ShopBasics, Welcome } from './screens';
 
-interface Props { cfg: SupabaseConfig; initData: string; onFinished: () => void; fetchImpl?: Parameters<typeof createClient>[2] }
+interface Props { cfg: SupabaseConfig; initData: string; onFinished: (openSell?: boolean) => void; client?: Client; fetchImpl?: Parameters<typeof createClient>[2] }
 
 type Template = { key: string; en: string; km: string; price: Record<Currency, number>; visual: string };
 const TEMPLATES = templates as unknown as Record<ShopType, Template[]>;
@@ -32,11 +32,11 @@ const visualOf = (name: string, type: ShopType | null): 'package' | string => {
   return hit?.visual ?? 'package';
 };
 
-export default function OnboardingApp({ cfg, initData, onFinished, fetchImpl }: Props) {
-  const client: Client = useMemo(() => createClient(cfg, initData, fetchImpl), [cfg, initData, fetchImpl]);
+export default function OnboardingApp({ cfg, initData, onFinished, fetchImpl, client: providedClient }: Props) {
+  const client: Client = useMemo(() => providedClient ?? createClient(cfg, initData, fetchImpl), [providedClient, cfg.url, cfg.anonKey, initData, fetchImpl]);
   const events = useMemo(() => createEventLog(), []);
   const staffToken = useMemo(() => STAFF_PARAM.exec(startParam())?.[1] ?? null, []);
-  const draft0 = useMemo(loadDraft, []);
+  const draft0 = useMemo(() => providedClient ? emptyDraft() : loadDraft(), [providedClient]);
 
   const [phase, setPhase] = useState<'boot' | 'run' | 'declined' | 'fatal'>('boot');
   const [flow, setFlow] = useState<Flow>(staffToken ? 'staff' : 'owner');
@@ -61,8 +61,9 @@ export default function OnboardingApp({ cfg, initData, onFinished, fetchImpl }: 
 
   // what the owner typed survives a closed app or a lost connection
   useEffect(() => {
+    if (providedClient) return;
     try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ lang, name, type, currency, rows, rowsKey, hour })); } catch { /* storage full or blocked */ }
-  }, [lang, name, type, currency, rows, rowsKey, hour]);
+  }, [lang, name, type, currency, rows, rowsKey, hour, providedClient]);
 
   const check = useMemo(() => checkItems(rows, currency), [rows, currency]);
   const [showBad, setShowBad] = useState(false);
@@ -84,13 +85,13 @@ export default function OnboardingApp({ cfg, initData, onFinished, fetchImpl }: 
   const saveStep = useCallback((s: StepId, data?: Record<string, unknown>) => client.saveProgress(s, data ?? progressData(), flow), [client, progressData, flow]);
 
   const finish = useCallback(() => {
-    if (flow === 'owner' && type && check.valid.length >= 3) {
-      saveHandoff({ shopName: name.trim(), shopType: type, currency, language: lang,
-        items: check.valid.map((i) => ({ id: i.id, name: i.name, priceMinor: i.priceMinor, visual: visualOf(i.name, type) as never })) });
-    }
+    // Business records already exist in Postgres; do not copy them into the legacy store.
+    localStorage.removeItem(DRAFT_KEY);
+    localStorage.removeItem(STARTED_KEY);
+    localStorage.removeItem('kamrai_onboarding_handoff');
     haptic('success');
-    onFinished();
-  }, [flow, type, check.valid, name, currency, lang, onFinished]);
+    onFinished(true);
+  }, [onFinished]);
 
   // ---- boot / resume
   const boot = useCallback(async () => {

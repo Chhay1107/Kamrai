@@ -31,6 +31,7 @@ import { draftMatchesSale, resolveVoiceEntry, type VoiceCartDraft } from '../ser
 import type { FailedDraft, Repository, WriteStatus } from '../data/repository';
 import { cartAmounts, fromMinor, toMinor } from '../data/repositoryMoney';
 import { writeError } from '../i18n/profitExperience';
+import { useConnected } from './ConnectedContext';
 import { openSellOnce } from '../onboarding/handoff';
 
 const STORAGE_KEY = 'kamrai_prototype_v1';
@@ -45,6 +46,9 @@ interface ToastMessage {
 
 interface AppContextValue {
   repositoryMode: boolean;
+  businessDate?: string;
+  reloadRepository: () => Promise<void>;
+  applyServerProduct: (product: Product) => void;
   repositoryStatus: 'saved' | 'saving' | 'pending' | 'failed';
   lastWriteStatus: WriteStatus;
   failedDrafts: FailedDraft[];
@@ -165,14 +169,15 @@ function createInitialPersistedState(): PersistedState {
   };
 }
 
-export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAppBootstrap; repository?: Repository; initialState?: ShopState }> = ({ children, account, repository, initialState }) => {
+export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAppBootstrap; repository?: Repository; initialState?: ShopState; initialScreen?: ScreenId }> = ({ children, account, repository, initialState, initialScreen }) => {
+  const connected = useConnected();
   const [persisted, setPersisted] = useState<PersistedState>(() => initialState || account?.state || createInitialPersistedState());
   const cloudSync = useShopSync(persisted, repository ? undefined : account);
   const telegramIntegration = useTelegram({ shop: persisted.shop, sales: persisted.sales,
     expenses: persisted.expenses, telegram: persisted.telegram }, !repository);
 
   const [{ screen, screenHistory }, setNavigation] = useState<{ screen: ScreenId; screenHistory: ScreenId[] }>(() => ({
-    screen: repository ? 'pos' : persisted.shop.onboardingComplete ? (openSellOnce() ? 'pos' : 'home') : 'welcome', screenHistory: [],
+    screen: initialScreen ?? (repository ? 'pos' : persisted.shop.onboardingComplete ? (openSellOnce() ? 'pos' : 'home') : 'welcome'), screenHistory: [],
   }));
 
   const [selectedSaleId, setSelectedSaleId] = useState<string | null>(null);
@@ -219,7 +224,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
     }, 2600);
   }, []);
 
-  const [repositoryStatus, setRepositoryStatus] = useState<'saved' | 'saving' | 'pending' | 'failed'>('saved');
+  const [repositoryStatus, setRepositoryStatus] = useState<'saved' | 'saving' | 'pending' | 'failed'>(repository ? 'saving' : 'saved');
   const [lastWriteStatus, setLastWriteStatus] = useState<WriteStatus>('synced');
   const [failedDrafts, setFailedDrafts] = useState<FailedDraft[]>([]);
   const saleAttempt = useRef<{ key: string; id: string } | null>(null);
@@ -242,6 +247,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
     } catch { if (version === mutationVersion.current) setRepositoryStatus('pending'); }
     finally { syncing.current = false; }
   }, [repository]);
+  const reloadRepository = useCallback(async () => {
+    if (!repository) return;
+    const version = ++mutationVersion.current;
+    const loaded = await repository.load();
+    if (version === mutationVersion.current) setPersisted(prev => ({ ...prev, ...loaded }));
+  }, [repository]);
+  const applyServerProduct = useCallback((product: Product) => {
+    mutationVersion.current++;
+    setPersisted(prev => ({ ...prev, products: [product, ...prev.products.filter(p => p.id !== product.id)] }));
+    setCart(prev => prev.map(line => line.productId === product.id ? { ...line, name: product.name, unitPrice: product.price, unitCost: product.cost } : line));
+  }, []);
   const resolveFailedDraft = useCallback(async (draft: FailedDraft, discard: boolean) => {
     if (!repository) return;
     if (discard) await repository.discardFailed(draft); else await repository.retryFailed(draft);
@@ -266,6 +282,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
   }, [repository, retryRepository]);
   const correctStock = useCallback(async (id: string, qty: number) => {
     if (!repository || !navigator.onLine) throw new Error('network');
+    const queue = await repository.sync();
+    if (queue.pending || queue.failed) throw new Error('pending_sync');
     mutationVersion.current++;
     const product = await repository.correctStock(id, qty);
     setPersisted(prev => ({ ...prev, products: prev.products.map(p => p.id === id ? product : p) }));
@@ -561,6 +579,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
   // Expense actions
   const addExpense = useCallback(
     async (e: Omit<Expense, 'id' | 'createdAt'>) => {
+      if (repository) e = { ...e, date: e.date || connected?.businessDate || repository.businessDate || '' };
       if (repository) {
         if (writing.current) throw new Error('busy');
         writing.current = true; mutationVersion.current++; setRepositoryStatus('saving');
@@ -589,7 +608,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
       showToast(t(persisted.shop.language).toastExpenseSaved);
       return created;
     },
-    [persisted.shop.language, showToast, repository]
+    [persisted.shop.language, showToast, repository, connected?.businessDate]
   );
 
   const updateExpense = useCallback(
@@ -670,7 +689,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
   return (
     <AppContext.Provider
       value={{
-        repositoryMode: Boolean(repository), repositoryStatus, lastWriteStatus, failedDrafts, resolveFailedDraft, retryRepository, correctStock,
+        repositoryMode: Boolean(repository), businessDate: connected?.businessDate ?? repository?.businessDate, reloadRepository, applyServerProduct, repositoryStatus, lastWriteStatus, failedDrafts, resolveFailedDraft, retryRepository, correctStock,
         shop: persisted.shop,
         products: persisted.products,
         sales: persisted.sales,

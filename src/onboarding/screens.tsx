@@ -157,6 +157,10 @@ export function Items(p: {
               <button type="button" aria-label={`${t.deleteItem} ${i + 1}`} onClick={() => p.onDelete(r.id)}
                 className="min-w-[48px] min-h-[48px] rounded-xl border border-[var(--tg-theme-hint-color,#94a3b8)]/40 text-[20px]">✕</button>
             </div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-sm"><span>{p.lang === 'km' ? 'ថ្លៃដើម (មិនចាំបាច់)' : 'Cost (optional)'}</span><input aria-label={`${p.lang === 'km' ? 'ថ្លៃដើម' : 'Cost'} ${i + 1}`} className={INPUT} inputMode="decimal" value={r.cost ?? ''} onChange={e => p.onChange(r.id, { cost: e.target.value })} /></label>
+              <label className="text-sm"><span>{p.lang === 'km' ? 'ស្តុកដំបូង (មិនចាំបាច់)' : 'Opening stock (optional)'}</span><input aria-label={`${p.lang === 'km' ? 'ស្តុកដំបូង' : 'Opening stock'} ${i + 1}`} className={INPUT} inputMode="numeric" value={r.stock ?? ''} onChange={e => p.onChange(r.id, { stock: e.target.value })} /></label>
+            </div>
             {bad && <p className="text-[13px] leading-[1.7] text-red-700">{t.itemRowProblem}</p>}
           </li>
         );

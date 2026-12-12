@@ -3,6 +3,12 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+# Browser-safe build-time values (Railway passes service variables as build args only when declared).
+# Unset values keep the legacy-only build. Never declare server secrets here.
+ARG VITE_SUPABASE_URL
+ARG VITE_SUPABASE_ANON_KEY
+ARG VITE_ONBOARDING
+ARG VITE_TELEGRAM_BOT_USERNAME
 RUN npm run build && npm prune --omit=dev --ignore-scripts
 
 FROM node:24-bookworm-slim

@@ -4,7 +4,6 @@ import { t } from '../src/i18n/translations';
 import { experience } from '../src/i18n/profitExperience';
 
 test('pilot entry restores the completed Postgres shop without a second legacy login', async ({ page }, info) => {
-  test.fail(true, 'B1: App still mounts MiniAppGate and does not wire the approved Postgres bootstrap.');
   const backend = createBackend({ lang: 'en' });
   backend.state.user = { id: 'test-owner', consentAt: '2026-12-12T00:00:00Z' };
   backend.state.shops.push({ id: 'test-shop', name: 'Pilot acceptance shop', type: 'general', currency: 'KHR', language: 'en', report_hour: 20, completedAt: '2026-12-12T00:00:00Z' });

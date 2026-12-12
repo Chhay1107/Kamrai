@@ -1,0 +1,89 @@
+# Kamrai founder staging (internal only)
+
+Isolated Telegram Mini App staging for the founder. **Not a merchant pilot.** No production service, bot, database or Supabase project is changed.
+
+## Current staging (deployed 2026-12-12 from `eea0986` + Dockerfile build-arg fix)
+
+- Mini App: **https://t.me/KamraiiBot**, opened from the menu button. Web origin: `https://kamrai-staging-staging.up.railway.app`.
+- Supabase project `Kamrai Staging` (`pakbxr…`, Tokyo `ap-northeast-1`), migrations 0001–0013 applied. Reach the database through the session pooler `aws-1-ap-northeast-1.pooler.supabase.com:5432` with user `postgres.<ref>`; the direct host is IPv6-only.
+- Checks run:
+  - 21 public tables, all with RLS on. Internal and digest functions are not executable by anon or authenticated users.
+  - `cron.job` is empty: the digest job was unscheduled after migrating, and no Vault secrets exist.
+  - The JWT secret verifies the anon key.
+  - `telegram-auth` rejects a missing request (400) and forged `initData` (401). `nightly-report` without the service key returns 401.
+  - `/api/health` returns 200 over HTTPS.
+  - The bundle contains the staging ref and no production ref, and no service key.
+  - The bot menu button points to staging. Production health is unchanged (200).
+- The Supabase CLI link in this repo still points to **production**. Always pass `--project-ref` for staging.
+
+## Isolation
+
+| | Production (untouched) | Staging |
+|---|---|---|
+| Hosting | Railway `Kamrai` / env `production` | Same Railway project, new **empty** env `staging` (never "duplicate": that would copy production secrets) |
+| URL | `kamrai-production.up.railway.app` | Railway-generated `https://…staging….up.railway.app` |
+| Bot | `@kamrAibot` | New test bot (own token; a token allows only one polling server) |
+| Supabase | project `zdge…` | New project (Singapore) |
+| SQLite (legacy) | volume `kamrai-volume` | New staging volume at `/data` |
+| Scheduled digest | — | **Off**: `pg_cron`/`pg_net` stay disabled and no Vault secrets are created, so migration 0012 only prints `digest NOT scheduled` |
+
+## Required from the founder
+
+1. **Supabase staging project** (free tier). Put these values in a local `.env.staging` file. It is git-, Docker- and Railway-ignored; do not paste the values into chat.
+   - `STAGING_SUPABASE_URL`
+   - `STAGING_SUPABASE_ANON_KEY`
+   - `STAGING_JWT_SECRET` (Settings → JWT Keys → *Legacy JWT secret*; `telegram-auth` signs HS256)
+   - `STAGING_DATABASE_URL` (Connect → direct connection string, including the password)
+2. **Test bot** from @BotFather (`/newbot`): `STAGING_TELEGRAM_BOT_TOKEN`, `STAGING_TELEGRAM_BOT_USERNAME`.
+3. `STAGING_PILOT_INVITE_CODE`: a code you choose, at least 12 characters. The legacy login asks for it once.
+4. **Supabase CLI** to deploy Edge Functions: approve `brew install supabase/tap/supabase`, then run `supabase login` yourself (browser sign-in).
+5. Approval for the Railway staging environment. It adds a small usage-based cost (one service plus a 500 MB volume).
+
+## Deployment steps (after approval)
+
+1. Migrations: `psql "$STAGING_DATABASE_URL" -v ON_ERROR_STOP=1 -f` for each `supabase/migrations/*.sql` file, in order. Then verify that RLS is on for every public table and that no `kamrai-nightly-report` cron job exists.
+2. Edge Functions: `supabase secrets set` (staging bot token, JWT secret), then deploy `telegram-auth` and `nightly-report` with `--no-verify-jwt`. Nothing schedules `nightly-report`.
+3. Railway: `railway environment new staging`, then a service with a `/data` volume and a generated domain. Variables:
+   - `MINI_APP_ONLY=true`, `PILOT_INVITE_CODE`, `TELEGRAM_BOT_TOKEN` (staging), `PUBLIC_APP_URL` (staging domain), `REPORT_TIME_ZONE=Asia/Phnom_Penh`, `DATA_DIR=/data`
+   - Build-time: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_ONBOARDING=on`, `VITE_TELEGRAM_BOT_USERNAME`
+4. Deploy a **committed** revision from a clean `git worktree` (`railway up --environment staging`). Never deploy from the shared working tree, which may contain Codex's uncommitted work.
+5. Verify:
+   - `/api/health` returns 200 over HTTPS.
+   - The served bundle contains the staging Supabase ref and **not** `zdge`.
+   - Bot `getMe` responds, and the server sets the bot's menu button to the staging URL.
+   - `telegram-auth` rejects a request without `initData`.
+
+**Build fix included:** the Dockerfile now declares the four `VITE_*` build args. Without them, Railway built the app with no Supabase config, and production currently serves a legacy-only bundle. ⚠️ Production has `VITE_ONBOARDING=on` and the Supabase variables set, so the **next production deploy would switch production onboarding to Supabase project `zdge…`**. Decide this before any production deploy; it is not part of staging.
+
+## What the founder can test
+
+Depends on the revision deployed. Codex's B1 cutover is in progress and not yet committed.
+
+| Area | `eea0986` (current commit) | After Codex's B1 commit |
+|---|---|---|
+| Telegram login, consent, shop setup, items with cost, practice sale (Supabase) | ✅ | ✅ |
+| POS cash/KHQR, loss and unknown-cost warnings, expenses | ✅ legacy store, which is **separate** from the Supabase shop | ✅ Supabase |
+| Inventory, restock, cost edits | ✅ legacy | Depends on Codex's X5 |
+| Home daily profit, Profit Guardian actions, corrective approvals | ❌ not reachable in the UI (backend verified by tests) | Depends on Codex's X4/X5 |
+| Reports | ✅ legacy reports and PDFs | Depends on Codex's X6 |
+| Receipt and shop customization | ✅ legacy | Legacy |
+| Telegram daily report | Legacy bot `/profit`, `/daily`, `/weekly` on demand. A scheduled report goes only to a chat you link yourself with the daily report turned on; leave it off to keep notifications disabled | The Supabase digest is never scheduled in staging; a one-off manual send needs separate approval |
+
+**Recommendation:** deploy after Codex commits B1. Testing `eea0986` now covers authentication, onboarding and the legacy POS, but not the profit journey.
+
+## Known limitations (founder build)
+
+- Two data stores until B1 lands; onboarding data does not appear in the legacy app.
+- Partial refunds, restock reversal, staff cost privacy and multi-shop are excluded. USD costs are whole cents only.
+- The Khmer copy is not natively reviewed. Physical Android testing is the purpose of this build.
+- A Telegram timeout can duplicate a manual digest (no idempotency key on Telegram's side).
+
+## Founder test script (about 15 minutes)
+
+1. Open the staging bot and tap **Open Kamrai**. Accept consent, create a shop and add 3 items, one without a cost.
+2. Sell an item below its cost: a loss warning appears and needs confirmation. Sell the item with no cost: a "cost unknown" warning appears.
+3. Add an expense, then check the profit and report figures against your own arithmetic.
+4. Close and reopen the Mini App: your data persists, and nothing from the production bot appears.
+5. Report anything wrong, along with a screenshot and the time it happened.
+
+Teardown: delete the Railway `staging` environment, the Supabase staging project and the test bot. Production is unaffected.

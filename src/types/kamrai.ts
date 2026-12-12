@@ -43,6 +43,8 @@ export interface CartItem {
   unitCost: number | null;
   quantity: number;
   visual?: ProductVisualType;
+  saleLineId?: string;
+  discountMinor?: number;
 }
 
 export interface Sale {
@@ -55,7 +57,11 @@ export interface Sale {
   cashReceived?: number;
   changeGiven?: number;
   khqrConfirmed?: boolean;
-  status: 'completed' | 'voided';
+  status: 'completed' | 'voided' | 'refunded';
+  currency?: Currency;
+  exchangeRate?: number;
+  businessDate?: string;
+  authoritative?: boolean;
   createdAt: string; // ISO string
 }
 
@@ -110,6 +116,8 @@ export type ScreenId =
   | 'create-shop'       // Screen 02
   | 'choose-start'      // Screen 03
   | 'setup-complete'    // Screen 04
+  | 'daily-review'
+  | 'actions'
   | 'home'              // Screen 05
   | 'pos'               // Screen 06
   | 'review-sale'       // Screen 07
