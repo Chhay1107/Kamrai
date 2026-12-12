@@ -25,9 +25,9 @@ export function CheckoutSafety({ safety, onEdit }: { safety: ReturnType<typeof u
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   if (!safety.warnings.length && !safety.shortages.length) return null;
-  return <section className="rounded-xl border border-[#FDE68A] bg-[#FEF3C7] p-3.5 space-y-3" aria-label={copy.guardian}>
-    <h2 className="flex items-center gap-2 font-bold text-[#92400E]"><WarningCircle size={20} aria-hidden="true" />{copy.guardian}</h2>
-    {safety.warnings.map(w => <div key={w.index} className="text-sm text-[#78350F]">
+  return <section className="rounded-xl border border-warn-line bg-warn-soft p-3.5 space-y-3" aria-label={copy.guardian}>
+    <h2 className="flex items-center gap-2 font-bold text-warn"><WarningCircle size={20} aria-hidden="true" />{copy.guardian}</h2>
+    {safety.warnings.map(w => <div key={w.index} className="text-sm text-warn">
       <p className="font-bold break-words">{cart[w.index]?.name}</p>
       <p>{w.kind === 'below_cost' ? `${copy.belowCost} · ${copy.loss}: ${formatMinor(w.lossMinor!, shop.currency)}` : copy.unknown}</p>
     </div>)}
@@ -40,7 +40,7 @@ export function CheckoutSafety({ safety, onEdit }: { safety: ReturnType<typeof u
           onClick={() => setConfirm({ id: product.id, name: product.name, qty: Number(counts[product.id]) })}>{copy.correct}</Button>
       </div>)}
     </div>}
-    {error && <p role="alert" className="text-sm text-[#991B1B]">{error}</p>}
+    {error && <p role="alert" className="text-sm text-loss-strong">{error}</p>}
     <Button variant="secondary" onClick={onEdit}>{copy.edit}</Button>
     <ConfirmDialog busy={busy} open={Boolean(confirm)} title={copy.correct} body={`${confirm?.name ?? ''}: ${confirm?.qty ?? ''}`} confirmLabel={busy ? copy.saving : copy.correct} cancelLabel={copy.edit}
       onCancel={() => { if (!busy) setConfirm(null); }} onConfirm={() => {

@@ -5,10 +5,11 @@ export const translations = {
     appName: 'Kamrai',
     appKhmer: 'កម្រៃ',
     // Navigation
-    navHome: 'Home',
-    navSales: 'Sales',
+    navHome: 'Today',
+    navSales: 'Sell',
     navProducts: 'Products',
     navReports: 'Reports',
+    navShop: 'Shop',
     // Welcome (Screen 01)
     welcomeHeading: 'Know what you really earn.',
     welcomeDesc: 'Record your sales, track your costs, and understand your daily profit — all from your phone.',
@@ -328,10 +329,11 @@ export const translations = {
   km: {
     appName: 'កម្រៃ',
     appKhmer: 'Kamrai',
-    navHome: 'ទំព័រដើម',
+    navHome: 'ថ្ងៃនេះ',
     navSales: 'លក់',
     navProducts: 'ទំនិញ',
     navReports: 'របាយការណ៍',
+    navShop: 'ហាង',
     welcomeHeading: 'ដឹងពីចំណេញពិតប្រាកដរបស់អ្នក។',
     welcomeDesc: 'កត់ត្រាការលក់ តាមដានថ្លៃដើម និងដឹងពីចំណេញប្រចាំថ្ងៃ — ងាយស្រួលលើទូរស័ព្ទអ្នក។',
     getStarted: 'ចាប់ផ្តើមប្រើ',

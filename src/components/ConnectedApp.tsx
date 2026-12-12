@@ -33,7 +33,7 @@ export default function ConnectedApp() {
         initialScreen={launch.screen ?? (session.openSell ? 'pos' : 'home')}><ScreenRouter /></AppProvider>
     </ConnectedProvider>;
   }
-  return <main className="miniapp-root flex items-center justify-center p-5 bg-[#F7F8FA]" lang={lang}><div className="w-full max-w-sm space-y-4">
+  return <main className="miniapp-root flex items-center justify-center p-5 bg-canvas" lang={lang}><div className="w-full max-w-sm space-y-4">
     <h1 className="text-2xl font-bold">កម្រៃ · Kamrai</h1><p role={error ? 'alert' : 'status'}>{error ? writeError(error, lang) : copy.loading}</p>
     {Boolean(error) && <Button onClick={() => { setError(undefined); setAttempt(v => v + 1); }}>{copy.retry}</Button>}
   </div></main>;
