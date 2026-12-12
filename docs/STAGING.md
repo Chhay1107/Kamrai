@@ -2,7 +2,15 @@
 
 Isolated Telegram Mini App staging for the founder. **Not a merchant pilot.** No production service, bot, database or Supabase project is changed.
 
-## Current staging (redeployed 2026-12-13 with Codex B1)
+## Current staging (redeployed 2026-12-13 from `760ff72`)
+
+Customization and PDF UI are now connected in the Telegram app. Results on the deployed build:
+- `staging-ui-verify.mjs`: **14 pass, 0 blocked, 0 fail**.
+- `staging-hosted-verify.mjs`: 33/33.
+- Bundle contains no production ref and no service key; the page is served with `no-cache`. Production health is 200.
+- No migration change (still 0014).
+
+## Earlier staging deploy (2026-12-13 with Codex B1)
 
 - **Live build:** snapshot `bb67ec3`, which is `7a45709` plus Codex's uncommitted B1 working tree (not on any branch; rebuild it from the commit id). Migration 0014 was applied to staging. `SUPABASE_URL` and `SUPABASE_ANON_KEY` are set for the PDF gateway (owner JWT only, never the service key).
 - **Checks:**
