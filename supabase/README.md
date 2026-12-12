@@ -38,19 +38,20 @@ supabase functions deploy telegram-auth --no-verify-jwt     # called before the 
 supabase functions deploy nightly-report --no-verify-jwt    # checks the service key itself
 ```
 
-Nightly schedule (14:00 UTC = 21:00 Phnom Penh). The last migration schedules it automatically **if**
+Daily digest schedule: **hourly** (`0 * * * *`); each shop is sent at its own Phnom Penh `report_hour`, owners only,
+at most once a day (lease in `digest_claim`), failed sends retried on later hours up to 3 attempts. Migration 0012 schedules it **if**
 `pg_cron` and `pg_net` can be enabled; it also needs two Vault secrets. Run once in the SQL editor:
 
 ```sql
 select vault.create_secret('https://<ref>.supabase.co', 'project_url');
 select vault.create_secret('<service role key>',        'service_role_key');
-select * from cron.job where jobname = 'kamrai-nightly-report';   -- should show 0 14 * * *
+select * from cron.job where jobname = 'kamrai-nightly-report';   -- should show 0 * * * *
 ```
 
-If the migration printed `nightly report NOT scheduled`, enable the two extensions
-(Dashboard → Database → Extensions) and re-run that migration's last `do $$ … $$` block.
+If the migration printed `digest NOT scheduled`, enable the two extensions
+(Dashboard → Database → Extensions) and re-run the cron `do $$ … $$` block of migration 0012.
 Re-send a past day by hand: `POST /functions/v1/nightly-report` with `Authorization: Bearer <service key>`
-and body `{"date":"2026-12-10"}`.
+and body `{"date":"2026-12-10"}` (ignores the hour and the sent marker; never sends to a muted shop).
 
 ### Environment variables
 

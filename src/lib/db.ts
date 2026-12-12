@@ -408,9 +408,11 @@ export interface SaleLineRow {
   unit_cost_minor: number | null; line_cost_minor: number | null;
 }
 export type SaleWithLines = Sale & { lines: SaleLineRow[] };
-/** Newest first. For the next page pass the last row's created_at as `before`. limit <= 200. */
-export async function listSales(shopId: string, from: string, to: string, opts: { limit?: number; before?: string } = {}): Promise<SaleWithLines[]> {
-  return check(await sb().rpc('list_sales', { p_shop_id: shopId, p_from: from, p_to: to, p_limit: opts.limit, p_before: opts.before })) as unknown as SaleWithLines[];
+/** Newest first, limit <= 200. Next page: pass the LAST row's created_at as `before` AND its id as `beforeId`
+ *  (sales can share a timestamp; the id breaks the tie so no sale is skipped or repeated). */
+export async function listSales(shopId: string, from: string, to: string, opts: { limit?: number; before?: string; beforeId?: string } = {}): Promise<SaleWithLines[]> {
+  if (opts.before && !opts.beforeId) throw new Error('bad_input');
+  return check(await sb().rpc('list_sales', { p_shop_id: shopId, p_from: from, p_to: to, p_limit: opts.limit, p_before: opts.before, p_before_id: opts.beforeId })) as unknown as SaleWithLines[];
 }
 
 /** Owner only. Fills an UNKNOWN cost (in the sale currency) on custom (non-catalogue) sale lines. */

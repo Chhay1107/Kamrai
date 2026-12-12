@@ -2,7 +2,7 @@
 
 **Status:** Proposed. Awaiting founder approval; no code changes until approved. **Date:** 2026-12-12.
 **Inputs:** [MVP_AUDIT.md](MVP_AUDIT.md) (technical baseline) and [MVP_PLAN.md](MVP_PLAN.md) (product scope). This document does not repeat either.
-**Contract version:** `v1.2`. Any change to section 4 needs a changelog line in section 9 and must be acknowledged by both owners.
+**Contract version:** `v1.3`. Any change to section 4 needs a changelog line in section 9 and must be acknowledged by both owners.
 
 ## 1. Final technical recommendations
 
@@ -173,7 +173,7 @@ Also `bad_range` (read ranges: `from <= to`, at most 400 days). The PostgREST er
 
 ### 4.7 Typed client (`src/lib/db.ts`)
 
-Codex calls only these wrappers, never `rpc()` directly: `createSale` (offline queue, `discountMinor`), `voidSale`, `addExpense` (offline queue), `voidExpense`, `listExpenses`, `listItems`, `createItem`, `updateItem` (name, price, threshold, track_stock, active, aliases only), `setItemCost`, `adjustStock`, `restockItem`, `backfillSaleCosts`, `confirmDay`, `dismissAction`, `setDigest`, `flushQueue`, `startQueueSync`, `listQueuedSales`, `listQueuedExpenses`. Checkout previews use `src/lib/profit.ts` (`checkoutWarnings`, `weightedAverageCost`, `allocateDiscount`). Reads (v1.2): `getShopBootstrap`, `getHomeOverview`, `getProfitSummary`, `getProductProfit`, `getProfitActions`, `listSales` (keyset: pass the last `created_at` as `before`), `setSaleLineCost` (owner; custom lines whose `fix` is `set_line_cost`). Session: `createClient(...).accessToken()` from `src/onboarding/api.ts` is the in-memory token provider for supabase-js `accessToken`. `getDailySummary` was removed (it counted unknown cost as 0).
+Codex calls only these wrappers, never `rpc()` directly: `createSale` (offline queue, `discountMinor`), `voidSale`, `addExpense` (offline queue), `voidExpense`, `listExpenses`, `listItems`, `createItem`, `updateItem` (name, price, threshold, track_stock, active, aliases only), `setItemCost`, `adjustStock`, `restockItem`, `backfillSaleCosts`, `confirmDay`, `dismissAction`, `setDigest`, `flushQueue`, `startQueueSync`, `listQueuedSales`, `listQueuedExpenses`. Checkout previews use `src/lib/profit.ts` (`checkoutWarnings`, `weightedAverageCost`, `allocateDiscount`). Reads (v1.2): `getShopBootstrap`, `getHomeOverview`, `getProfitSummary`, `getProductProfit`, `getProfitActions`, `listSales` (keyset: pass the last row's `created_at` as `before` and `id` as `beforeId`), `setSaleLineCost` (owner; custom lines whose `fix` is `set_line_cost`). Session: `createClient(...).accessToken()` from `src/onboarding/api.ts` is the in-memory token provider for supabase-js `accessToken`. `getDailySummary` was removed (it counted unknown cost as 0).
 
 ## 5. Tasks and sequence
 
@@ -240,5 +240,6 @@ Stars and Plus gating, the weekly review, restock reversal, partial refunds, cre
 ## 9. Changelog
 
 - v1 (2026-12-12): Initial contracts.
+- v1.3 (2026-12-12, pilot blockers B2–B5): `list_sales` gains `p_before_id` (stable cursor); `digest_claim` takes an exclusive lease; failed digests retry on later hours the same day; digest errors use fixed codes.
 - v1.2 (2026-12-12, C4/C5 + QA gaps): added `shop_bootstrap`, `list_sales`, `set_sale_line_cost`, the `accessToken()` provider, the `bad_range` error; `nightly_report_payload` was replaced by `digest_due`/`digest_claim`/`digest_mark` (hourly, owners only).
 - v1.1 (2026-12-12, C1–C3): `adjust_stock` drops `p_reason`; restocking an untracked item starts tracking; `profit_summary` adds `gross_profit_minor`; full error-code list; section 4.7 typed client. `upsertItem` is replaced by `createItem` + `updateItem`.

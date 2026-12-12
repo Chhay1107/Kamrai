@@ -1150,7 +1150,7 @@ export type Database = {
           expense_date: string; id: string; note: string | null; shop_id: string; voided_at: string | null;
         } };
       home_overview: { Args: { p_shop_id: string }; Returns: Json };
-      list_sales: { Args: { p_before?: string; p_from: string; p_limit?: number; p_shop_id: string; p_to: string }; Returns: Json };
+      list_sales: { Args: { p_before?: string; p_before_id?: string; p_from: string; p_limit?: number; p_shop_id: string; p_to: string }; Returns: Json };
       product_profit: {
         Args: { p_from: string; p_shop_id: string; p_to: string };
         Returns: { item_id: string | null; name: string; currency: string; qty: number; net_minor: number; known_cost_minor: number; contribution_minor: number; unknown_cost_lines: number; loss_lines: number; loss_minor: number }[];

@@ -63,13 +63,13 @@ export async function handleNightlyReport(req: Request, env: Env, fetchImpl: Fet
             ...(appUrl ? { reply_markup: { inline_keyboard: [[{ text: openLabel(lang), web_app: { url: `${appUrl}/?go=${encodeURIComponent(target)}` } }]] } } : {}),
           }),
         });
-        if (!res.ok) throw new Error(`telegram ${res.status}`);
-        sent++; shopSent++;
-      } catch (err) {
-        // never log the URL (it contains the bot token)
-        lastError = err instanceof Error ? err.message : 'error';
-        failed.push({ shop_id: shop.shop_id, telegram_id: rcpt.telegram_id, error: lastError });
+        if (!res.ok) { lastError = `telegram_${res.status}`; }
+        else { sent++; shopSent++; continue; }
+      } catch {
+        // B5: never copy a transport error: it can contain the request URL, which holds the bot token.
+        lastError = 'transport_error';
       }
+      failed.push({ shop_id: shop.shop_id, telegram_id: rcpt.telegram_id, error: lastError });
     }
     try {
       await rpc(env, fetchImpl, 'digest_mark', { p_shop_id: shop.shop_id, p_date: shop.date, p_sent: shopSent > 0, p_error: lastError || null });

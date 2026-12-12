@@ -137,7 +137,7 @@ select tap.is((select (j->>'shop_id', j->>'base_currency', j->>'default_exchange
 select tap.is((select jsonb_array_length(public.list_sales('00000000-0000-0000-0000-0000000000a2', public.pp_today() - 3, public.pp_today(), 3))), 3, 'list_sales page size');
 select tap.is((select jsonb_array_length(public.list_sales('00000000-0000-0000-0000-0000000000a2', public.pp_today() - 3, public.pp_today(), 200))), 8, 'list_sales: all 8 sales (incl. refunded)');
 select tap.is((select jsonb_array_length(public.list_sales('00000000-0000-0000-0000-0000000000a2', public.pp_today() - 3, public.pp_today(), 200,
-  (select created_at from public.sales where id = '12000000-0000-0000-0000-000000000005')))), 2, 'list_sales keyset page before a sale');
+  (select created_at from public.sales where id = '12000000-0000-0000-0000-000000000005'), '12000000-0000-0000-0000-000000000005'))), 2, 'list_sales keyset page before a sale');
 select tap.is((select (s->'lines'->0->>'discount_minor', s->'lines'->0->>'unit_cost_minor', s->>'currency')::text
   from jsonb_array_elements(public.list_sales('00000000-0000-0000-0000-0000000000a2', public.pp_today() - 3, public.pp_today(), 200)) s
   where s->>'id' = '12000000-0000-0000-0000-000000000006'), '(2500,3000,KHR)', 'list_sales lines carry discount and cost snapshot');
@@ -180,7 +180,9 @@ select tap.ok(not exists (select 1 from jsonb_array_elements(public.digest_due(n
 select tap.is(public.digest_claim('00000000-0000-0000-0000-0000000000b2', public.pp_today()), true, 'failed shop: attempt 1');
 select public.digest_mark('00000000-0000-0000-0000-0000000000b2', public.pp_today(), false, 'telegram 500');
 select tap.is(public.digest_claim('00000000-0000-0000-0000-0000000000b2', public.pp_today()), true, 'attempt 2');
+select public.digest_mark('00000000-0000-0000-0000-0000000000b2', public.pp_today(), false, 'telegram 500');
 select tap.is(public.digest_claim('00000000-0000-0000-0000-0000000000b2', public.pp_today()), true, 'attempt 3');
+select public.digest_mark('00000000-0000-0000-0000-0000000000b2', public.pp_today(), false, 'telegram 500');
 select tap.is(public.digest_claim('00000000-0000-0000-0000-0000000000b2', public.pp_today()), false, 'no 4th attempt');
 reset role;
 update public.shops set digest_enabled = false where id = '00000000-0000-0000-0000-0000000000a2';

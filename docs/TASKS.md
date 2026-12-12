@@ -1,6 +1,6 @@
 # Kamrai P0 Task Tracker
 
-Source of truth for scope and contracts: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) (contract **v1.2**). Updated 2026-12-12. QA findings and readiness: [QA_REPORT.md](QA_REPORT.md).
+Source of truth for scope and contracts: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) (contract **v1.3**). Updated 2026-12-12. Backend review: [QA_REPORT.md](QA_REPORT.md). Latest acceptance decision: **NO-GO**, [PILOT_READINESS.md](PILOT_READINESS.md).
 
 ## API readiness for Codex
 
@@ -34,8 +34,11 @@ Source of truth for scope and contracts: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION
 
 - **C4/C5 and QA fixes** (migration `…0012_profit_reads.sql`): profit reads and actions; `shop_bootstrap`, `list_sales`, `set_sale_line_cost`; the digest moved off the 0-cost `daily_summary` to `digest_due` (hourly at each shop's hour, owners only, atomic claim, at most 3 attempts, incomplete-profit wording, Mini App button); `getDailySummary` removed; `accessToken()` added. Tests: `12_profit_reads` (52), digest handler and formatter rewritten. **Results:** SQL 409/409, TS 134/134, server 25/25, e2e 19/19 plus legacy 2/2, build OK.
 
+- **Pilot blockers B2–B5** (migration `…0013_pilot_blockers.sql`, digest handler, `listSales`): exclusive digest lease, same-day retry of failed digests, `(created_at, id)` sales cursor, token-safe transport errors. Results: SQL 428/428, Codex SQL probe 13/13, digest security probe 1/1, TS 136/136, server 25/25, Playwright 22 (B1 still an expected failure), build OK. See PILOT_READINESS "Blocker resolution".
+
 ## In progress
 
+- **Final acceptance completed: NO-GO.** Existing regression suites pass, but the normal-entry journey and four targeted backend checks fail. See the acceptance handoff below; do not interpret passing mock-backed tests as pilot sign-off.
 - **Codex X1–X3:** Phase 1 frontend increment implemented and tested against the typed client through a test-only HTTP adapter. Production Postgres cutover remains blocked; see the Codex handoff below. These tasks are not yet marked complete.
 
 ## Remaining (in order)
@@ -43,6 +46,8 @@ Source of truth for scope and contracts: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION
 1. **Codex:** X1 cutover using the new bootstrap, session and sales wrappers, then X4–X7 and X8 (see QA_REPORT §5).
 2. **Ops (needs approval):** apply 0011–0012 to the pilot Supabase project; deploy `telegram-auth` and `nightly-report`; set the Vault secrets and `PUBLIC_APP_URL`; confirm the hourly cron.
 3. **C6 (Claude):** backup/restore rehearsal on a copy once the project exists; README and `.env.example` updates; regenerate `database.types.ts`.
+
+**Additional acceptance gates:** Claude must resolve B2 digest claim exclusivity, B3 failed-delivery retry eligibility, B4 timestamp-tied sales pagination, and B5 bot-token redaction from transport errors. Existing v1.2 bootstrap/session/read wrappers are available; the old missing-endpoint dependencies below are historical, not current blockers.
 
 ## Changes needing Codex coordination
 
@@ -52,6 +57,7 @@ Source of truth for scope and contracts: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION
 - An expense date defaults to Phnom Penh today; future dates are rejected with `future_date`.
 - `onboarding/api.ts` is shared: Claude changed only the `saveItems` payload. Codex owns the onboarding screens that collect cost and stock.
 - Error keys (§4.6) need Khmer and English strings (Codex), including the new `bad_range`.
+- **New in v1.3:** `listSales` paging needs `before` **and** `beforeId` (the last row's `created_at` and `id`).
 - **New in v1.2:** `getDailySummary` is removed; use `getProfitSummary`. Show "Profit incomplete" whenever `profit_complete = false` and label gross and estimated profit separately. Pass action `evidence` ids to `backfillSaleCosts` (`set_cost`) or `setSaleLineCost` (`set_line_cost`) only after the owner confirms. Use `bootstrap.business_date` as "today".
 
 ## Blockers and open questions
@@ -83,3 +89,12 @@ Source of truth for scope and contracts: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION
 - Validation: `npm run test:all` passed using disposable local Postgres (no external database URL). Final `npm run test:ts`: **130/130**; **11** new repository/presentation tests. `npm run build` and `git diff --check` passed. Vite still warns about the main bundle exceeding 500 kB.
 - Browser validation: **19/19** mock-backed checks (onboarding, repository checkout/expense/recovery, local POS); separate `VITE_ONBOARDING=off` cash/KHQR run **2/2**. After the final expense-date fix, the three affected browser checks passed again. Reviewed the settled checkout screenshot: loss evidence and edit action precede payment controls, with an explicit fixed “Sell anyway” button. Small-screen Khmer/USD checks passed at 360×740. Actual Supabase browser integration, physical Android/Telegram verification, dark-theme review, and native Khmer copy review are still pending; X8 is not complete.
 - Fixed during validation: failed-save cart loss, retry duplication, stale stock previews, raw USD cents in rejected-draft descriptions, and blank default dates in expense history. No known failing automated checks. No production data changed; no commit, push, or deployment.
+
+## Final acceptance handoff — 2026-12-12
+
+- **Decision:** NO-GO for inviting 3–5 shops. [PILOT_READINESS.md](PILOT_READINESS.md) supersedes earlier readiness statements; X1–X8 are not complete.
+- **Verified:** actual SQL financial/isolation tests; existing mobile onboarding/POS/queue regression paths; a new real-SQL loss → evidence → explicit future price change → next sale → reviewed owner-digest payload journey. Payload formatting works in Khmer/English with no delivery transport. This does not establish a whole-product UI pass.
+- **New blockers for Claude:** two unfinished digest claims both succeed; failed scheduled sends are ineligible next hour; timestamp-only sales paging skips tied rows. Reproduce with `python3 e2e/pilot-backend-acceptance.py`: **10 pass, 3 fail**, intentional exit 1. A fake transport error also exposes its invented bot-token URL in the response and `digest_mark` payload: `node --test e2e/pilot-digest-security-acceptance.ts` fails. No actual credential was used. Backend files were not edited.
+- **Frontend blocker:** normal-entry browser acceptance reproduces legacy login despite a completed Postgres shop. The test is annotated as a known expected failure, not accepted behavior; remove that annotation once X1 is completed. Home, Products, Reports, approvals and Telegram settings/routing still need the approved integration work.
+- **Minor fixes:** `bad_range` now has corrective Khmer/English text plus a regression test; legacy Telegram status transport is intercepted in onboarding tests to prevent access to a running local bot server.
+- **Results:** SQL **409/409**; final TS **135/135**; server **25/25**; browser **21 passed + 1 known acceptance failure**; separate flag-off browser **2/2**; build/admin typecheck passed. Physical Android, real Supabase/browser integration, copy review and backup/restore remain release gates. No production data or live notifications; no commit, push or deployment. Await founder approval.

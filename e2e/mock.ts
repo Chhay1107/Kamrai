@@ -126,6 +126,8 @@ export function createBackend(opts: BackendOptions) {
       const out = rpc(fn, (req.postDataJSON() ?? {}) as Json);
       return reply(route, out.status, out.body);
     });
+    // Legacy status requests must also stay isolated; never proxy into a running local bot server.
+    await page.route('**/api/telegram/**', route => reply(route, 200, { configured: false, ready: false, connected: false }));
     // the existing Mini App store, reached after onboarding
     await page.route('**/api/miniapp/**', async (route) => {
       const req = route.request();

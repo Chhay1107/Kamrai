@@ -45,7 +45,9 @@ export function telegramDownloader(token: string, getFilePath: (fileId: string) 
   return async (fileId: string): Promise<DownloadedAudio> => {
     const path = await getFilePath(fileId);
     if (!path) throw new Error('no file path');
-    const res = await fetchImpl(`https://api.telegram.org/file/bot${token}/${path}`, { signal: AbortSignal.timeout(20_000) });
+    let res: Response;
+    try { res = await fetchImpl(`https://api.telegram.org/file/bot${token}/${path}`, { signal: AbortSignal.timeout(20_000) }); }
+    catch { throw new Error('download failed (transport)'); }                // never rethrow: the error may carry the URL/token
     if (!res.ok) throw new Error(`download failed (${res.status})`);             // no URL in the message: it holds the token
     const data = new Uint8Array(await res.arrayBuffer());
     return { data, mimeType: 'audio/ogg', dispose: () => { data.fill(0); } };

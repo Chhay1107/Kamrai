@@ -147,3 +147,17 @@ test('handler: requires the service key; validates date; manual date forces a re
   assert.deepEqual(f.rpc[0].args, { p_date: '2026-12-01', p_force: true });
   assert.equal(f.rpc[1].args.p_force, true);
 });
+
+test('handler (B5): a transport error never leaks the bot token into the response or digest_mark', async () => {
+  const marks: any[] = [];
+  const fetchImpl = async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/rpc/digest_due')) return Response.json([{ ...shop, recipients: [{ telegram_id: 11, language: 'en' }] }]);
+    if (url.endsWith('/rpc/digest_claim')) return Response.json(true);
+    if (url.endsWith('/rpc/digest_mark')) { marks.push(JSON.parse(String(init!.body))); return new Response(null, { status: 204 }); }
+    throw new Error(`connect ECONNRESET ${url}`);
+  };
+  const out = await (await handleNightlyReport(call(), env, fetchImpl)).json() as any;
+  assert.ok(!JSON.stringify({ out, marks }).includes('1:BOT'));
+  assert.equal(out.failed[0].error, 'transport_error');
+  assert.equal(marks[0].p_error, 'transport_error');
+});

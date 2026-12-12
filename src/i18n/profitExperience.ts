@@ -1,5 +1,6 @@
 import type { Language } from '../types/kamrai.ts';
 const en = {
+  badRange: 'Choose a valid start and end date, with no more than 400 days between them.',
   reviewFailed: 'Review rejected drafts', removeDraft: 'Remove draft', removeDraftBody: 'This draft was rejected and is not in your shop records. Check it against your notes before removing it.', retryDraft: 'Retry this draft',
   missingItem: 'A product is no longer available. Return to the sale and check the items.', insufficientCash: 'Cash received is less than the sale total.', discountTooLarge: 'The discount cannot exceed the sale total.', invalidQuantity: 'Enter a whole quantity within the allowed range.', noteTooLong: 'Keep the note within 200 characters.',
   guardian: 'Check before selling', belowCost: 'Below product cost', loss: 'Loss after discount', unknown: 'Product cost is unknown. Profit will be incomplete.',
@@ -17,6 +18,7 @@ const en = {
   financialPending: 'Profit is not available for this receipt yet.', historyPending: 'Earlier sales are not loaded in this view yet.',
 };
 const km: typeof en = {
+  badRange: 'សូមជ្រើសរើសថ្ងៃចាប់ផ្ដើម និងថ្ងៃបញ្ចប់ត្រឹមត្រូវ ដែលមានចន្លោះមិនលើស ៤០០ ថ្ងៃ។',
   reviewFailed: 'ពិនិត្យទិន្នន័យដែលមិនត្រូវបានទទួល', removeDraft: 'លុបទិន្នន័យបណ្ដោះអាសន្ន', removeDraftBody: 'ទិន្នន័យនេះមិនត្រូវបានទទួល ហើយមិនមានក្នុងកំណត់ត្រាហាងទេ។ សូមផ្ទៀងផ្ទាត់នឹងកំណត់ត្រារបស់អ្នក មុនលុប។', retryDraft: 'ផ្ញើទិន្នន័យនេះម្ដងទៀត',
   missingItem: 'ទំនិញមួយមិនអាចលក់បានទៀត។ សូមត្រឡប់ទៅពិនិត្យទំនិញក្នុងការលក់។', insufficientCash: 'ប្រាក់ទទួលបានតិចជាងទឹកប្រាក់លក់សរុប។', discountTooLarge: 'ការបញ្ចុះតម្លៃមិនអាចលើសទឹកប្រាក់លក់សរុប។', invalidQuantity: 'សូមបញ្ចូលចំនួនពេញតាមកម្រិតដែលបានកំណត់។', noteTooLong: 'សូមសរសេរកំណត់សម្គាល់មិនលើស ២០០ តួអក្សរ។',
   guardian: 'ពិនិត្យមុនពេលលក់', belowCost: 'ទាបជាងថ្លៃដើមទំនិញ', loss: 'ខាតបន្ទាប់ពីបញ្ចុះតម្លៃ', unknown: 'មិនទាន់មានថ្លៃដើមទំនិញ។ ចំណេញមិនទាន់គ្រប់ទិន្នន័យ។',
@@ -36,6 +38,7 @@ const km: typeof en = {
 export const experience = (language: Language) => language === 'km' ? km : en;
 export function writeError(error: unknown, language: Language): string {
   const key = error instanceof Error ? error.message.split(/[\s:]/)[0] : '';
+  if (key === 'bad_range') return experience(language).badRange;
   if (key === 'item_not_found') return experience(language).missingItem;
   if (key === 'insufficient_payment') return experience(language).insufficientCash;
   if (key === 'discount_exceeds_total') return experience(language).discountTooLarge;
