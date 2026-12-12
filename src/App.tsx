@@ -1,4 +1,7 @@
 import React from 'react';
+import { experience } from './i18n/profitExperience';
+import { BottomNav } from './components/BottomNav';
+import { Button } from './components/ui';
 import { AppProvider, useApp } from './context/AppContext';
 import { ToastHost } from './components/ui';
 import {
@@ -35,13 +38,23 @@ import { MiniAppSyncBar } from './components/MiniAppSyncBar';
 import { useMiniAppChrome } from './hooks/useMiniAppChrome';
 import { useVoicePrefill } from './hooks/useVoicePrefill';
 
-const ScreenRouter: React.FC = () => {
-  const { screen, toasts, goBack, cart, cloudSync } = useApp();
-  const isMiniApp = Boolean(cloudSync);
+export const ScreenRouter: React.FC = () => {
+  const { screen, toasts, goBack, cart, cloudSync, repositoryMode, repositoryStatus, shop, navigate } = useApp();
+  const isMiniApp = Boolean(cloudSync) || repositoryMode;
   useVoicePrefill();
-  useMiniAppChrome(screen, goBack, cart.length > 0 || Boolean(cloudSync && cloudSync.status !== 'saved'));
+  useMiniAppChrome(screen, goBack, cart.length > 0 || (repositoryMode && repositoryStatus !== 'saved') || Boolean(cloudSync && cloudSync.status !== 'saved'));
 
   const renderScreen = () => {
+    // Until C4 and the shop/sales bootstrap arrive, never show legacy profit/history
+    // calculations or send a Postgres snapshot into the separate local backend.
+    if (repositoryMode && !['pos', 'review-sale', 'payment-method', 'sale-success', 'add-expense', 'expense-history'].includes(screen)) {
+      const copy = experience(shop.language);
+      return <><main className="flex-1 overflow-auto p-5 space-y-4">
+        <h1 className="text-xl font-bold">{copy.unavailable}</h1><p>{copy.unavailableBody}</p>
+        <Button onClick={() => navigate('pos')}>{copy.sell}</Button>
+        <Button variant="secondary" onClick={() => navigate('add-expense')}>{copy.expenses}</Button>
+      </main><BottomNav /></>;
+    }
     switch (screen) {
       case 'invoice-template':
         return <InvoiceTemplateScreen />;

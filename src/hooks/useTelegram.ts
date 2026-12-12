@@ -7,7 +7,7 @@ import { miniAppCredential, flushAccount, requestBotAccess } from '../services/m
 
 export type TelegramProblem = 'setup' | 'unavailable' | 'sync' | 'session' | null;
 
-export function useTelegram(snapshot: ReportSnapshot) {
+export function useTelegram(snapshot: ReportSnapshot, enabled = true) {
   const [status, setStatus] = useState<TelegramStatus | null>(null);
   const [problem, setProblem] = useState<TelegramProblem>(null);
   const [busy, setBusy] = useState(false);
@@ -63,6 +63,7 @@ export function useTelegram(snapshot: ReportSnapshot) {
   }, []);
 
   useEffect(() => {
+    if (!enabled) return;
     void refresh();
     const timer = setInterval(() => {
       void refresh();
@@ -72,28 +73,31 @@ export function useTelegram(snapshot: ReportSnapshot) {
     const online = () => { void sync(true).then(refresh).catch(error => recordError(error, 'sync')); };
     window.addEventListener('online', online);
     return () => { clearInterval(timer); window.removeEventListener('online', online); };
-  }, [refresh, sync, recordError]);
+  }, [refresh, sync, recordError, enabled]);
 
   useEffect(() => {
+    if (!enabled) return;
     if (!getTelegramSession()) return;
     const timer = setTimeout(() => { void sync().catch(error => recordError(error, 'sync')); }, 400);
     return () => clearTimeout(timer);
-  }, [snapshot.shop, snapshot.sales, snapshot.expenses, snapshot.telegram, sync, recordError]);
+  }, [snapshot.shop, snapshot.sales, snapshot.expenses, snapshot.telegram, sync, recordError, enabled]);
 
   useEffect(() => {
+    if (!enabled) return;
     if (!connectionUrl) return;
     const timer = setInterval(() => { void refresh(); }, 2500);
     return () => clearInterval(timer);
-  }, [connectionUrl, refresh]);
+  }, [connectionUrl, refresh, enabled]);
 
   useEffect(() => {
+    if (!enabled) return;
     if (!connectionExpiresAt) return;
     const timer = setTimeout(() => {
       setConnectionUrl(null);
       setConnectionExpiresAt(null);
     }, Math.max(0, connectionExpiresAt - Date.now()));
     return () => clearTimeout(timer);
-  }, [connectionExpiresAt]);
+  }, [connectionExpiresAt, enabled]);
 
   const resetSession = async () => {
     clearTelegramSession();

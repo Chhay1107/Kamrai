@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   CheckCircle,
   ClockCounterClockwise,
@@ -19,7 +19,7 @@ import type { DateRangeKey, PaymentMethod, Product } from '../types/kamrai';
 import {
   computeSaleProfit,
   formatDateHeading,
-  formatMoney,
+  formatMoney as legacyFormatMoney,
   formatTimeShort,
   getDisplayProductName,
   isDateInRange,
@@ -27,6 +27,9 @@ import {
   roundCents,
   toLocalDateKey,
 } from '../utils/calculations';
+import { CheckoutSafety, useCheckoutSafety } from '../components/CheckoutSafety';
+import { cartAmounts, displayMoney } from '../data/repositoryMoney';
+import { experience, writeError } from '../i18n/profitExperience';
 import { BottomNav } from '../components/BottomNav';
 import { ProductVisual } from '../components/ProductVisual';
 import { KhqrBadgeImg, KhqrPaymentCard } from '../components/KhqrAssets';
@@ -57,6 +60,8 @@ export const PosScreen: React.FC = () => {
     navigate,
   } = useApp();
   const labels = t(shop.language);
+  const { repositoryMode } = useApp();
+  const formatMoney = repositoryMode ? displayMoney : legacyFormatMoney;
 
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
@@ -97,7 +102,7 @@ export const PosScreen: React.FC = () => {
   }, [activeProducts, category, search]);
 
   const cartItemCount = cart.reduce((s, i) => s + i.quantity, 0);
-  const cartTotal = roundCents(cart.reduce((s, i) => s + i.unitPrice * i.quantity, 0));
+  const cartTotal = repositoryMode ? cartAmounts(cart, 0, shop).subtotal : roundCents(cart.reduce((s, i) => s + i.unitPrice * i.quantity, 0));
 
   const getCartQty = (productId: string) =>
     cart.find((c) => c.productId === productId)?.quantity || 0;
@@ -318,7 +323,7 @@ export const PosScreen: React.FC = () => {
             label={labels.saleAmount}
             prefix={shop.currency === 'USD' ? '$' : '៛'}
             type="number"
-            step={shop.currency === 'USD' ? '0.05' : '100'}
+            step={repositoryMode ? (shop.currency === 'USD' ? '0.01' : '1') : (shop.currency === 'USD' ? '0.05' : '100')}
             min="0"
             placeholder="0.00"
             value={quickPriceRaw}
@@ -335,7 +340,7 @@ export const PosScreen: React.FC = () => {
             label={labels.optionalCost}
             prefix={shop.currency === 'USD' ? '$' : '៛'}
             type="number"
-            step={shop.currency === 'USD' ? '0.05' : '100'}
+            step={repositoryMode ? (shop.currency === 'USD' ? '0.01' : '1') : (shop.currency === 'USD' ? '0.05' : '100')}
             min="0"
             placeholder="0.00"
             value={quickCostRaw}
@@ -372,15 +377,18 @@ export const ReviewSaleScreen: React.FC = () => {
     goBack,
   } = useApp();
   const labels = t(shop.language);
+  const { repositoryMode } = useApp();
+  const formatMoney = repositoryMode ? displayMoney : legacyFormatMoney;
 
   const [showDiscountInput, setShowDiscountInput] = useState(cartDiscount > 0);
   const [discountRaw, setDiscountRaw] = useState(() =>
     cartDiscount > 0 ? String(shop.currency === 'KHR' ? cartDiscount * shop.exchangeRate : cartDiscount) : ''
   );
 
-  const subtotal = roundCents(cart.reduce((s, i) => s + i.unitPrice * i.quantity, 0));
+  const connectedAmounts = cartAmounts(cart, cartDiscount, shop);
+  const subtotal = repositoryMode ? connectedAmounts.subtotal : roundCents(cart.reduce((s, i) => s + i.unitPrice * i.quantity, 0));
   const appliedDiscount = Math.min(subtotal, Math.max(0, cartDiscount));
-  const total = roundCents(Math.max(0, subtotal - appliedDiscount));
+  const total = repositoryMode ? connectedAmounts.total : roundCents(Math.max(0, subtotal - appliedDiscount));
 
   const handleDiscountChange = (raw: string) => {
     setDiscountRaw(raw);
@@ -484,10 +492,10 @@ export const ReviewSaleScreen: React.FC = () => {
                     </button>
                   </div>
                   <FormField
-                    label=""
+                    label={labels.discount}
                     prefix={shop.currency === 'USD' ? '$' : '៛'}
                     type="number"
-                    step={shop.currency === 'USD' ? '0.05' : '100'}
+                    step={repositoryMode ? (shop.currency === 'USD' ? '0.01' : '1') : (shop.currency === 'USD' ? '0.05' : '100')}
                     min="0"
                     placeholder="0.00"
                     value={discountRaw}
@@ -539,21 +547,28 @@ export const ReviewSaleScreen: React.FC = () => {
 export const PaymentMethodScreen: React.FC = () => {
   const { shop, cart, cartDiscount, completeSale, navigate, goBack } = useApp();
   const labels = t(shop.language);
+  const { repositoryMode } = useApp();
+  const formatMoney = repositoryMode ? displayMoney : legacyFormatMoney;
 
-  const subtotal = roundCents(cart.reduce((s, i) => s + i.unitPrice * i.quantity, 0));
+  const connectedAmounts = cartAmounts(cart, cartDiscount, shop);
+  const subtotal = repositoryMode ? connectedAmounts.subtotal : roundCents(cart.reduce((s, i) => s + i.unitPrice * i.quantity, 0));
   const discount = Math.min(subtotal, Math.max(0, cartDiscount));
-  const total = roundCents(Math.max(0, subtotal - discount));
+  const total = repositoryMode ? connectedAmounts.total : roundCents(Math.max(0, subtotal - discount));
 
   const [method, setMethod] = useState<PaymentMethod>('cash');
   const [cashRaw, setCashRaw] = useState('');
   const [showKeypad, setShowKeypad] = useState(false);
   const [khqrConfirmed, setKhqrConfirmed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitting = useRef(false);
+  const [saveError, setSaveError] = useState('');
+  const safety = useCheckoutSafety();
+  const copy = experience(shop.language);
 
   const cashReceivedUsd = cashRaw.trim()
     ? parseMoneyInputToUsd(cashRaw, shop.currency, shop.exchangeRate)
     : total;
-  const changeUsd = roundCents(cashReceivedUsd - total);
+  const changeUsd = repositoryMode ? cashReceivedUsd - total : roundCents(cashReceivedUsd - total);
 
   const quickCashOptions =
     shop.currency === 'USD'
@@ -564,24 +579,22 @@ export const PaymentMethodScreen: React.FC = () => {
     if (shop.currency === 'USD') {
       setCashRaw(total.toFixed(2));
     } else {
-      setCashRaw(String(Math.round((total * shop.exchangeRate) / 100) * 100));
+      setCashRaw(String(repositoryMode ? Math.round(total * shop.exchangeRate) : Math.round((total * shop.exchangeRate) / 100) * 100));
     }
   };
 
-  const handleComplete = () => {
-    if (isSubmitting || cart.length === 0) return;
+  const handleComplete = async () => {
+    if (submitting.current || cart.length === 0 || safety.shortages.length > 0) return;
     if (method === 'khqr' && !khqrConfirmed) return;
-    setIsSubmitting(true);
-    const sale = completeSale({
-      paymentMethod: method,
-      cashReceived: method === 'cash' ? cashReceivedUsd : undefined,
-      khqrConfirmed: method === 'khqr' ? khqrConfirmed : undefined,
-    });
-    if (sale) {
-      navigate('sale-success', { replace: true });
-    } else {
-      setIsSubmitting(false);
-    }
+    if (method === 'cash' && cashReceivedUsd < total) return;
+    submitting.current = true; setIsSubmitting(true); setSaveError('');
+    try {
+      const sale = await completeSale({ paymentMethod: method,
+        cashReceived: method === 'cash' ? cashReceivedUsd : undefined,
+        khqrConfirmed: method === 'khqr' ? khqrConfirmed : undefined });
+      if (sale) navigate('sale-success', { replace: true });
+    } catch (error) { setSaveError(writeError(error, shop.language)); }
+    finally { submitting.current = false; setIsSubmitting(false); }
   };
 
   return (
@@ -597,6 +610,8 @@ export const PaymentMethodScreen: React.FC = () => {
           </p>
         </div>
 
+        <CheckoutSafety safety={safety} onEdit={() => navigate('review-sale')} />
+        {saveError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{saveError}</p>}
         {/* Two Payment Method Cards */}
         <div className="grid grid-cols-2 gap-3">
           <button
@@ -661,15 +676,17 @@ export const PaymentMethodScreen: React.FC = () => {
                 {shop.currency === 'USD' ? '$' : '៛'}
               </span>
               <input
+                aria-label={labels.cashReceived}
+                inputMode={shop.currency === 'USD' ? 'decimal' : 'numeric'}
                 type="number"
-                step={shop.currency === 'USD' ? '0.05' : '100'}
+                step={repositoryMode ? (shop.currency === 'USD' ? '0.01' : '1') : (shop.currency === 'USD' ? '0.05' : '100')}
                 min="0"
                 value={cashRaw}
                 onChange={(e) => setCashRaw(e.target.value)}
                 placeholder={
                   shop.currency === 'USD'
                     ? total.toFixed(2)
-                    : String(Math.round((total * shop.exchangeRate) / 100) * 100)
+                    : String(repositoryMode ? Math.round(total * shop.exchangeRate) : Math.round((total * shop.exchangeRate) / 100) * 100)
                 }
                 className="w-full bg-transparent text-[18px] font-extrabold tabular-nums text-[#17211B] focus:outline-none py-2"
               />
@@ -764,10 +781,10 @@ export const PaymentMethodScreen: React.FC = () => {
 
       <div className="shrink-0 bg-white border-t border-[#E2E8F0] px-4 pt-3 pb-4 safe-bottom">
         <Button
-          disabled={isSubmitting || (method === 'khqr' && !khqrConfirmed)}
+          disabled={isSubmitting || cart.length === 0 || safety.shortages.length > 0 || (method === 'cash' && cashReceivedUsd < total) || (method === 'khqr' && !khqrConfirmed)}
           onClick={handleComplete}
         >
-          {labels.completeSale}
+          {isSubmitting ? copy.saving : safety.warnings.some(w => w.kind === 'below_cost') ? copy.sellAnyway : safety.warnings.length ? copy.acknowledge : labels.completeSale}
         </Button>
       </div>
     </div>
@@ -776,8 +793,10 @@ export const PaymentMethodScreen: React.FC = () => {
 
 /* ---------------- SCREEN 09: SALE SUCCESSFUL ---------------- */
 export const SaleSuccessScreen: React.FC = () => {
-  const { shop, sales, lastCompletedSaleId, navigate } = useApp();
+  const { shop, sales, lastCompletedSaleId, lastWriteStatus, navigate } = useApp();
   const labels = t(shop.language);
+  const { repositoryMode } = useApp();
+  const formatMoney = repositoryMode ? displayMoney : legacyFormatMoney;
   const [receiptOpen, setReceiptOpen] = useState(false);
 
   const sale = sales.find((s) => s.id === lastCompletedSaleId) || sales[0];
@@ -792,8 +811,9 @@ export const SaleSuccessScreen: React.FC = () => {
           <CheckCircle size={48} weight="fill" />
         </div>
         <h1 className="text-[24px] font-extrabold text-[#17211B]">{labels.saleRecordedTitle}</h1>
-        <p className="text-[14px] text-[#64748B] mt-1">{labels.saleRecordedDesc}</p>
+        <p role="status" className="text-[14px] text-[#64748B] mt-1">{repositoryMode && lastWriteStatus === 'queued' ? experience(shop.language).provisional : labels.saleRecordedDesc}</p>
 
+        {repositoryMode ? <p className="my-4 text-sm text-[#64748B]">{experience(shop.language).financialPending}</p> : <>
         {/* Financial Summary Card */}
         <div className="w-full card-elevated rounded-2xl p-4 mt-6 space-y-3 text-left">
           <div className="flex items-center justify-between">
@@ -840,14 +860,15 @@ export const SaleSuccessScreen: React.FC = () => {
           )}
         </div>
 
-        <button
+        </>}
+        {!repositoryMode && <button
           type="button"
           onClick={() => setReceiptOpen(true)}
           className="pressable mt-4 min-h-[44px] px-4 rounded-xl text-[14px] font-semibold text-[#15803D] inline-flex items-center gap-1.5 hover:bg-[#DCFCE7]/40"
         >
           <Receipt size={18} />
           <span>{labels.viewReceipt}</span>
-        </button>
+        </button>}
       </div>
 
       <div className="flex flex-col gap-2.5 pt-4">
@@ -871,6 +892,8 @@ export const SaleSuccessScreen: React.FC = () => {
 export const SalesHistoryScreen: React.FC = () => {
   const { shop, sales, navigate, goBack, setSelectedSaleId } = useApp();
   const labels = t(shop.language);
+  const { repositoryMode } = useApp();
+  const formatMoney = repositoryMode ? displayMoney : legacyFormatMoney;
 
   const [search, setSearch] = useState('');
   const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'yesterday' | 'week'>('all');
@@ -1024,6 +1047,8 @@ export const SalesHistoryScreen: React.FC = () => {
 export const TransactionDetailScreen: React.FC = () => {
   const { shop, sales, selectedSaleId, voidSale, goBack } = useApp();
   const labels = t(shop.language);
+  const { repositoryMode } = useApp();
+  const formatMoney = repositoryMode ? displayMoney : legacyFormatMoney;
   const [confirmVoidOpen, setConfirmVoidOpen] = useState(false);
 
   const sale = sales.find((s) => s.id === selectedSaleId);

@@ -32,7 +32,7 @@ Source of truth for scope and contracts: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION
 
 ## In progress
 
-- None.
+- **Codex X1–X3:** Phase 1 frontend increment implemented and tested against the typed client through a test-only HTTP adapter. Production Postgres cutover remains blocked; see the Codex handoff below. These tasks are not yet marked complete.
 
 ## Remaining (in order)
 
@@ -54,3 +54,28 @@ Source of truth for scope and contracts: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION
 
 - Q1–Q5 (plan §8) are unanswered. The defaults used: Q1 no legacy migration; **Q2 existing 0 costs treated as unknown (applied in 0011)**; Q3 an owner-only digest; Q4 a KHR-first pilot (USD costs are whole cents); Q5 Khmer copy review still needs an owner.
 - `database.types.ts` should be regenerated with `npm run types:gen` once a database with migrations 0011+ is available.
+
+## Codex frontend handoff — 2026-12-12
+
+### Implemented in this increment
+
+- **X1 (partial):** `src/data/repository.ts` adapts the approved `db.ts` wrappers; `connectRepository.ts` accepts a verified profile and in-memory token provider. `AppProvider` accepts the repository without loading/writing legacy business storage or invoking legacy Telegram snapshot sync. Pending expenses and stock previews survive queue reload; rejected drafts have explicit retry/remove controls. **The normal app entry still uses the existing data path.** Do not call X1 complete or enable the cutover yet.
+- **X2 (partial):** Existing checkout now uses Claude’s `checkoutWarnings`: per-item loss after discount, separate unknown-cost acknowledgement, edit or explicit “Sell anyway,” insufficient-cash blocking, and duplicate-click protection. Async rejection keeps the cart. The injected Postgres path sends one cart discount and stable retry UUIDs, displays queued receipts as provisional, and offers confirmed online stock correction before overselling. It does not present client-computed profit as an authoritative receipt result.
+- **X3 (partial):** Expense forms await acceptance/queueing, retain input on rejection, validate cents/whole riel, and localize errors. The repository path supports withdrawals labelled as excluded from profit, immutable expense void with confirmation, and failed-draft recovery. Existing local expense editing remains available on the original path.
+- Khmer/English copy added for these flows; native merchant review is still required. Shared form controls have unique labels/error associations; confirmation dialogs have accessible names, keyboard focus handling, and disabled controls while saving. No new dependencies or backend changes.
+
+### Claude dependencies / contract gaps
+
+1. **Verified shop bootstrap:** expose a typed wrapper returning the actual shop profile, including `base_currency`, `default_exchange_rate`, language/type, owner role, digest settings, and server business date. `get_onboarding_progress` lacks the rate; frontend must not assume 4,000 for a returning shop.
+2. **Session handoff:** expose the verified Telegram session/token refresh provider in memory for `configureDb`. The onboarding client currently keeps its token private. Do not persist tokens in browser business storage or introduce a second account/store.
+3. **Sales reads:** add a typed, shop-scoped paginated sales-with-lines/detail wrapper, including discount allocations, cost snapshots, status/refund fields, currency/rate, and business dates. Existing write responses return a sale row without lines; `listSales`/detail are absent from §4.7. This blocks history restoration, authoritative receipts/void integration, and X1 completion. Please agree any wrapper additions before updating the frozen contract.
+4. **C4/C5:** read wrappers for the frozen profit/action/home contracts and digest integration remain pending. The injected repository router explicitly withholds legacy profit/history/report views; it does not substitute sample totals. X4–X7 remain unimplemented.
+
+### Remaining and validation
+
+- Wire `connectRepository` behind `VITE_ONBOARDING=on` after the bootstrap/session/sales contracts are supplied; remove the onboarding-to-legacy handoff on that path. Verify returning owners, identity changes, offline reopen, and refreshed sales snapshots. Until then X1–X3 are integration work in progress.
+- Then implement X4–X7 in approved phase order. Finish X8 against local Supabase and a real Android Telegram WebView before pilot readiness; no live Telegram sends were made here.
+- Browser tests use only `e2e/fixtures/repository.html` plus the in-memory HTTP adapter in `e2e/mock.ts`. The fixture is not linked from or included in the production build; it is not a demo mode. No production mock data was added.
+- Validation: `npm run test:all` passed using disposable local Postgres (no external database URL). Final `npm run test:ts`: **130/130**; **11** new repository/presentation tests. `npm run build` and `git diff --check` passed. Vite still warns about the main bundle exceeding 500 kB.
+- Browser validation: **19/19** mock-backed checks (onboarding, repository checkout/expense/recovery, local POS); separate `VITE_ONBOARDING=off` cash/KHQR run **2/2**. After the final expense-date fix, the three affected browser checks passed again. Reviewed the settled checkout screenshot: loss evidence and edit action precede payment controls, with an explicit fixed “Sell anyway” button. Small-screen Khmer/USD checks passed at 360×740. Actual Supabase browser integration, physical Android/Telegram verification, dark-theme review, and native Khmer copy review are still pending; X8 is not complete.
+- Fixed during validation: failed-save cart loss, retry duplication, stale stock previews, raw USD cents in rejected-draft descriptions, and blank default dates in expense history. No known failing automated checks. No production data changed; no commit, push, or deployment.

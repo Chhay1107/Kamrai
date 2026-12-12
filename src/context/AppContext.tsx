@@ -28,6 +28,9 @@ import { useTelegram } from '../hooks/useTelegram';
 import { useShopSync } from '../hooks/useShopSync';
 import type { MiniAppBootstrap } from '../services/miniapp';
 import { draftMatchesSale, resolveVoiceEntry, type VoiceCartDraft } from '../services/voice';
+import type { FailedDraft, Repository, WriteStatus } from '../data/repository';
+import { cartAmounts, fromMinor, toMinor } from '../data/repositoryMoney';
+import { writeError } from '../i18n/profitExperience';
 import { openSellOnce } from '../onboarding/handoff';
 
 const STORAGE_KEY = 'kamrai_prototype_v1';
@@ -41,6 +44,13 @@ interface ToastMessage {
 }
 
 interface AppContextValue {
+  repositoryMode: boolean;
+  repositoryStatus: 'saved' | 'saving' | 'pending' | 'failed';
+  lastWriteStatus: WriteStatus;
+  failedDrafts: FailedDraft[];
+  resolveFailedDraft: (draft: FailedDraft, discard: boolean) => Promise<void>;
+  retryRepository: () => Promise<void>;
+  correctStock: (id: string, qty: number) => Promise<void>;
   // Persisted state
   shop: ShopProfile;
   products: Product[];
@@ -86,7 +96,7 @@ interface AppContextValue {
     paymentMethod: PaymentMethod;
     cashReceived?: number;
     khqrConfirmed?: boolean;
-  }) => Sale | null;
+  }) => Promise<Sale | null>;
 
   // Onboarding helpers
   onboardingDraft: {
@@ -114,9 +124,9 @@ interface AppContextValue {
   voidSale: (saleId: string) => void;
 
   // Expense actions
-  addExpense: (e: Omit<Expense, 'id' | 'createdAt'>) => Expense;
+  addExpense: (e: Omit<Expense, 'id' | 'createdAt'>) => Promise<Expense>;
   updateExpense: (id: string, patch: Partial<Expense>) => void;
-  deleteExpense: (id: string) => void;
+  deleteExpense: (id: string) => Promise<void>;
 
   // Settings & Telegram
   updateShop: (patch: Partial<ShopProfile>) => void;
@@ -155,14 +165,14 @@ function createInitialPersistedState(): PersistedState {
   };
 }
 
-export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAppBootstrap }> = ({ children, account }) => {
-  const [persisted, setPersisted] = useState<PersistedState>(() => account?.state || createInitialPersistedState());
-  const cloudSync = useShopSync(persisted, account);
+export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAppBootstrap; repository?: Repository; initialState?: ShopState }> = ({ children, account, repository, initialState }) => {
+  const [persisted, setPersisted] = useState<PersistedState>(() => initialState || account?.state || createInitialPersistedState());
+  const cloudSync = useShopSync(persisted, repository ? undefined : account);
   const telegramIntegration = useTelegram({ shop: persisted.shop, sales: persisted.sales,
-    expenses: persisted.expenses, telegram: persisted.telegram });
+    expenses: persisted.expenses, telegram: persisted.telegram }, !repository);
 
   const [{ screen, screenHistory }, setNavigation] = useState<{ screen: ScreenId; screenHistory: ScreenId[] }>(() => ({
-    screen: persisted.shop.onboardingComplete ? (openSellOnce() ? 'pos' : 'home') : 'welcome', screenHistory: [],
+    screen: repository ? 'pos' : persisted.shop.onboardingComplete ? (openSellOnce() ? 'pos' : 'home') : 'welcome', screenHistory: [],
   }));
 
   const [selectedSaleId, setSelectedSaleId] = useState<string | null>(null);
@@ -195,11 +205,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
 
   useEffect(() => {
     try {
-      if (!account) localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
+      if (!account && !repository) localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
     } catch {
       // ignore quota errors
     }
-  }, [persisted, account]);
+  }, [persisted, account, repository]);
 
   const showToast = useCallback((message: string, tone: 'success' | 'error' | 'info' = 'success') => {
     const id = Date.now() + Math.floor(Math.random() * 1000);
@@ -208,6 +218,58 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
       setToasts((prev) => prev.filter((item) => item.id !== id));
     }, 2600);
   }, []);
+
+  const [repositoryStatus, setRepositoryStatus] = useState<'saved' | 'saving' | 'pending' | 'failed'>('saved');
+  const [lastWriteStatus, setLastWriteStatus] = useState<WriteStatus>('synced');
+  const [failedDrafts, setFailedDrafts] = useState<FailedDraft[]>([]);
+  const saleAttempt = useRef<{ key: string; id: string } | null>(null);
+  const expenseAttempt = useRef<{ key: string; id: string } | null>(null);
+  const writing = useRef(false);
+  const syncing = useRef(false);
+  const mutationVersion = useRef(0);
+  const retryRepository = useCallback(async () => {
+    if (!repository || writing.current || syncing.current) return;
+    syncing.current = true;
+    const version = mutationVersion.current;
+    try {
+      const result = await repository.sync();
+      const [loaded, failures] = await Promise.all([repository.load(), repository.failedDrafts()]);
+      if (version !== mutationVersion.current) return;
+      setFailedDrafts(failures);
+      setPersisted(prev => ({ ...prev, ...loaded }));
+      setRepositoryStatus(result.failed ? 'failed' : result.pending ? 'pending' : 'saved');
+      if (!result.pending && !result.failed) setLastWriteStatus('synced');
+    } catch { if (version === mutationVersion.current) setRepositoryStatus('pending'); }
+    finally { syncing.current = false; }
+  }, [repository]);
+  const resolveFailedDraft = useCallback(async (draft: FailedDraft, discard: boolean) => {
+    if (!repository) return;
+    if (discard) await repository.discardFailed(draft); else await repository.retryFailed(draft);
+    // A removed/retried draft must not remain the cart's retry identity.
+    if (saleAttempt.current?.id === draft.id) {
+      saleAttempt.current = null;
+      if (!discard) { setCart([]); setCartDiscount(0); setNavigation({ screen: 'pos', screenHistory: [] }); }
+    }
+    if (expenseAttempt.current?.id === draft.id) {
+      expenseAttempt.current = null;
+      if (!discard) setNavigation({ screen: 'expense-history', screenHistory: [] });
+    }
+    await retryRepository();
+  }, [repository, retryRepository]);
+  useEffect(() => {
+    if (!repository) return;
+    const run = () => { void retryRepository(); };
+    const timer = setInterval(run, 30_000);
+    window.addEventListener('online', run);
+    run();
+    return () => { clearInterval(timer); window.removeEventListener('online', run); };
+  }, [repository, retryRepository]);
+  const correctStock = useCallback(async (id: string, qty: number) => {
+    if (!repository || !navigator.onLine) throw new Error('network');
+    mutationVersion.current++;
+    const product = await repository.correctStock(id, qty);
+    setPersisted(prev => ({ ...prev, products: prev.products.map(p => p.id === id ? product : p) }));
+  }, [repository]);
 
   const navigate = useCallback((to: ScreenId, options?: { replace?: boolean }) => {
     setNavigation(current => {
@@ -255,13 +317,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
       {
         productId: null,
         name: name.trim() || 'Quick item',
-        unitPrice: roundCents(price),
-        unitCost: cost === null ? null : roundCents(cost),
+        unitPrice: repository ? fromMinor(toMinor(price, persisted.shop.currency, persisted.shop.exchangeRate), persisted.shop.currency, persisted.shop.exchangeRate) : roundCents(price),
+        unitCost: cost === null ? null : repository ? cost : roundCents(cost),
         quantity: 1,
         visual: 'package',
       },
     ]);
-  }, []);
+  }, [repository, persisted.shop.currency, persisted.shop.exchangeRate]);
 
   const updateCartQty = useCallback((index: number, delta: number) => {
     setCart((prev) => {
@@ -297,7 +359,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
   }, []);
 
   const completeSale = useCallback(
-    ({
+    async ({
       paymentMethod,
       cashReceived,
       khqrConfirmed,
@@ -307,6 +369,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
       khqrConfirmed?: boolean;
     }) => {
       if (cart.length === 0) return null;
+      if (repository) {
+        if (writing.current) return null;
+        writing.current = true; mutationVersion.current++;
+        setRepositoryStatus('saving');
+        const amounts = cartAmounts(cart, cartDiscount, persisted.shop);
+        const key = JSON.stringify({ cart, discount: amounts.discount, paymentMethod, cashReceived, khqrConfirmed });
+        const replacedId = saleAttempt.current?.key !== key ? saleAttempt.current?.id : undefined;
+        if (saleAttempt.current?.key !== key) saleAttempt.current = { key, id: crypto.randomUUID() };
+        try {
+          const result = await repository.saveSale(cart, amounts.discount, { paymentMethod, cashReceived, khqrConfirmed }, saleAttempt.current.id);
+          setPersisted(prev => ({ ...prev, sales: [result.sale, ...prev.sales.filter(s => s.id !== result.sale.id)],
+            products: prev.products.map(p => typeof p.stock === 'number' ? { ...p, stock: p.stock - cart.filter(line => line.productId === p.id).reduce((qty, line) => qty + line.quantity, 0) } : p) }));
+          if (replacedId) await repository.discardFailed({ id: replacedId, kind: 'sale', description: '', error: '' }).catch(() => {});
+          setFailedDrafts(await repository.failedDrafts().catch(() => []));
+          setLastWriteStatus(result.status);
+          setRepositoryStatus(result.status === 'queued' ? 'pending' : 'saved');
+          setLastCompletedSaleId(result.sale.id);
+          setCart([]); setCartDiscount(0); saleAttempt.current = null;
+          return result.sale;
+        } catch (error) {
+          setRepositoryStatus('failed');
+          void repository.failedDrafts().then(setFailedDrafts).catch(() => {});
+          showToast(writeError(error, persisted.shop.language), 'error');
+          throw error;
+        } finally { writing.current = false; }
+      }
       const subtotal = roundCents(cart.reduce((s, i) => s + i.unitPrice * i.quantity, 0));
       const discount = Math.min(subtotal, Math.max(0, roundCents(cartDiscount)));
       const total = roundCents(Math.max(0, subtotal - discount));
@@ -360,7 +448,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
       }
       return newSale;
     },
-    [cart, cartDiscount, persisted.shop.language, showToast]
+    [cart, cartDiscount, persisted.shop, repository, showToast]
   );
 
   // Onboarding
@@ -472,7 +560,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
 
   // Expense actions
   const addExpense = useCallback(
-    (e: Omit<Expense, 'id' | 'createdAt'>) => {
+    async (e: Omit<Expense, 'id' | 'createdAt'>) => {
+      if (repository) {
+        if (writing.current) throw new Error('busy');
+        writing.current = true; mutationVersion.current++; setRepositoryStatus('saving');
+        const key = JSON.stringify(e);
+        const replacedId = expenseAttempt.current?.key !== key ? expenseAttempt.current?.id : undefined;
+        if (expenseAttempt.current?.key !== key) expenseAttempt.current = { key, id: crypto.randomUUID() };
+        try {
+          const result = await repository.addExpense(e, expenseAttempt.current.id);
+          if (replacedId) await repository.discardFailed({ id: replacedId, kind: 'expense', description: '', error: '' }).catch(() => {});
+          setFailedDrafts(await repository.failedDrafts().catch(() => []));
+          setPersisted(prev => ({ ...prev, expenses: [result.expense, ...prev.expenses.filter(ex => ex.id !== result.expense.id)] }));
+          setRepositoryStatus(result.status === 'queued' ? 'pending' : 'saved');
+          expenseAttempt.current = null; return result.expense;
+        } catch (error) { setRepositoryStatus('failed'); void repository.failedDrafts().then(setFailedDrafts).catch(() => {}); throw error; }
+        finally { writing.current = false; }
+      }
       const created: Expense = {
         ...e,
         id: `exp-${crypto.randomUUID()}`,
@@ -485,7 +589,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
       showToast(t(persisted.shop.language).toastExpenseSaved);
       return created;
     },
-    [persisted.shop.language, showToast]
+    [persisted.shop.language, showToast, repository]
   );
 
   const updateExpense = useCallback(
@@ -500,14 +604,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
   );
 
   const deleteExpense = useCallback(
-    (id: string) => {
+    async (id: string) => {
+      if (repository) {
+        if (!navigator.onLine) throw new Error('network');
+        await repository.voidExpense(id);
+      }
       setPersisted((prev) => ({
         ...prev,
         expenses: prev.expenses.filter((ex) => ex.id !== id),
       }));
       showToast(t(persisted.shop.language).toastExpenseDeleted, 'info');
     },
-    [persisted.shop.language, showToast]
+    [persisted.shop.language, showToast, repository]
   );
 
   // Settings & Telegram
@@ -562,6 +670,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
   return (
     <AppContext.Provider
       value={{
+        repositoryMode: Boolean(repository), repositoryStatus, lastWriteStatus, failedDrafts, resolveFailedDraft, retryRepository, correctStock,
         shop: persisted.shop,
         products: persisted.products,
         sales: persisted.sales,

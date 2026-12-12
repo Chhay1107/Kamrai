@@ -1,7 +1,9 @@
+import { RepositorySyncStatus } from './RepositorySyncStatus';
 import { useApp } from '../context/AppContext';
 
 export function MiniAppSyncBar() {
-  const { shop, cloudSync } = useApp();
+  const { shop, cloudSync, repositoryMode } = useApp();
+  if (repositoryMode) return <RepositorySyncStatus />;
   if (!cloudSync) return null;
   const km = shop.language === 'km';
   const { status, owner } = cloudSync;

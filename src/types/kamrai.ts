@@ -2,7 +2,7 @@ export type Language = 'en' | 'km';
 export type Currency = 'USD' | 'KHR';
 export type BusinessType = 'grocery' | 'food' | 'clothing' | 'market' | 'other';
 export type PaymentMethod = 'cash' | 'khqr';
-export type ExpenseCategory = 'transportation' | 'rent' | 'electricity' | 'packaging' | 'other';
+export type ExpenseCategory = 'transportation' | 'rent' | 'electricity' | 'packaging' | 'other' | 'owner_withdrawal';
 export type DateRangeKey = 'today' | 'yesterday' | 'week' | 'month' | 'custom';
 
 export type ProductVisualType =

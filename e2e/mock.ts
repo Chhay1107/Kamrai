@@ -183,3 +183,44 @@ export async function installTelegram(page: Page, o: { lang: 'km' | 'en'; startP
 }
 export const MAIN = '#tg-main-button';
 export const BACK = '#tg-back-button';
+
+/** In-memory contract adapter for Phase 1 only. All traffic still uses the real db.ts wrappers. */
+export async function installRepositoryBackend(page: Page, currency: 'KHR' | 'USD' = 'KHR') {
+  const now = new Date().toISOString();
+  const state = {
+    items: [
+      { id: '00000000-0000-4000-8000-000000000001', shop_id: 'test-shop', name: 'Test water', currency, price_minor: currency === 'KHR' ? 5000 : 125, cost_minor: currency === 'KHR' ? 3000 : 75, stock_qty: 10, track_stock: true, active: true, created_at: now, updated_at: now, low_stock_threshold: 0, aliases: [] },
+      { id: '00000000-0000-4000-8000-000000000002', shop_id: 'test-shop', name: 'Test unknown-cost item', currency, price_minor: currency === 'KHR' ? 1000 : 25, cost_minor: null, stock_qty: 10, track_stock: true, active: true, created_at: now, updated_at: now, low_stock_threshold: 0, aliases: [] },
+    ] as Json[], sales: [] as Json[], expenses: [] as Json[], calls: [] as { fn: string; args: Json }[], rejectSale: false, rejectExpense: false,
+  };
+  const reply = (route: Route, status: number, body: unknown) => route.fulfill({ status, headers: { ...CORS, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  await page.route('**/rest/v1/**', async route => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/rest/v1/items') return reply(route, 200, state.items);
+    if (path === '/rest/v1/expenses') return reply(route, 200, state.expenses);
+    const fn = path.split('/').pop()!;
+    const a = route.request().postDataJSON() as Json;
+    state.calls.push({ fn, args: a });
+    if ((fn === 'create_sale' && state.rejectSale) || (fn === 'add_expense' && state.rejectExpense)) return reply(route, 400, { code: '22023', message: fn === 'create_sale' ? 'item_not_found' : 'future_date' });
+    if (fn === 'create_sale') {
+      let row = state.sales.find(s => s.id === a.p_id);
+      if (!row) {
+        const total = a.p_lines.reduce((n: number, l: Json) => n + l.qty * l.unit_price_minor, 0) - a.p_discount_minor;
+        row = { id: a.p_id, shop_id: a.p_shop_id, total_minor: total, currency: a.p_currency, created_at: now, status: 'completed' };
+        state.sales.push(row);
+        a.p_lines.forEach((l: Json) => { const item = state.items.find(i => i.id === l.item_id); if (item?.track_stock) item.stock_qty -= l.qty; });
+      }
+      return reply(route, 200, row);
+    }
+    if (fn === 'add_expense') {
+      let row = state.expenses.find(e => e.id === a.p_id);
+      if (!row) { row = { id: a.p_id, shop_id: a.p_shop_id, amount_minor: a.p_amount_minor, currency: a.p_currency, category: a.p_category, expense_date: a.p_expense_date, note: a.p_note, created_at: now, voided_at: null }; state.expenses.push(row); }
+      return reply(route, 200, row);
+    }
+    if (fn === 'void_expense') { const row = state.expenses.find(e => e.id === a.p_id); if (row) row.voided_at = now; return reply(route, 200, row); }
+    if (fn === 'adjust_stock') { const row = state.items.find(i => i.id === a.p_item_id)!; row.stock_qty = a.p_new_qty; return reply(route, 200, row); }
+    return reply(route, 404, { code: '42883', message: 'unknown_function' });
+  });
+  return state;
+}

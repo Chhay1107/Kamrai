@@ -205,6 +205,7 @@ export const translations = {
       rent: 'Rent',
       electricity: 'Electricity',
       packaging: 'Packaging',
+      owner_withdrawal: 'Owner withdrawal',
       other: 'Other',
     } as Record<ExpenseCategory, string>,
     // Reports (Screen 17, 18, 19)
@@ -513,6 +514,7 @@ export const translations = {
       rent: 'ថ្លៃជួល',
       electricity: 'អគ្គិសនី',
       packaging: 'សម្ភារៈវេចខ្ចប់',
+      owner_withdrawal: 'ប្រាក់ម្ចាស់ដក',
       other: 'ផ្សេងៗ',
     } as Record<ExpenseCategory, string>,
     reportsTitle: 'របាយការណ៍',

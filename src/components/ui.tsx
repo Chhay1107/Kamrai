@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { KhqrLogo } from './KhqrAssets';
 import {
   CaretLeft,
@@ -98,7 +98,9 @@ export const FormField: React.FC<TextFieldProps> = ({
   id,
   ...rest
 }) => {
-  const inputId = id || `field-${label.toLowerCase().replace(/\s+/g, '-')}`;
+  const autoId = useId();
+  const inputId = id || autoId;
+  const descriptionId = `${inputId}-description`;
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={inputId} className="text-[14px] font-semibold text-[#17211B]">
@@ -114,15 +116,17 @@ export const FormField: React.FC<TextFieldProps> = ({
         {prefix && <span className="text-[15px] font-semibold text-[#64748B] mr-2 select-none">{prefix}</span>}
         <input
           id={inputId}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error || helper ? descriptionId : undefined}
           className={`w-full bg-transparent text-[15px] text-[#17211B] placeholder:text-[#94A3B8] focus:outline-none py-2.5 ${className}`}
           {...rest}
         />
         {suffix && <span className="text-[14px] font-medium text-[#64748B] ml-2 select-none">{suffix}</span>}
       </div>
       {error ? (
-        <p className="text-[12px] text-[#DC2626] font-medium">{error}</p>
+        <p id={descriptionId} className="text-[12px] text-[#DC2626] font-medium">{error}</p>
       ) : helper ? (
-        <p className="text-[12px] text-[#64748B] leading-snug">{helper}</p>
+        <p id={descriptionId} className="text-[12px] text-[#64748B] leading-snug">{helper}</p>
       ) : null}
     </div>
   );
@@ -265,6 +269,7 @@ export const BottomSheet: React.FC<{
   title?: string;
   children: React.ReactNode;
 }> = ({ open, onClose, title, children }) => {
+  const titleId = useId();
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -281,13 +286,14 @@ export const BottomSheet: React.FC<{
       <div className="flex-1" onClick={onClose} />
       <div
         role="dialog"
+        aria-labelledby={title ? titleId : undefined}
         aria-modal="true"
         className="animate-sheet-enter bg-white rounded-t-2xl border-t border-[#E2E8F0] px-4 pt-3 pb-6 safe-bottom max-h-[85%] overflow-y-auto shadow-xl"
       >
         <div className="w-10 h-1 bg-[#CBD5E1] rounded-full mx-auto mb-3" />
         {title && (
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-[17px] font-bold text-[#17211B]">{title}</h2>
+            <h2 id={titleId} className="text-[17px] font-bold text-[#17211B]">{title}</h2>
             <button
               type="button"
               onClick={onClose}
@@ -312,6 +318,7 @@ export const ConfirmDialog: React.FC<{
   confirmLabel: string;
   cancelLabel: string;
   destructive?: boolean;
+  busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }> = ({
@@ -321,24 +328,52 @@ export const ConfirmDialog: React.FC<{
   confirmLabel,
   cancelLabel,
   destructive = false,
+  busy = false,
   onConfirm,
   onCancel,
 }) => {
+  const titleId = useId();
+  const bodyId = useId();
+  const dialog = useRef<HTMLDivElement>(null);
+  const cancel = useRef(onCancel); cancel.current = onCancel;
+  const isBusy = useRef(busy); isBusy.current = busy;
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const node = dialog.current;
+    const controls = () => Array.from(node?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), [tabindex="0"]') ?? []);
+    controls()[0]?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isBusy.current) { event.preventDefault(); cancel.current(); }
+      if (event.key === 'Tab') {
+        const elements = controls(); const first = elements[0]; const last = elements.at(-1);
+        if (!first) { event.preventDefault(); return; }
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+    };
+    node?.addEventListener('keydown', onKey);
+    return () => { node?.removeEventListener('keydown', onKey); previous?.focus(); };
+  }, [open]);
   if (!open) return null;
   return (
     <div className="absolute inset-0 z-50 flex items-center justify-center p-5 bg-[#17211B]/45 backdrop-blur-[1px]">
       <div
+        ref={dialog}
         role="alertdialog"
+        aria-labelledby={titleId}
+        aria-describedby={bodyId}
+        aria-busy={busy}
         aria-modal="true"
         className="animate-pop-in bg-white rounded-2xl border border-[#E2E8F0] p-5 w-full max-w-[340px] shadow-xl"
       >
-        <h2 className="text-[17px] font-bold text-[#17211B] mb-2">{title}</h2>
-        <p className="text-[14px] text-[#64748B] leading-relaxed mb-5">{body}</p>
+        <h2 id={titleId} className="text-[17px] font-bold text-[#17211B] mb-2">{title}</h2>
+        <p id={bodyId} className="text-[14px] text-[#64748B] leading-relaxed mb-5">{body}</p>
         <div className="flex flex-col gap-2">
-          <Button variant={destructive ? 'destructive' : 'primary'} onClick={onConfirm}>
+          <Button disabled={busy} variant={destructive ? 'destructive' : 'primary'} onClick={onConfirm}>
             {confirmLabel}
           </Button>
-          <Button variant="secondary" onClick={onCancel}>
+          <Button disabled={busy} variant="secondary" onClick={onCancel}>
             {cancelLabel}
           </Button>
         </div>
