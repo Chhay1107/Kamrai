@@ -12,15 +12,17 @@ import { connectedText } from '../i18n/connected';
 import { experience, writeError } from '../i18n/profitExperience';
 import { t } from '../i18n/translations';
 import { BottomNav, TAB_ROOTS } from '../components/BottomNav';
-import { BottomSheet, Button, ConfirmDialog, FormField, SkeletonCard, TopHeader, type ApprovalChange, type ApprovalScope } from '../components/ui';
-import { ArrowClockwise, CaretRight, CheckCircle } from '@phosphor-icons/react';
+import { BottomSheet, Button, ConfirmDialog, FilterChips, FormField, SegmentedControl, SkeletonCard, TopHeader, type ApprovalChange, type ApprovalScope } from '../components/ui';
+import { ArrowClockwise, CaretRight, CheckCircle, MagnifyingGlass, Plus } from '@phosphor-icons/react';
 import { formatBusinessDay } from '../i18n/dates';
 import { ProductVisual } from '../components/ProductVisual';
 import { CATEGORY_PRESETS, VISUAL_CHOICES } from './ProductScreens';
 import { InvoiceTemplateScreen } from './InvoiceTemplateScreen';
 import { readProductPhoto } from '../utils/productPhoto';
 import { downloadOwnerDocument } from '../services/documents';
-import type { InvoiceTemplate, Product } from '../types/kamrai';
+import type { InvoiceTemplate, Product, Sale } from '../types/kamrai';
+import { PaperPreview } from '../components/PaperPreview';
+import { invoiceDocument, templateFor } from '../utils/documents';
 
 const panel = 'rounded-2xl bg-surface p-4 space-y-3';
 function useCopy() { return connectedText(useApp().shop.language); }
@@ -132,7 +134,7 @@ function ActionEditor({ action, close }: { action: api.ProfitAction; close: () =
         { scope: 'future', changes: [{ label: copy.cost, before: currentCost, after: formatMinor(amount!, currency) }] })}>{copy.saveCost}</Button>}
       {(isCost || action.evidence.length > 0) && <section className="space-y-3">
         <h3 className="font-bold">{copy.evidence}</h3><ReadState read={evidence} />
-        <ul className="divide-y divide-line rounded-xl border border-line text-[14px]">{evidence.data?.map(line => <li key={line.id} className="px-3 py-2">{line.date} · {line.name} × {line.qty} · {formatMinor(line.line_net_minor, line.currency as api.Currency)}</li>)}</ul>
+        <ul className="divide-y divide-line rounded-xl border border-line text-[14px]">{evidence.data?.map(line => <li key={line.id} className="px-3 py-2">{formatBusinessDay(line.date, app.shop.language)} · {line.name} × {line.qty} · {formatMinor(line.line_net_minor, line.currency as api.Currency)}</li>)}</ul>
         {isCost && <><label className="flex gap-3 items-start min-h-12"><input type="checkbox" className="mt-1 size-5 accent-brand" checked={confirmedEvidence} onChange={e => setConfirmedEvidence(e.target.checked)} /><span>{copy.evidenceHint}</span></label>
         <Button disabled={amount === null || !confirmedEvidence || evidence.loading || !!evidence.error || evidence.data?.length !== action.evidence.length || !action.evidence.length}
           onClick={() => approval.ask(copy.backfill, `${action.subject_name}. ${copy.evidenceHint}`, async () => {
@@ -196,14 +198,52 @@ export function ConnectedReview() {
     {app.repositoryStatus !== 'saved' && <p role="status">{copy.pending}</p>}{approval.dialog}
   </Frame>;
 }
+const LOW_STOCK = 5; // display cue only; no stored rule
+function marginPercent(p: Product) { return p.cost === null || p.price <= 0 ? null : Math.round(((p.price - p.cost) / p.price) * 100); }
+function StockFlag({ p }: { p: Product }) {
+  const copy = useCopy();
+  if (p.stock === null || p.stock === undefined) return null;
+  if (p.stock < 0) return <span className="rounded-full bg-loss-soft px-2 py-0.5 text-[12px] font-semibold text-loss-strong">{copy.checkCount}</span>;
+  if (p.stock <= LOW_STOCK) return <span className="rounded-full bg-warn-soft px-2 py-0.5 text-[12px] font-semibold text-warn">{copy.lowStock}</span>;
+  return null;
+}
+function MarginChip({ p }: { p: Product }) {
+  const copy = useCopy(); const m = marginPercent(p);
+  if (m === null) return <span className="rounded-full bg-warn-soft px-2 py-0.5 text-[12px] font-semibold text-warn">{copy.filterMissing}</span>;
+  return <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums ${m < 0 ? 'bg-loss-soft text-loss-strong' : 'bg-brand-soft text-brand-strong'}`}>{copy.margin} {m}%</span>;
+}
 export function ConnectedProducts() {
   const app = useApp(); const copy = useCopy();
-  return <Frame title={copy.products}><Button onClick={() => { app.setSelectedProductId(null); app.navigate('add-product'); }}>{copy.create}</Button>
-    {!app.products.length && <p>{copy.noRecords}</p>}
-    {app.products.filter(p => !p.archived).map(p => <button key={p.id} className={`${panel} w-full text-left`} onClick={() => { app.setSelectedProductId(p.id); app.navigate('product-detail'); }}>
-      <span className="flex items-center gap-3"><ProductVisual visual={p.visual} photoUrl={p.photoUrl} size="sm" /><span><span className="block font-bold break-words">{p.name}</span><span className="block text-[13px] text-ink-muted">{p.category}</span></span></span><span className="block text-sm">{copy.price}: {formatMinor(toMinor(p.price, app.shop.currency, app.shop.exchangeRate), app.shop.currency)}</span>
-      <span className="block text-sm">{copy.cost}: {p.cost === null ? copy.unknown : formatMinor(toMinor(p.cost, app.shop.currency, app.shop.exchangeRate), app.shop.currency)} · {copy.stock}: {p.stock ?? '—'}</span>
-    </button>)}
+  const [query, setQuery] = useState(''); const [filter, setFilter] = useState<'all' | 'stock' | 'missing'>('all');
+  const money = (n: number) => formatMinor(toMinor(n, app.shop.currency, app.shop.exchangeRate), app.shop.currency);
+  const active = app.products.filter(p => !p.archived);
+  const q = query.trim().toLowerCase();
+  let list = active.filter(p => !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q));
+  if (filter === 'missing') list = list.filter(p => p.cost === null);
+  if (filter === 'stock') list = list.filter(p => typeof p.stock === 'number').sort((a, b) => (a.stock ?? 0) - (b.stock ?? 0));
+  const add = <button type="button" aria-label={copy.create} onClick={() => { app.setSelectedProductId(null); app.navigate('add-product'); }} className="pressable h-11 px-3 rounded-xl bg-brand text-white flex items-center gap-1 font-semibold"><Plus size={18} weight="bold" aria-hidden /></button>;
+  const counts = { all: active.length, stock: active.filter(p => typeof p.stock === 'number').length, missing: active.filter(p => p.cost === null).length };
+  return <Frame title={copy.products} right={add}>
+    <div className="space-y-2">
+      <label className="flex items-center gap-2 bg-surface border border-line rounded-xl px-3 min-h-[48px] focus-within:border-brand focus-within:ring-1 focus-within:ring-brand">
+        <MagnifyingGlass size={18} className="text-ink-muted shrink-0" aria-hidden />
+        <input type="search" aria-label={copy.search} placeholder={copy.search} value={query} onChange={e => setQuery(e.target.value)} className="w-full min-h-[46px] bg-transparent text-[16px] focus:outline-none" />
+      </label>
+      <FilterChips value={filter} onChange={setFilter} options={[
+        { value: 'all', label: `${copy.filterAll} · ${counts.all}` }, { value: 'stock', label: `${copy.filterStock} · ${counts.stock}` }, { value: 'missing', label: `${copy.filterMissing} · ${counts.missing}` }]} />
+    </div>
+    {!list.length ? <div className={`${panel} text-center`}><p>{copy.noRecords}</p>{!active.length && <Button onClick={() => { app.setSelectedProductId(null); app.navigate('add-product'); }}>{copy.create}</Button>}</div>
+      : <ul className="rounded-2xl bg-surface divide-y divide-line overflow-hidden">{list.map(p => <li key={p.id}>
+        <button type="button" className="pressable w-full min-h-[64px] px-3 py-2.5 flex items-center gap-3 text-left" onClick={() => { app.setSelectedProductId(p.id); app.navigate('product-detail'); }}>
+          <ProductVisual visual={p.visual} photoUrl={p.photoUrl} size="sm" />
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold break-words leading-[1.5]">{p.name}</span>
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-muted"><span className="tabular-nums text-ink font-semibold">{money(p.price)}</span>
+              <span>· {copy.stockSection}: <span className={`tabular-nums ${typeof p.stock === 'number' && p.stock < 0 ? 'text-loss font-semibold' : ''}`}>{p.stock ?? copy.untracked}</span></span></span>
+            <span className="mt-1 flex flex-wrap gap-1.5"><MarginChip p={p} /><StockFlag p={p} /></span>
+          </span>
+          <CaretRight size={18} className="text-ink-faint shrink-0" aria-hidden />
+        </button></li>)}</ul>}
   </Frame>;
 }
 export function ConnectedProduct({ create = false }: { create?: boolean }) {
@@ -225,12 +265,23 @@ export function ConnectedProduct({ create = false }: { create?: boolean }) {
   const totalMinor = parsePrice(total, currency);
   const average = product && purchaseQty !== null && totalMinor !== null ? weightedAverageCost(product.stock ?? 0, product.cost === null ? null : minor(product.cost), purchaseQty, totalMinor) : null;
   const apply = (row: api.Item) => { app.applyServerProduct(productFromRow(row, app.shop)); c.refresh(); };
+  const numeric = currency === 'USD' ? 'decimal' : 'numeric';
+  const heading = (text: string) => <h2 className="text-[17px] font-bold">{text}</h2>;
   if (!create && !product) return <Frame title={copy.products}><p>{copy.noRecords}</p><Button onClick={() => app.navigate('products')}>{copy.products}</Button></Frame>;
+  const m = product ? marginPercent(product) : null;
   return <Frame title={create ? copy.create : product!.name}>
-    <section className={panel}>
+    {product && <section className="rounded-[20px] bg-surface p-4 space-y-3">
+      <div className="flex items-center gap-3"><ProductVisual visual={product.visual} photoUrl={product.photoUrl} size="md" /><div className="flex flex-wrap gap-1.5"><MarginChip p={product} /><StockFlag p={product} /></div></div>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-[14px]">
+        {([[copy.price, formatMinor(minor(product.price), currency)], [copy.costSection, product.cost === null ? copy.unknown : formatMinor(minor(product.cost), currency)],
+          [copy.margin, m === null ? copy.unknown : `${m}%`], [copy.stockSection, String(product.stock ?? copy.untracked)]] as [string, string][]).map(([label, value]) =>
+          <div key={label}><dt className="text-ink-muted">{label}</dt><dd className={`text-[18px] font-bold tabular-nums ${label === copy.margin && m !== null && m < 0 ? 'text-loss' : ''}`}>{value}</dd></div>)}
+      </dl>
+    </section>}
+    <section className={panel}>{!create && heading(copy.namePrice)}
       <FormField label={copy.name} maxLength={200} value={name} onChange={e => setName(e.target.value)} />
-      <FormField label={`${copy.price} (${currency})`} inputMode={currency === 'USD' ? 'decimal' : 'numeric'} value={price} onChange={e => setPrice(e.target.value)} />
-      {create && <><FormField label={`${copy.optionalCost} (${currency})`} inputMode={currency === 'USD' ? 'decimal' : 'numeric'} value={cost} onChange={e => setCost(e.target.value)} />
+      <FormField label={`${copy.price} (${currency})`} inputMode={numeric} value={price} onChange={e => setPrice(e.target.value)} />
+      {create && <><FormField label={`${copy.optionalCost} (${currency})`} inputMode={numeric} value={cost} onChange={e => setCost(e.target.value)} />
         <FormField label={copy.opening} inputMode="numeric" value={count} onChange={e => setCount(e.target.value)} /></>}
       <Button disabled={!name.trim() || priceMinor === null || (create && ((!!cost.trim() && costMinor === null) || (!!count.trim() && stock === null)))} onClick={() => approval.ask(create ? copy.create : copy.savePrice,
         `${name}: ${formatMinor(priceMinor!, currency)}. ${copy.pastSafe}`, async () => {
@@ -246,22 +297,27 @@ export function ConnectedProduct({ create = false }: { create?: boolean }) {
           { label: copy.price, before: product ? formatMinor(minor(product.price), currency) : undefined, after: priceMinor === null ? '' : formatMinor(priceMinor, currency) }] })}>{create ? copy.create : copy.savePrice}</Button>
     </section>
     {product && <>
-      <section className={panel}><FormField label={`${copy.cost} (${currency})`} inputMode={currency === 'USD' ? 'decimal' : 'numeric'} value={cost} onChange={e => setCost(e.target.value)} helper={copy.futureOnly} />
-        <Button disabled={!!cost.trim() && costMinor === null} onClick={() => approval.ask(copy.saveCost, `${name}: ${costMinor === null ? copy.unknown : formatMinor(costMinor, currency)}. ${copy.futureOnly}`, async () => { apply(await api.setItemCost(product.id, costMinor, 'Owner confirmed')); }, { scope: 'future', changes: [{ label: copy.cost, before: product.cost === null ? copy.unknown : formatMinor(minor(product.cost), currency), after: costMinor === null ? copy.unknown : formatMinor(costMinor, currency) }] })}>{copy.saveCost}</Button>
+      <section className={panel}>{heading(copy.costSection)}<FormField label={`${copy.cost} (${currency})`} inputMode={numeric} value={cost} onChange={e => setCost(e.target.value)} helper={copy.futureOnly} />
+        <Button disabled={!!cost.trim() && costMinor === null} onClick={() => approval.ask(copy.saveCost, `${name}. ${copy.futureOnly}`, async () => { apply(await api.setItemCost(product.id, costMinor, 'Owner confirmed')); }, { scope: 'future', changes: [{ label: copy.cost, before: product.cost === null ? copy.unknown : formatMinor(minor(product.cost), currency), after: costMinor === null ? copy.unknown : formatMinor(costMinor, currency) }] })}>{copy.saveCost}</Button>
       </section>
-      <section className={panel}><h2 className="font-bold">{copy.restock}</h2><p className="text-sm">{copy.purchaseHint}</p>
-        <FormField label={copy.quantity} inputMode="numeric" value={qty} onChange={e => setQty(e.target.value)} />
-        <FormField label={`${copy.totalCost} (${currency})`} inputMode={currency === 'USD' ? 'decimal' : 'numeric'} value={total} onChange={e => setTotal(e.target.value)} />
-        <p className="text-sm" data-testid="restock-average">{copy.afterCost}: {average === null ? copy.unknown : formatMinor(average, currency)}</p>
-        <Button disabled={purchaseQty === null || totalMinor === null} onClick={() => approval.ask(copy.restock, `${name}: ${purchaseQty} · ${formatMinor(totalMinor!, currency)}. ${copy.afterCost}: ${average === null ? copy.unknown : formatMinor(average, currency)}`, async () => {
-          await api.restockItem({ id: stableId(`restock:${product.id}:${qty}:${total}`), itemId: product.id, qty: purchaseQty!, totalCostMinor: totalMinor! });
-          await app.reloadRepository(); operation.current = null; setQty(''); setTotal('');
-        }, { scope: 'record', changes: [
-          { label: copy.stock, before: String(product.stock ?? 0), after: String((product.stock ?? 0) + (purchaseQty ?? 0)) },
-          { label: copy.cost, before: product.cost === null ? copy.unknown : formatMinor(minor(product.cost), currency), after: average === null ? copy.unknown : formatMinor(average, currency) }] })}>{copy.restock}</Button>
-      </section>
-      <section className={panel}><FormField label={copy.stock} inputMode="numeric" value={count} onChange={e => setCount(e.target.value)} />
-        <Button disabled={stock === null} onClick={() => approval.ask(copy.correctStock, name, () => app.correctStock(product.id, stock!), { scope: 'record', changes: [{ label: copy.stock, before: String(product.stock ?? '—'), after: String(stock) }] })}>{copy.correctStock}</Button>
+      <section className={panel}>{heading(copy.stockSection)}
+        <div className="space-y-3"><h3 className="font-semibold">{copy.restock}</h3><p className="text-[13px] text-ink-muted">{copy.purchaseHint}</p>
+          <div className="grid grid-cols-2 gap-2">
+            <FormField label={copy.quantity} inputMode="numeric" value={qty} onChange={e => setQty(e.target.value)} />
+            <FormField label={`${copy.totalCost} (${currency})`} inputMode={numeric} value={total} onChange={e => setTotal(e.target.value)} />
+          </div>
+          <p className="rounded-xl bg-canvas px-3 py-2 text-[14px]" data-testid="restock-average">{copy.afterCost}: {average === null ? copy.unknown : formatMinor(average, currency)}</p>
+          <Button disabled={purchaseQty === null || totalMinor === null} onClick={() => approval.ask(copy.restock, `${name}: ${purchaseQty} · ${formatMinor(totalMinor!, currency)}`, async () => {
+            await api.restockItem({ id: stableId(`restock:${product.id}:${qty}:${total}`), itemId: product.id, qty: purchaseQty!, totalCostMinor: totalMinor! });
+            await app.reloadRepository(); operation.current = null; setQty(''); setTotal('');
+          }, { scope: 'record', changes: [
+            { label: copy.stock, before: String(product.stock ?? 0), after: String((product.stock ?? 0) + (purchaseQty ?? 0)) },
+            { label: copy.cost, before: product.cost === null ? copy.unknown : formatMinor(minor(product.cost), currency), after: average === null ? copy.unknown : formatMinor(average, currency) }] })}>{copy.restock}</Button>
+        </div>
+        <div className="space-y-3 border-t border-line pt-4"><h3 className="font-semibold">{copy.correctStock}</h3>
+          <FormField label={copy.stock} inputMode="numeric" value={count} onChange={e => setCount(e.target.value)} />
+          <Button variant="secondary" disabled={stock === null} onClick={() => approval.ask(copy.correctStock, name, () => app.correctStock(product.id, stock!), { scope: 'record', changes: [{ label: copy.stock, before: String(product.stock ?? '—'), after: String(stock) }] })}>{copy.correctStock}</Button>
+        </div>
       </section>
       <ProductLook product={product} onSaved={apply} />
       <Button variant="danger" onClick={() => approval.ask(copy.archive, `${name}. ${copy.archiveHint}`, async () => { await api.updateItem(product.id, { active: false }); await app.reloadRepository(); app.navigate('products'); }, { scope: 'record', destructive: true })}>{copy.archive}</Button>
@@ -269,25 +325,52 @@ export function ConnectedProduct({ create = false }: { create?: boolean }) {
     <p className="text-[13px] text-ink-muted">{copy.online}</p>{approval.dialog}
   </Frame>;
 }
+const addDays = (iso: string, days: number) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 export function ConnectedReports() {
-  const app = useApp(); const c = useConnectedRequired(); const copy = useCopy();
-  const [from, setFrom] = useState(c.businessDate), [to, setTo] = useState(c.businessDate);
+  const app = useApp(); const c = useConnectedRequired(); const copy = useCopy(); const lang = app.shop.language;
+  const today = c.businessDate;
+  const presets = [
+    { id: 'today', label: copy.periodToday, from: today, to: today },
+    { id: 'yesterday', label: copy.periodYesterday, from: addDays(today, -1), to: addDays(today, -1) },
+    { id: 'week', label: copy.period7, from: addDays(today, -6), to: today },
+    { id: 'month', label: copy.periodMonth, from: `${today.slice(0, 8)}01`, to: today },
+  ];
+  const [from, setFrom] = useState(today), [to, setTo] = useState(today);
   const [range, setRange] = useState({ from, to });
   const summary = useRead(() => api.getProfitSummary(c.bootstrap.shop_id, range.from, range.to), [range, c.revision]);
   const products = useRead(() => api.getProductProfit(c.bootstrap.shop_id, range.from, range.to), [range, c.revision]);
-  return <Frame title={copy.reports}>
-    <form className={panel} onSubmit={e => { e.preventDefault(); setRange({ from, to }); }}>
-      <FormField label={copy.from} type="date" required value={from} onChange={e => setFrom(e.target.value)} />
-      <FormField label={copy.to} type="date" required max={c.businessDate} value={to} onChange={e => setTo(e.target.value)} />
-      <Button>{copy.refresh}</Button>
-    </form><ReadState read={summary} />{!summary.loading && summary.data && <Summary rows={summary.data} />}
-    <section className={panel}><h2 className="font-bold">{copy.productProfit}</h2><ReadState read={products} />
-      {!products.loading && products.data?.length === 0 && <p>{copy.noRecords}</p>}
-      {!products.loading && products.data?.map((p, i) => <div key={`${p.item_id}:${i}`} className="border-t border-line pt-2 text-sm"><p className="font-bold break-words">{p.name} × {p.qty}</p>
-        <p>{copy.sales}: {formatMinor(p.net_minor, app.shop.currency)}</p><p>{copy.contribution}: {p.unknown_cost_lines ? copy.incomplete : formatMinor(p.contribution_minor, app.shop.currency)}</p>
-      </div>)}
-    </section><Button variant="secondary" onClick={() => app.navigate('sales-history')}>{copy.records}</Button>
-    <PdfButton label={`${copy.dailyPdf} · ${range.to}`} run={async () => downloadOwnerDocument('daily', { shopId: c.bootstrap.shop_id, date: range.to }, await c.client.accessToken(), `kamrai-daily-${range.to}.pdf`)} />
+  const preset = presets.find(p => p.from === range.from && p.to === range.to)?.id ?? 'custom';
+  const choose = (id: string) => { const p = presets.find(x => x.id === id); if (!p) return; setFrom(p.from); setTo(p.to); setRange({ from: p.from, to: p.to }); };
+  const label = range.from === range.to ? formatBusinessDay(range.from, lang) : `${formatBusinessDay(range.from, lang)} – ${formatBusinessDay(range.to, lang)}`;
+  const ranked = [...(products.data ?? [])].sort((a, b) => (a.unknown_cost_lines ? 1 : 0) - (b.unknown_cost_lines ? 1 : 0) || b.contribution_minor - a.contribution_minor);
+  const top = Math.max(1, ...ranked.map(p => Math.abs(p.net_minor)));
+  return <Frame title={copy.reports} subtitle={label}>
+    <div className="space-y-3">
+      <FilterChips value={preset} onChange={choose} options={presets.map(p => ({ value: p.id, label: p.label }))} />
+      <form className="rounded-2xl bg-surface p-3 space-y-2" aria-label={copy.customRange} onSubmit={e => { e.preventDefault(); setRange({ from, to }); }}>
+        <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
+          <FormField label={copy.from} type="date" required value={from} onChange={e => setFrom(e.target.value)} />
+          <FormField label={copy.to} type="date" required max={today} value={to} onChange={e => setTo(e.target.value)} />
+        </div>
+        <Button size="md" variant="secondary">{copy.refresh}</Button>
+      </form>
+    </div>
+    <ReadState read={summary} />{!summary.loading && summary.data && <Summary rows={summary.data} />}
+    <section className={panel}><h2 className="text-[17px] font-bold">{copy.productProfit}</h2><ReadState read={products} />
+      {!products.loading && products.data?.length === 0 && <p className="text-ink-muted">{copy.noSales}</p>}
+      {!products.loading && <ol className="divide-y divide-line">{ranked.map((p, i) => <li key={`${p.item_id}:${i}`} className="py-2.5 space-y-1 text-[14px]">
+        <div className="flex items-baseline justify-between gap-3"><p className="font-semibold break-words">{p.name} × {p.qty}</p><p className="shrink-0 tabular-nums text-ink-muted">{formatMinor(p.net_minor, app.shop.currency)}</p></div>
+        <div className="h-1.5 rounded-full bg-canvas-alt overflow-hidden" aria-hidden><div className={`h-full rounded-full ${p.contribution_minor < 0 ? 'bg-loss' : 'bg-brand'}`} style={{ width: `${Math.max(4, Math.round((Math.abs(p.net_minor) / top) * 100))}%` }} /></div>
+        <p className={p.unknown_cost_lines ? 'text-warn' : p.contribution_minor < 0 ? 'text-loss font-semibold' : 'font-semibold'}>{copy.contribution}: {p.unknown_cost_lines ? copy.incomplete : formatMinor(p.contribution_minor, app.shop.currency)}</p>
+      </li>)}</ol>}
+    </section>
+    <section className="space-y-2"><h2 className="px-1 text-[17px] font-bold">{copy.documents}</h2>
+      <div className="rounded-2xl bg-surface divide-y divide-line overflow-hidden">
+        <ListRow label={copy.records} onClick={() => app.navigate('sales-history')} />
+        <ListRow label={experience(lang).expenses} onClick={() => app.navigate('expense-history')} />
+      </div>
+      <PdfButton label={`${copy.dailyPdf} · ${formatBusinessDay(range.to, lang)}`} run={async () => downloadOwnerDocument('daily', { shopId: c.bootstrap.shop_id, date: range.to }, await c.client.accessToken(), `kamrai-daily-${range.to}.pdf`)} />
+    </section>
   </Frame>;
 }
 export function ConnectedHistory() {
@@ -298,11 +381,12 @@ export function ConnectedHistory() {
   useEffect(() => { setExtra([]); setMore((read.data?.length ?? 0) === 50); }, [read.data]);
   const rows = [...(read.data ?? []), ...extra];
   return <Frame title={copy.records}><ReadState read={read} />{error ? <ErrorState error={error} /> : null}
-    {!read.loading && !rows.length && <p>{copy.noRecords}</p>}
-    {!read.loading && rows.map(sale => <button key={sale.id} className={`${panel} w-full text-left`} onClick={() => { app.setSelectedSaleId(sale.id); app.navigate('transaction-detail'); }}>
-      <span className="block text-sm">{sale.business_date} · {copy[sale.status as 'completed' | 'voided' | 'refunded'] ?? sale.status}</span>
-      <span className="block font-bold">{formatMinor(sale.total_minor, sale.currency as api.Currency)}</span><span className="block text-sm break-words">{sale.lines.map(line => `${line.name} × ${line.qty}`).join(', ')}</span>
-    </button>)}
+    {!read.loading && !rows.length && <p className={`${panel} text-ink-muted`}>{copy.noRecords}</p>}
+    {!read.loading && rows.length > 0 && <ul className="rounded-2xl bg-surface divide-y divide-line overflow-hidden">{rows.map(sale => <li key={sale.id}><button type="button" className="pressable w-full min-h-[64px] px-4 py-3 text-left flex items-start justify-between gap-3" onClick={() => { app.setSelectedSaleId(sale.id); app.navigate('transaction-detail'); }}>
+      <span className="min-w-0"><span className="block text-[13px] text-ink-muted">{formatBusinessDay(sale.business_date, app.shop.language)} · {copy[sale.status as 'completed' | 'voided' | 'refunded'] ?? sale.status}</span>
+      <span className="block text-[14px] break-words">{sale.lines.map(line => `${line.name} × ${line.qty}`).join(', ')}</span></span>
+      <span className={`shrink-0 font-bold tabular-nums ${sale.status === 'voided' ? 'line-through text-ink-muted' : ''}`}>{formatMinor(sale.total_minor, sale.currency as api.Currency)}</span>
+    </button></li>)}</ul>}
     {more && rows.length > 0 && <Button disabled={busy} onClick={() => {
       if (loading.current) return; loading.current = true; setBusy(true); setError(undefined);
       const last = rows.at(-1)!;
@@ -328,7 +412,7 @@ export function ConnectedReceipt({ success = false }: { success?: boolean }) {
     {success && <div className="flex flex-col items-center gap-2 pt-2 text-center"><CheckCircle size={56} weight="fill" className="text-gain animate-pop-in" aria-hidden /></div>}
     {queued ? <p role="status" className="rounded-xl bg-warn-soft p-3 text-warn">{experience(app.shop.language).provisional}</p> : <ReadState read={read} />}
     {!read.loading && sale && <section className={panel}>
-      <p className="text-[14px] text-ink-muted">{sale.business_date} · {copy[sale.status as 'completed' | 'voided' | 'refunded'] ?? sale.status}</p><h2 className={`text-[30px] leading-[1.3] font-bold tabular-nums ${sale.status === 'voided' ? 'line-through text-ink-muted' : ''}`}>{formatMinor(sale.total_minor, sale.currency as api.Currency)}</h2>
+      <p className="text-[14px] text-ink-muted">{formatBusinessDay(sale.business_date, app.shop.language)} · {copy[sale.status as 'completed' | 'voided' | 'refunded'] ?? sale.status}</p><h2 className={`text-[30px] leading-[1.3] font-bold tabular-nums ${sale.status === 'voided' ? 'line-through text-ink-muted' : ''}`}>{formatMinor(sale.total_minor, sale.currency as api.Currency)}</h2>
       <ul className="divide-y divide-line border-t border-line">{sale.lines.map(line => <li key={line.id} className="py-2.5 text-[14px] space-y-0.5"><p className="font-bold break-words">{line.name} × {line.qty}</p>
         <p className="text-ink-muted">{copy.total}: {formatMinor(line.line_net_minor, sale.currency as api.Currency)} · {copy.discount}: {formatMinor(line.discount_minor, sale.currency as api.Currency)}</p>
         <p className="text-ink-muted">{copy.cost}: {line.unit_cost_minor === null ? copy.unknown : formatMinor(line.unit_cost_minor, sale.currency as api.Currency)}</p>
@@ -343,6 +427,21 @@ export function ConnectedReceipt({ success = false }: { success?: boolean }) {
     {approval.dialog}
   </Frame>;
 }
+function ReceiptTeaser() {
+  const app = useApp(); const c = useConnectedRequired(); const copy = useCopy();
+  const read = useRead(() => api.getShopCustomization(c.bootstrap.shop_id), [c.bootstrap.shop_id, c.revision]);
+  const template = (read.data?.invoice_template ?? undefined) as unknown as InvoiceTemplate | undefined;
+  const sample: Sale = app.sales[0] || { id: 'PREVIEW', items: [], subtotal: 0, discount: 0, total: 0, paymentMethod: 'cash', status: 'completed', createdAt: new Date().toISOString() };
+  return <section className="space-y-2"><h2 className="px-1 text-[17px] font-bold">{copy.yourReceipt}</h2>
+    <div className="rounded-[20px] bg-surface p-3 space-y-3">
+      {read.loading ? <SkeletonCard /> : <div className="relative max-h-[220px] overflow-hidden rounded-xl" aria-hidden>
+        <PaperPreview document={invoiceDocument({ ...app.shop, invoiceTemplate: template ?? templateFor(app.shop) }, sample)} />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-surface to-transparent" />
+      </div>}
+      <Button onClick={() => app.navigate('invoice-template')}>{copy.receiptLook}</Button>
+    </div>
+  </section>;
+}
 export function ConnectedSettings() {
   const app = useApp(); const c = useConnectedRequired(); const copy = useCopy(); const approval = useApproval();
   const read = useRead(() => api.getShopBootstrap(), [c.revision]);
@@ -353,24 +452,33 @@ export function ConnectedSettings() {
     try { await api.updateShopCustomization(c.bootstrap.shop_id, { language }); app.setLanguage(language); }
     catch (error) { app.showToast(writeError(error, app.shop.language), 'error'); }
   };
-  return <Frame title={copy.settings}><section className={panel}>
-    <h2 className="font-bold">{copy.shopDetails}</h2>
-    <FormField label={copy.shopName} maxLength={60} value={name} onChange={e => setName(e.target.value)} />
-    <Button variant="secondary" disabled={!name.trim() || name.trim() === app.shop.name} onClick={() => approval.ask(copy.saveShop, name.trim(), async () => {
-      const saved = await api.updateShopCustomization(c.bootstrap.shop_id, { name: name.trim() }); app.updateShop({ name: saved.name });
-    }, { scope: 'record', changes: [{ label: copy.shopName, before: app.shop.name, after: name.trim() }] })}>{copy.saveShop}</Button>
-    <p>{copy.currency}: {app.shop.currency}</p><p>{copy.rate}: {app.shop.exchangeRate}</p>
-    <label className="block space-y-2"><span>{copy.language}</span><select className="w-full min-h-12 border rounded-xl p-3" value={app.shop.language} onChange={e => void setLanguage(e.target.value as 'en' | 'km')}><option value="km">ខ្មែរ</option><option value="en">English</option></select></label>
-    <Button variant="secondary" onClick={() => app.navigate('invoice-template')}>{copy.receiptLook}</Button>
-  </section><section className={panel}><h2 className="font-bold">{copy.digest}</h2><ReadState read={read} />
-    <label className="flex min-h-12 gap-3 items-center"><input type="checkbox" className="size-5" disabled={read.loading || !!read.error} checked={enabled} onChange={e => setEnabled(e.target.checked)} /><span>{enabled ? copy.enabled : copy.muted}</span></label>
-    <label className="block space-y-2"><span>{copy.hour}</span><select className="w-full min-h-12 border rounded-xl p-3" disabled={read.loading || !!read.error} value={hour} onChange={e => setHour(e.target.value)}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}</select></label>
-    <p className="text-sm">{copy.digestNote}</p>
-    <Button disabled={read.loading || !!read.error} onClick={() => approval.ask(copy.saveDigest, `${enabled ? copy.enabled : copy.muted} · ${hour}:00`, async () => {
-      // Each acknowledged response is reflected on refresh; never send a notification here.
-      await c.client.setReportHour(c.bootstrap.shop_id, Number(hour)); await api.setDigest(c.bootstrap.shop_id, enabled);
-    })}>{copy.saveDigest}</Button>
-  </section>{approval.dialog}</Frame>;
+  const heading = (text: string) => <h2 className="px-1 text-[17px] font-bold">{text}</h2>;
+  return <Frame title={copy.settings} subtitle={app.shop.name}>
+    <ReceiptTeaser />
+    <section className="space-y-2">{heading(copy.shopDetails)}<div className={panel}>
+      <FormField label={copy.shopName} maxLength={60} value={name} onChange={e => setName(e.target.value)} />
+      {name.trim() !== app.shop.name && <Button variant="secondary" disabled={!name.trim()} onClick={() => approval.ask(copy.saveShop, name.trim(), async () => {
+        const saved = await api.updateShopCustomization(c.bootstrap.shop_id, { name: name.trim() }); app.updateShop({ name: saved.name });
+      }, { scope: 'record', changes: [{ label: copy.shopName, before: app.shop.name, after: name.trim() }] })}>{copy.saveShop}</Button>}
+      <dl className="divide-y divide-line border-t border-line text-[14px]">
+        <div className="flex justify-between gap-3 py-2.5"><dt className="text-ink-muted">{copy.currency}</dt><dd className="font-semibold">{app.shop.currency}</dd></div>
+        <div className="flex justify-between gap-3 py-2.5"><dt className="text-ink-muted">{copy.rate}</dt><dd className="font-semibold tabular-nums">{app.shop.exchangeRate.toLocaleString()} ៛</dd></div>
+      </dl>
+      <div className="space-y-2"><p className="text-[14px] font-semibold">{copy.language}</p>
+        <SegmentedControl value={app.shop.language} onChange={language => void setLanguage(language)} options={[{ value: 'km', label: 'ខ្មែរ' }, { value: 'en', label: 'English' }]} /></div>
+    </div></section>
+    <section className="space-y-2">{heading(copy.digest)}<div className={panel}><ReadState read={read} />
+      <label className="flex min-h-12 items-center justify-between gap-3"><span className="font-semibold">{enabled ? copy.enabled : copy.muted}</span>
+        <input type="checkbox" className="size-6 accent-brand" disabled={read.loading || !!read.error} checked={enabled} onChange={e => setEnabled(e.target.checked)} /></label>
+      <label className="block space-y-1.5"><span className="text-[14px] font-semibold">{copy.hour}</span>
+        <select className="w-full min-h-12 rounded-xl border border-line bg-surface px-3 text-[16px]" disabled={read.loading || !!read.error} value={hour} onChange={e => setHour(e.target.value)}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}</select></label>
+      <p className="text-[13px] text-ink-muted">{copy.digestNote}</p>
+      <Button disabled={read.loading || !!read.error} onClick={() => approval.ask(copy.saveDigest, copy.digestNote, async () => {
+        // Each acknowledged response is reflected on refresh; never send a notification here.
+        await c.client.setReportHour(c.bootstrap.shop_id, Number(hour)); await api.setDigest(c.bootstrap.shop_id, enabled);
+      }, { scope: 'record', changes: [{ label: copy.digest, before: read.data ? (read.data.digest_enabled ? copy.enabled : copy.muted) : undefined, after: enabled ? copy.enabled : copy.muted },
+        { label: copy.hour, before: read.data ? `${String(read.data.report_hour).padStart(2, '0')}:00` : undefined, after: `${hour.padStart(2, '0')}:00` }] })}>{copy.saveDigest}</Button>
+    </div></section>{approval.dialog}</Frame>;
 }
 /** Reuses the existing receipt editor; reads and saves the shop's server-side template. */
 export function ConnectedInvoiceTemplate() {
@@ -392,7 +500,7 @@ function ProductLook({ product, onSaved }: { product: Product; onSaved: (row: ap
   const [category, setCategory] = useState(product.category), [visual, setVisual] = useState(product.visual);
   const [photo, setPhoto] = useState<string | null>(product.photoUrl ?? null), [busy, setBusy] = useState(false);
   useEffect(() => { setCategory(product.category); setVisual(product.visual); setPhoto(product.photoUrl ?? null); }, [product.id, product.category, product.visual, product.photoUrl]);
-  const chip = (active: boolean) => `pressable min-h-[38px] px-3 rounded-lg text-[13px] font-semibold border ${active ? 'bg-brand text-white border-brand' : 'bg-white text-ink border-line'}`;
+  const chip = (active: boolean) => `pressable min-h-[44px] px-3.5 rounded-full text-[14px] font-semibold border ${active ? 'bg-brand text-white border-brand' : 'bg-white text-ink border-line'}`;
   return <section className={panel}><h2 className="font-bold">{copy.productLook}</h2>
     <ProductVisual visual={visual} photoUrl={photo ?? undefined} size="lg" />
     <FormField label={copy.category} maxLength={120} value={category} onChange={e => setCategory(e.target.value)} />
