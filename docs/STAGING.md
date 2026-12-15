@@ -4,6 +4,14 @@ Isolated Telegram Mini App staging for the founder. **Not a merchant pilot.** No
 
 ## Current staging (redeployed 2026-12-15 from `main` `8676d7b`)
 
+**Daily Telegram report turned on (2026-12-15, founder-approved).**
+- Vault secrets `project_url` and `service_role_key` hold the staging legacy `service_role` JWT, read from `.env.staging` as `STAGING_SERVICE_ROLE_KEY`.
+- `cron.job` `kamrai-nightly-report` runs hourly (`0 * * * *`), using the same SQL as migration 0012.
+- Each shop gets its report at its chosen Phnom Penh hour unless it is muted. It goes straight to the owner's Telegram account.
+- Test shops with fake Telegram ids just fail to deliver.
+- **Turn off:** `select cron.unschedule('kamrai-nightly-report');`
+- The connected app has no weekly Telegram report. The weekly report is the in-app PDF.
+
 UX redesign P0–P2 (PRs #1–#3): forest-green tokens, 5-tab shell, approval sheet, Today, checkout, products and stock, reports, Shop tab, Khmer dates, onboarding tokens, Telegram dark theme and haptics. App-only: no change to `server/`, `supabase/` or the Dockerfile, and no migration (still 0014).
 - **Backup before deploy:** `scripts/staging-restore-rehearsal.sh` with `BACKUP_DIR=~/kamrai-staging-backups`. RESTORE OK, all 67 reconciliation lines identical (14 auth users, last migration 0014).
 - **Deploy:** `railway up <clean worktree> --path-as-root --environment staging --service kamrai-staging`. The repo's Railway link is to production, so always name the environment and service.
@@ -54,7 +62,7 @@ Customization and PDF UI are now connected in the Telegram app. Results on the d
 | Bot | `@kamrAibot` | New test bot (own token; a token allows only one polling server) |
 | Supabase | project `zdge…` | New project (Singapore) |
 | SQLite (legacy) | volume `kamrai-volume` | New staging volume at `/data` |
-| Scheduled digest | — | **Off**: `pg_cron`/`pg_net` stay disabled and no Vault secrets are created, so migration 0012 only prints `digest NOT scheduled` |
+| Scheduled digest | — | **On since 2026-12-15** (founder-approved): hourly `kamrai-nightly-report` job with Vault secrets; see Current staging. Previously off |
 
 ## Required from the founder
 
@@ -96,7 +104,7 @@ Depends on the revision deployed. Codex's B1 cutover is in progress and not yet 
 | Home daily profit, Profit Guardian actions, corrective approvals | ❌ not reachable in the UI (backend verified by tests) | Depends on Codex's X4/X5 |
 | Reports | ✅ legacy reports and PDFs | Depends on Codex's X6 |
 | Receipt and shop customization | ✅ legacy | Legacy |
-| Telegram daily report | Legacy bot `/profit`, `/daily`, `/weekly` on demand. A scheduled report goes only to a chat you link yourself with the daily report turned on; leave it off to keep notifications disabled | The Supabase digest is never scheduled in staging; a one-off manual send needs separate approval |
+| Telegram daily report | Legacy bot `/profit`, `/daily`, `/weekly` on demand. A scheduled report goes only to a chat you link yourself with the daily report turned on; leave it off to keep notifications disabled | Supabase digest scheduled hourly since 2026-12-15, at each shop's chosen hour |
 
 **Recommendation:** deploy after Codex commits B1. Testing `eea0986` now covers authentication, onboarding and the legacy POS, but not the profit journey.
 
