@@ -101,7 +101,7 @@ export const ReportsScreen: React.FC = () => {
 
   return (
     <div className="flex-1 flex flex-col bg-canvas overflow-hidden">
-      <header className="shrink-0 bg-surface border-b border-line px-4 py-3 flex items-center justify-between gap-2">
+      <header className="shrink-0 bg-white border-b border-line px-4 py-3 flex items-center justify-between gap-2">
         <div>
           <h1 className="text-[18px] font-extrabold text-ink">{labels.reportsTitle}</h1>
           <p className="text-[12px] text-ink-muted">{labels.howMuchEarnedQuestion}</p>
@@ -116,7 +116,7 @@ export const ReportsScreen: React.FC = () => {
         </button>
       </header>
 
-      <div className="shrink-0 bg-surface border-b border-line px-4 py-2.5 space-y-2">
+      <div className="shrink-0 bg-white border-b border-line px-4 py-2.5 space-y-2">
         <FilterChips options={rangeOptions} value={reportRange} onChange={setReportRange} />
         {reportRange === 'custom' && (
           <div className="grid grid-cols-2 gap-2 pt-1">
@@ -374,7 +374,7 @@ export const ProfitByProductScreen: React.FC = () => {
     <div className="flex-1 flex flex-col bg-canvas animate-screen-enter overflow-hidden">
       <TopHeader title={labels.profitByProductTitle} onBack={goBack} />
 
-      <div className="shrink-0 bg-surface border-b border-line px-4 py-2.5">
+      <div className="shrink-0 bg-white border-b border-line px-4 py-2.5">
         <FilterChips
           value={sortBy}
           onChange={setSortBy}
@@ -519,7 +519,7 @@ export const ProfitCalcScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => setExpandedFormula((v) => !v)}
-            className="w-full px-4 py-3.5 flex items-center justify-between bg-surface border-b border-line"
+            className="w-full px-4 py-3.5 flex items-center justify-between bg-white border-b border-line"
           >
             <span className="text-[15px] font-bold text-ink">
               {labels.howMuchEarnedQuestion}

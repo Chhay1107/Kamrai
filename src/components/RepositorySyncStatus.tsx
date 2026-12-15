@@ -29,7 +29,7 @@ export function RepositorySyncStatus() {
     catch (e) { setError(writeError(e, shop.language)); }
     finally { setBusy(false); }
   };
-  if (repositoryStatus === 'saving' && !failedDrafts.length) return <p role="status" className="pointer-events-none absolute top-2 right-3 z-40 rounded-full bg-scrim/80 px-3 py-1 text-[12px] font-semibold text-white">{copy.saving}</p>;
+  if (repositoryStatus === 'saving' && !failedDrafts.length) return <p role="status" className="pointer-events-none absolute top-2 right-3 z-40 rounded-full bg-ink/80 px-3 py-1 text-[12px] font-semibold text-white">{copy.saving}</p>;
   if (repositoryStatus === 'saved' && !failedDrafts.length && !recovered) return null;
   return <div className={`shrink-0 border-b px-4 py-2 text-[13px] leading-[1.6] ${repositoryStatus === 'saved' ? 'border-brand-soft bg-brand-soft text-brand-strong' : repositoryStatus === 'failed' ? 'border-loss-line bg-loss-soft text-loss-strong' : 'border-warn-line bg-warn-soft text-warn'}`}>
     <p role="status">{repositoryStatus === 'saving' ? copy.saving : repositoryStatus === 'pending' ? copy.pending : repositoryStatus === 'failed' ? copy.failed : copy.saved}</p>

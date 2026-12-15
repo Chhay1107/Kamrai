@@ -246,7 +246,7 @@ export const SettingsScreen: React.FC = () => {
                   className={`pressable min-h-[38px] px-3 rounded-lg text-[13px] font-semibold border ${
                     categoryInput === bt
                       ? 'bg-brand text-white border-brand'
-                      : 'bg-surface text-ink border-line'
+                      : 'bg-white text-ink border-line'
                   }`}
                 >
                   {labels.businessTypes[bt]}

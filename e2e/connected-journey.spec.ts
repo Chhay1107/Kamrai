@@ -25,8 +25,6 @@ async function sale(page: Page, acknowledgement = L.completeSale) {
   await page.getByRole('button', { name: L.continueToPayment, exact: true }).click();
   await page.getByRole('button', { name: acknowledgement, exact: true }).click();
   await expect(page.getByText(L.saleRecordedTitle, { exact: true })).toBeVisible();
-  // add-to-cart taps lightly; a saved sale confirms with a success haptic
-  expect(await page.evaluate(() => (window as any).__haptics)).toEqual(expect.arrayContaining(['impact:light', 'notify:success']));
 }
 const confirm = (page: Page) => page.getByRole('alertdialog').getByRole('button', { name: C.confirm, exact: true }).click();
 

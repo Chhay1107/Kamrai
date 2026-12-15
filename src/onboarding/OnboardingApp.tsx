@@ -255,11 +255,11 @@ export default function OnboardingApp({ cfg, initData, onFinished, fetchImpl, cl
   const native = usePrimaryButton(primary);
 
   // ---- render
-  if (phase === 'boot') return <main lang={lang} className="min-h-dvh grid place-items-center bg-canvas text-ink-muted text-[16px] leading-[26px]" role="status">{t.loading}</main>;
+  if (phase === 'boot') return <main lang={lang} className="min-h-dvh grid place-items-center" role="status">{t.loading}</main>;
   if (phase === 'declined') return <Declined lang={lang} onClose={() => webApp()?.close?.()} />;
   if (phase === 'fatal') return (
-    <main lang={lang} className="min-h-dvh p-5 grid place-items-center bg-canvas text-ink">
-      <div className="w-full max-w-[440px] space-y-3"><h1 className="text-[20px] font-bold leading-[32px]">{t.errorTitle}</h1>
+    <main lang={lang} className="min-h-dvh p-5 grid place-items-center">
+      <div className="w-full max-w-[440px] space-y-3"><h1 className="text-[24px] font-bold">{t.errorTitle}</h1>
         {error && <ErrorBanner lang={lang} textKey={error.key} onRetry={error.retry} />}</div>
     </main>
   );
@@ -291,7 +291,7 @@ export default function OnboardingApp({ cfg, initData, onFinished, fetchImpl, cl
         onChange={(id, patch) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)))}
         onAdd={() => { setRows((rs) => [...rs, { id: uuid(), name: '', price: '' }]); haptic('tap'); }}
         onDelete={(id) => { setRows((rs) => rs.filter((r) => r.id !== id)); haptic('tap'); }} />}
-      {step === 'practice' && <Practice lang={lang} currency={currency} items={practiceItems.map((i) => ({ ...i, visual: visualOf(i.name, type) }))} cart={cart} total={practice?.total ?? cartTotal}
+      {step === 'practice' && <Practice lang={lang} currency={currency} items={practiceItems} cart={cart} total={practice?.total ?? cartTotal}
         done={Boolean(practice)} onTap={(id) => { setCart((c) => ({ ...c, [id]: (c[id] ?? 0) + 1 })); haptic('tap'); }} />}
       {step === 'report' && <ReportPreview lang={lang} currency={currency} sales={reportSales} itemsSold={reportCount} hour={hour} onHour={setHour} />}
       {step === 'done' && <Done lang={lang} invite={invite} busy={busy} onInvite={() => void makeInvite()} onCopy={() => void copyInvite()} onShare={shareInvite} />}

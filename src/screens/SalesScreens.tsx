@@ -1,4 +1,3 @@
-import { haptic } from '../onboarding/telegram';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   CheckCircle,
@@ -187,7 +186,7 @@ export const PosScreen: React.FC = () => {
                     key={p.id}
                     type="button"
                     onClick={() => handleTapProduct(p)}
-                    className={`pressable shrink-0 min-w-[128px] rounded-xl bg-surface border p-2.5 text-left flex items-center gap-2 ${
+                    className={`pressable shrink-0 min-w-[128px] rounded-xl bg-white border p-2.5 text-left flex items-center gap-2 ${
                       qty > 0 ? 'border-brand bg-brand-soft/25' : 'border-line'
                     }`}
                   >
@@ -535,7 +534,7 @@ export const ReviewSaleScreen: React.FC = () => {
       </main>
 
       {cart.length > 0 && (
-        <div className="shrink-0 bg-surface border-t border-line px-4 pt-3 pb-4 safe-bottom">
+        <div className="shrink-0 bg-white border-t border-line px-4 pt-3 pb-4 safe-bottom">
           <Button onClick={() => navigate('payment-method')}>
             {labels.continueToPayment}
           </Button>
@@ -594,8 +593,8 @@ export const PaymentMethodScreen: React.FC = () => {
       const sale = await completeSale({ paymentMethod: method,
         cashReceived: method === 'cash' ? cashReceivedUsd : undefined,
         khqrConfirmed: method === 'khqr' ? khqrConfirmed : undefined });
-      if (sale) { haptic('success'); navigate('sale-success', { replace: true }); }
-    } catch (error) { haptic('error'); setSaveError(writeError(error, shop.language)); }
+      if (sale) navigate('sale-success', { replace: true });
+    } catch (error) { setSaveError(writeError(error, shop.language)); }
     finally { submitting.current = false; setIsSubmitting(false); }
   };
 
@@ -623,7 +622,7 @@ export const PaymentMethodScreen: React.FC = () => {
             className={`pressable min-h-[96px] rounded-2xl border p-3.5 text-left flex flex-col justify-between transition-colors ${
               method === 'cash'
                 ? 'bg-brand-soft/60 border-brand ring-1 ring-brand'
-                : 'bg-surface border-line'
+                : 'bg-white border-line'
             }`}
           >
             <div
@@ -646,7 +645,7 @@ export const PaymentMethodScreen: React.FC = () => {
             className={`pressable min-h-[96px] rounded-2xl border p-3.5 text-left flex flex-col justify-between transition-colors ${
               method === 'khqr'
                 ? 'bg-loss-soft border-[#E21A1A] ring-1 ring-[#E21A1A]'
-                : 'bg-surface border-line'
+                : 'bg-white border-line'
             }`}
           >
             <div className="h-10 flex items-center">
@@ -763,7 +762,7 @@ export const PaymentMethodScreen: React.FC = () => {
               className={`pressable w-full min-h-[52px] px-3.5 py-2.5 rounded-xl border text-left flex items-center gap-3 transition-colors ${
                 khqrConfirmed
                   ? 'bg-brand-soft border-brand text-brand-strong'
-                  : 'bg-surface border-line text-ink'
+                  : 'bg-white border-line text-ink'
               }`}
             >
               <div
@@ -781,7 +780,7 @@ export const PaymentMethodScreen: React.FC = () => {
         )}
       </main>
 
-      <div className="shrink-0 bg-surface border-t border-line px-4 pt-3 pb-4 safe-bottom">
+      <div className="shrink-0 bg-white border-t border-line px-4 pt-3 pb-4 safe-bottom">
         <Button
           disabled={isSubmitting || cart.length === 0 || safety.shortages.length > 0 || (method === 'cash' && cashReceivedUsd < total) || (method === 'khqr' && !khqrConfirmed)}
           onClick={handleComplete}
@@ -807,7 +806,7 @@ export const SaleSuccessScreen: React.FC = () => {
   const breakdown = computeSaleProfit(sale);
 
   return (
-    <div className="flex-1 flex flex-col justify-between bg-surface px-5 py-6 safe-bottom animate-screen-enter overflow-y-auto no-scrollbar">
+    <div className="flex-1 flex flex-col justify-between bg-white px-5 py-6 safe-bottom animate-screen-enter overflow-y-auto no-scrollbar">
       <div className="flex flex-col items-center text-center pt-4">
         <div className="animate-pop-in w-20 h-20 rounded-2xl bg-brand-soft text-gain flex items-center justify-center mb-4">
           <CheckCircle size={48} weight="fill" />
@@ -937,7 +936,7 @@ export const SalesHistoryScreen: React.FC = () => {
     <div className="flex-1 flex flex-col bg-canvas animate-screen-enter overflow-hidden">
       <TopHeader title={labels.salesHistoryTitle} onBack={goBack} />
 
-      <div className="shrink-0 bg-surface border-b border-line px-4 py-3 space-y-2.5">
+      <div className="shrink-0 bg-white border-b border-line px-4 py-3 space-y-2.5">
         <div className="flex items-center gap-2 bg-canvas border border-line rounded-xl px-3 min-h-[44px]">
           <MagnifyingGlass size={18} className="text-ink-muted shrink-0" />
           <input

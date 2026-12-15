@@ -1,4 +1,3 @@
-import { haptic } from '../onboarding/telegram';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import * as api from '../lib/db';
 import { weightedAverageCost, checkoutWarnings } from '../lib/profit';
@@ -53,10 +52,10 @@ function useApproval() {
       scope={opts.scope ? { kind: opts.scope, label: opts.scopeLabel ?? scopeLabels[opts.scope] } : undefined}
       confirmLabel={busy ? experience(shop.language).saving : copy.confirm} cancelLabel={copy.cancel} onCancel={() => { if (!lock.current) setPending(null); }} onConfirm={() => {
         if (!pending || lock.current) return;
-        if (repositoryStatus !== 'saved') { haptic('error'); setError(new Error('pending_sync')); return; }
-        if (!navigator.onLine) { haptic('error'); setError(new Error('network')); return; }
+        if (repositoryStatus !== 'saved') { setError(new Error('pending_sync')); return; }
+        if (!navigator.onLine) { setError(new Error('network')); return; }
         lock.current = true; setBusy(true); setError(undefined);
-        void pending.work().then(() => { connected.refresh(); setPending(null); showToast(copy.saved); }).catch((e: unknown) => { haptic('error'); setError(e); }).finally(() => { lock.current = false; setBusy(false); });
+        void pending.work().then(() => { connected.refresh(); setPending(null); showToast(copy.saved); }).catch(setError).finally(() => { lock.current = false; setBusy(false); });
       }} /></> };
 }
 /** Profit as the hero number, then how it was reached (sales → goods cost → gross → expenses). */
@@ -501,7 +500,7 @@ function ProductLook({ product, onSaved }: { product: Product; onSaved: (row: ap
   const [category, setCategory] = useState(product.category), [visual, setVisual] = useState(product.visual);
   const [photo, setPhoto] = useState<string | null>(product.photoUrl ?? null), [busy, setBusy] = useState(false);
   useEffect(() => { setCategory(product.category); setVisual(product.visual); setPhoto(product.photoUrl ?? null); }, [product.id, product.category, product.visual, product.photoUrl]);
-  const chip = (active: boolean) => `pressable min-h-[44px] px-3.5 rounded-full text-[14px] font-semibold border ${active ? 'bg-brand text-white border-brand' : 'bg-surface text-ink border-line'}`;
+  const chip = (active: boolean) => `pressable min-h-[44px] px-3.5 rounded-full text-[14px] font-semibold border ${active ? 'bg-brand text-white border-brand' : 'bg-white text-ink border-line'}`;
   return <section className={panel}><h2 className="font-bold">{copy.productLook}</h2>
     <ProductVisual visual={visual} photoUrl={photo ?? undefined} size="lg" />
     <FormField label={copy.category} maxLength={120} value={category} onChange={e => setCategory(e.target.value)} />
@@ -513,7 +512,7 @@ function ProductLook({ product, onSaved }: { product: Product; onSaved: (row: ap
         try { setPhoto(await readProductPhoto(file)); } catch { app.showToast(copy.photoError, 'error'); } }} /></label>
       {photo && <button type="button" className={chip(false)} onClick={() => setPhoto(null)}>{copy.removePhoto}</button>}</div>
     <div className="grid grid-cols-6 gap-2">{VISUAL_CHOICES.map(v => <button type="button" key={v} aria-label={v} aria-pressed={!photo && visual === v}
-      className={`pressable p-1.5 rounded-xl border flex items-center justify-center ${!photo && visual === v ? 'border-brand ring-1 ring-brand' : 'border-line bg-surface'}`}
+      className={`pressable p-1.5 rounded-xl border flex items-center justify-center ${!photo && visual === v ? 'border-brand ring-1 ring-brand' : 'border-line bg-white'}`}
       onClick={() => { setVisual(v); setPhoto(null); }}><ProductVisual visual={v} size="sm" /></button>)}</div>
     <Button disabled={busy || !category.trim()} onClick={async () => {
       setBusy(true);

@@ -82,7 +82,7 @@ export const ProductsScreen: React.FC = () => {
 
   return (
     <div className="flex-1 flex flex-col bg-canvas overflow-hidden">
-      <header className="shrink-0 bg-surface border-b border-line px-4 py-3 flex items-center justify-between gap-2">
+      <header className="shrink-0 bg-white border-b border-line px-4 py-3 flex items-center justify-between gap-2">
         <div>
           <h1 className="text-[18px] font-extrabold text-ink">{labels.productsTitle}</h1>
           <p className="text-[12px] text-ink-muted">
@@ -101,7 +101,7 @@ export const ProductsScreen: React.FC = () => {
       </header>
 
       {activeProducts.length > 0 && (
-        <div className="shrink-0 bg-surface border-b border-line px-4 py-2.5 space-y-2.5">
+        <div className="shrink-0 bg-white border-b border-line px-4 py-2.5 space-y-2.5">
           <div className="flex items-center gap-2 bg-canvas border border-line rounded-xl px-3 min-h-[44px]">
             <MagnifyingGlass size={18} className="text-ink-muted shrink-0" />
             <input
@@ -315,7 +315,7 @@ export const AddProductScreen: React.FC = () => {
         <div
           className={`rounded-2xl border p-4 transition-colors ${
             !hasPreview
-              ? 'bg-surface border-line'
+              ? 'bg-white border-line'
               : profitUsd >= 0
               ? 'bg-brand-soft/55 border-brand/40'
               : 'bg-loss-soft border-loss-line'
@@ -379,7 +379,7 @@ export const AddProductScreen: React.FC = () => {
                 className={`pressable min-h-[38px] px-3 rounded-lg text-[13px] font-semibold border ${
                   category === c
                     ? 'bg-brand text-white border-brand'
-                    : 'bg-surface text-ink border-line'
+                    : 'bg-white text-ink border-line'
                 }`}
               >
                 {c}
@@ -403,7 +403,7 @@ export const AddProductScreen: React.FC = () => {
         <div className="space-y-2 pb-2">
           <div className="flex items-center justify-between">
             <p className="text-[14px] font-semibold text-ink">{labels.photoOptionalLabel}</p>
-            <label className="pressable min-h-[36px] px-3 rounded-lg bg-surface border border-line text-[12px] font-semibold text-brand inline-flex items-center gap-1.5 cursor-pointer">
+            <label className="pressable min-h-[36px] px-3 rounded-lg bg-white border border-line text-[12px] font-semibold text-brand inline-flex items-center gap-1.5 cursor-pointer">
               <Camera size={15} weight="bold" />
               <span>{shop.language === 'km' ? 'បញ្ចូលរូប' : 'Upload photo'}</span>
               <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
@@ -422,7 +422,7 @@ export const AddProductScreen: React.FC = () => {
                 className={`pressable p-1.5 rounded-xl border flex items-center justify-center ${
                   !photoUrl && visual === v
                     ? 'border-brand bg-brand-soft/40 ring-1 ring-brand'
-                    : 'border-line bg-surface'
+                    : 'border-line bg-white'
                 }`}
               >
                 <ProductVisual visual={v} size="sm" />

@@ -28,6 +28,7 @@ export function MiniAppGate({ children }: { children: (account?: MiniAppBootstra
     let disposed = false;
     const app = getMiniApp();
     app?.ready(); app?.expand();
+    app?.setHeaderColor('#F4F6F5'); app?.setBackgroundColor('#F4F6F5');
     void (async () => {
       try {
         if (app) {

@@ -31,7 +31,7 @@ export const WelcomeScreen: React.FC = () => {
   const labels = t(shop.language);
 
   return (
-    <div className="flex-1 flex flex-col justify-between bg-surface px-5 pt-4 pb-6 safe-bottom animate-screen-enter overflow-y-auto no-scrollbar">
+    <div className="flex-1 flex flex-col justify-between bg-white px-5 pt-4 pb-6 safe-bottom animate-screen-enter overflow-y-auto no-scrollbar">
       {/* Top bar with Brand + Language Switcher */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
@@ -212,7 +212,7 @@ export const CreateShopScreen: React.FC = () => {
                   className={`pressable min-h-[68px] p-3 rounded-xl border text-left flex items-center gap-3 transition-colors ${
                     selected
                       ? 'bg-brand-soft/60 border-brand text-brand-strong'
-                      : 'bg-surface border-line text-ink hover:bg-canvas'
+                      : 'bg-white border-line text-ink hover:bg-canvas'
                   }`}
                 >
                   <div
@@ -244,7 +244,7 @@ export const CreateShopScreen: React.FC = () => {
                   className={`pressable min-h-[52px] px-3.5 py-2.5 rounded-xl border flex items-center justify-between text-left ${
                     selected
                       ? 'bg-brand-soft/50 border-brand'
-                      : 'bg-surface border-line'
+                      : 'bg-white border-line'
                   }`}
                 >
                   <div>
@@ -450,7 +450,7 @@ export const ChooseStartScreen: React.FC = () => {
                           min="0"
                           defaultValue={usdToInputValue(item.cost, currency, rate)}
                           onChange={(e) => updateItemField(item.id, 'cost', e.target.value)}
-                          className="w-full min-h-[42px] px-3 rounded-lg border border-line bg-surface text-[14px] font-semibold tabular-nums focus:outline-none focus:border-brand"
+                          className="w-full min-h-[42px] px-3 rounded-lg border border-line bg-white text-[14px] font-semibold tabular-nums focus:outline-none focus:border-brand"
                         />
                       </div>
                       <div>
@@ -463,7 +463,7 @@ export const ChooseStartScreen: React.FC = () => {
                           min="0"
                           defaultValue={usdToInputValue(item.price, currency, rate)}
                           onChange={(e) => updateItemField(item.id, 'price', e.target.value)}
-                          className="w-full min-h-[42px] px-3 rounded-lg border border-line bg-surface text-[14px] font-semibold tabular-nums focus:outline-none focus:border-brand"
+                          className="w-full min-h-[42px] px-3 rounded-lg border border-line bg-white text-[14px] font-semibold tabular-nums focus:outline-none focus:border-brand"
                         />
                       </div>
                     </div>
@@ -474,7 +474,7 @@ export const ChooseStartScreen: React.FC = () => {
                       className={`pressable w-full min-h-[42px] rounded-xl text-[13px] font-semibold flex items-center justify-center gap-1.5 border transition-colors ${
                         item.verified
                           ? 'bg-brand-soft border-gain/40 text-brand-strong'
-                          : 'bg-surface border-brand text-brand hover:bg-brand-soft/30'
+                          : 'bg-white border-brand text-brand hover:bg-brand-soft/30'
                       }`}
                     >
                       <CheckCircle size={17} weight={item.verified ? 'fill' : 'regular'} />
@@ -497,7 +497,7 @@ export const ChooseStartScreen: React.FC = () => {
       </div>
 
       {mode === 'template' && templateItems.length > 0 && (
-        <div className="bg-surface border-t border-line px-4 pt-3 pb-4 safe-bottom space-y-2">
+        <div className="bg-white border-t border-line px-4 pt-3 pb-4 safe-bottom space-y-2">
           <Button onClick={handleCompleteWithTemplate}>
             <span>
               {unconfirmedCount === 0
@@ -518,7 +518,7 @@ export const SetupCompleteScreen: React.FC = () => {
   const labels = t(shop.language);
 
   return (
-    <div className="flex-1 flex flex-col justify-between bg-surface px-5 py-8 safe-bottom animate-screen-enter">
+    <div className="flex-1 flex flex-col justify-between bg-white px-5 py-8 safe-bottom animate-screen-enter">
       <div />
       <div className="flex flex-col items-center text-center">
         <div className="animate-pop-in w-20 h-20 rounded-2xl bg-brand-soft text-brand flex items-center justify-center mb-6">
