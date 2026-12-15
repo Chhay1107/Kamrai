@@ -3,7 +3,6 @@ import { createBackend, installTelegram } from './mock';
 import { connectedText } from '../src/i18n/connected';
 import { experience } from '../src/i18n/profitExperience';
 import { t } from '../src/i18n/translations';
-import { formatBusinessDay } from '../src/i18n/dates';
 const ITEM = '00000000-0000-4000-8000-000000000001';
 const C = connectedText('en'), L = t('en');
 async function shop(page: Page, opts: { cost?: number | null; price?: number; stock?: number; lang?: 'km' | 'en'; go?: string } = {}) {
@@ -77,7 +76,7 @@ test('missing cost stays incomplete until the owner confirms the evidence backfi
   await action.getByRole('button', { name: C.inspect }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(C.cost, { exact: true }).fill('3000');
-  await expect(dialog.getByText(`${formatBusinessDay('2026-12-12', 'en')} · Pilot item × 1`, { exact: false })).toBeVisible();
+  await expect(dialog.getByText(/2026-12-12 · Pilot item × 1/)).toBeVisible();
   await expect(dialog.getByRole('button', { name: C.backfill })).toBeDisabled();
   await dialog.getByLabel(C.evidenceHint).check();
   await dialog.getByRole('button', { name: C.backfill }).click();
@@ -166,7 +165,7 @@ test('reopen restores the authoritative receipt; void requires approval and refr
   await page.getByRole('button', { name: C.voidSale, exact: true }).click();
   expect(backend.state.sales[0].status).toBe('completed');
   await confirm(page);
-  await expect(page.getByText(`${formatBusinessDay('2026-12-12', 'en')} · ${C.voided}`, { exact: true })).toBeVisible();
+  await expect(page.getByText(`2026-12-12 · ${C.voided}`, { exact: true })).toBeVisible();
   await page.getByRole('button', { name: C.home, exact: true }).click();
   await expect(page.getByTestId('profit-KHR')).toHaveText('0 ៛');
 });

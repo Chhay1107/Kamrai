@@ -124,7 +124,7 @@ export const FormField: React.FC<TextFieldProps> = ({
           id={inputId}
           aria-invalid={Boolean(error)}
           aria-describedby={error || helper ? descriptionId : undefined}
-          className={`w-full min-w-0 bg-transparent text-[16px] text-ink placeholder:text-ink-faint focus:outline-none py-2.5 ${className}`}
+          className={`w-full bg-transparent text-[16px] text-ink placeholder:text-ink-faint focus:outline-none py-2.5 ${className}`}
           {...rest}
         />
         {suffix && <span className="text-[14px] font-medium text-ink-muted ml-2 select-none">{suffix}</span>}
