@@ -113,7 +113,7 @@ export const FormField: React.FC<TextFieldProps> = ({
         {label}
       </label>
       <div
-        className={`flex items-center bg-white rounded-xl border transition-colors min-h-[48px] px-3.5 ${
+        className={`flex items-center bg-surface rounded-xl border transition-colors min-h-[48px] px-3.5 ${
           error
             ? 'border-loss ring-1 ring-loss'
             : 'border-line focus-within:border-brand focus-within:ring-1 focus-within:ring-brand'
@@ -166,7 +166,7 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(opt.value)}
             className={`pressable flex-1 min-h-[44px] px-2.5 py-1.5 rounded-lg text-[14px] font-semibold transition-colors ${
               active
-                ? 'bg-white text-ink shadow-xs'
+                ? 'bg-surface text-ink shadow-xs'
                 : 'text-ink-muted hover:text-ink'
             }`}
           >
@@ -200,7 +200,7 @@ export function FilterChips<T extends string>({
             className={`pressable shrink-0 min-h-[44px] px-4 py-1.5 rounded-full text-[14px] font-semibold border transition-colors ${
               active
                 ? 'bg-brand text-white border-brand'
-                : 'bg-white text-ink border-line hover:bg-canvas'
+                : 'bg-surface text-ink border-line hover:bg-canvas'
             }`}
           >
             {opt.label}
@@ -225,7 +225,7 @@ export const QuantityStepper: React.FC<{
         type="button"
         onClick={onDecrease}
         aria-label="Decrease quantity"
-        className={`pressable ${btnSize} rounded-lg flex items-center justify-center text-ink hover:bg-white`}
+        className={`pressable ${btnSize} rounded-lg flex items-center justify-center text-ink hover:bg-surface`}
       >
         <Minus size={16} weight="bold" />
       </button>
@@ -288,13 +288,13 @@ export const BottomSheet: React.FC<{
   if (!open) return null;
 
   return (
-    <div className="absolute inset-0 z-50 flex flex-col justify-end bg-ink/45 backdrop-blur-[1px]">
+    <div className="absolute inset-0 z-50 flex flex-col justify-end bg-scrim/45 backdrop-blur-[1px]">
       <div className="flex-1" onClick={onClose} />
       <div
         role="dialog"
         aria-labelledby={title ? titleId : undefined}
         aria-modal="true"
-        className="animate-sheet-enter bg-white rounded-t-2xl border-t border-line px-4 pt-3 pb-6 safe-bottom max-h-[85%] overflow-y-auto shadow-xl"
+        className="animate-sheet-enter bg-surface rounded-t-2xl border-t border-line px-4 pt-3 pb-6 safe-bottom max-h-[85%] overflow-y-auto shadow-xl"
       >
         <div className="w-10 h-1 bg-line-strong rounded-full mx-auto mb-3" />
         {title && (
@@ -377,7 +377,7 @@ export const ConfirmDialog: React.FC<{
   if (!open) return null;
   const scopeTone = scope?.kind === 'future' ? 'bg-brand-soft text-brand-strong' : scope?.kind === 'past' ? 'bg-warn-soft text-warn' : 'bg-canvas-alt text-ink';
   return (
-    <div className="absolute inset-0 z-50 flex flex-col justify-end bg-ink/45 backdrop-blur-[1px]">
+    <div className="absolute inset-0 z-50 flex flex-col justify-end bg-scrim/45 backdrop-blur-[1px]">
       <div className="flex-1" onClick={() => { if (!isBusy.current) cancel.current(); }} />
       <div
         ref={dialog}
@@ -488,7 +488,7 @@ export const NumericKeypad: React.FC<{
           key={k}
           type="button"
           onClick={() => handlePress(k)}
-          className="pressable min-h-[48px] rounded-xl bg-white border border-line text-[18px] font-bold tabular-nums text-ink flex items-center justify-center hover:bg-canvas"
+          className="pressable min-h-[48px] rounded-xl bg-surface border border-line text-[18px] font-bold tabular-nums text-ink flex items-center justify-center hover:bg-canvas"
         >
           {k === 'del' ? <Backspace size={22} weight="regular" /> : k}
         </button>
@@ -515,7 +515,7 @@ export const ToastHost: React.FC<{
           toast.tone === 'error'
             ? 'bg-loss text-white'
             : toast.tone === 'info'
-            ? 'bg-ink text-white'
+            ? 'bg-scrim text-white'
             : 'bg-brand-strong text-white';
         return (
           <div

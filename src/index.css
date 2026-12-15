@@ -25,7 +25,42 @@
   --color-info: #0B5E8A;
   --color-info-soft: #E6F1F8;
   --color-info-line: #BFDCEE;
+  --color-scrim: #101814;
 }
+
+/* Dark theme (Telegram colorScheme = dark, set on <html> by src/theme.ts). Text, line and soft colors
+   are lifted for contrast on dark surfaces; filled buttons and chips keep the fixed brand fills below. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-brand: #4CC38A;
+  --color-brand-strong: #7ED9AC;
+  --color-brand-soft: #173A2A;
+  --color-ink: #E8EEEA;
+  --color-ink-muted: #A3B0A8;
+  --color-ink-faint: #7C8A82;
+  --color-line: #2A332E;
+  --color-line-strong: #3A453F;
+  --color-canvas: #0F1412;
+  --color-canvas-alt: #1A211E;
+  --color-surface: #171D1A;
+  --color-gain: #5BD08F;
+  --color-loss: #FF8A7A;
+  --color-loss-strong: #FFB4A8;
+  --color-loss-soft: #3A1A17;
+  --color-loss-line: #6B2C25;
+  --color-warn: #F2B65A;
+  --color-warn-accent: #F2B65A;
+  --color-warn-soft: #33270F;
+  --color-warn-line: #5E4A1E;
+  --color-info: #6CB8E6;
+  --color-info-soft: #10283A;
+  --color-info-line: #1F4A66;
+}
+:root[data-theme='dark'] .bg-brand { background-color: #166A45; }
+:root[data-theme='dark'] :is(.bg-brand-strong, .hover\:bg-brand-strong:hover, .active\:bg-brand-strong:active) { background-color: #0F4F33; }
+:root[data-theme='dark'] .bg-loss { background-color: #B42318; }
+:root[data-theme='dark'] .bg-loss-strong { background-color: #8F1C13; }
+:root[data-theme='dark'] .bg-info { background-color: #0B5E8A; }
 
 /* Bundled Noto Sans Khmer covers Khmer, Latin, $ and ៛ — no external font request. */
 @font-face { font-family: 'Kamrai Sans'; src: url('/assets/fonts/NotoSansKhmer-Regular.ttf') format('truetype'); font-weight: 100 500; font-display: swap; }
@@ -37,7 +72,7 @@
     font-family: var(--font-sans);
     line-height: 1.6;
     background-color: var(--color-canvas);
-    color: var(--color-text-primary);
+    color: var(--color-ink);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;

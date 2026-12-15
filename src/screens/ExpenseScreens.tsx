@@ -130,7 +130,7 @@ export const AddExpenseScreen: React.FC = () => {
                   className={`pressable min-h-[52px] px-3 py-2 rounded-xl border flex items-center gap-2.5 text-left ${
                     selected
                       ? 'bg-brand-soft/60 border-brand text-brand-strong'
-                      : 'bg-white border-line text-ink'
+                      : 'bg-surface border-line text-ink'
                   }`}
                 >
                   <Icon
@@ -350,7 +350,7 @@ export const ExpenseHistoryScreen: React.FC = () => {
                 className={`pressable min-h-[38px] px-3 rounded-lg text-[13px] font-semibold border ${
                   editCategory === id
                     ? 'bg-brand text-white border-brand'
-                    : 'bg-white text-ink border-line'
+                    : 'bg-surface text-ink border-line'
                 }`}
               >
                 {labels.expenseCategories[id]}
