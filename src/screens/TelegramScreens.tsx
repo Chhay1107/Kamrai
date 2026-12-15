@@ -1,4 +1,11 @@
-import React, { useMemo } from 'react';
+import { useFinancialSummary } from '../hooks/useServerFigures';
+import React, { useMemo, useState } from 'react';
+import { useConnected } from '../context/ConnectedContext';
+import { sendOwnerReport } from '../services/documents';
+import { setDigest } from '../lib/db';
+import { useCloudSave } from '../hooks/useApproval';
+import { writeError } from '../i18n/profitExperience';
+import type { TelegramSettings } from '../types/kamrai';
 import {
   CheckCircle,
   Clock,
@@ -33,11 +40,39 @@ export const TelegramScreen: React.FC = () => {
   const handleDisconnect = async () => {
     try { await disconnect(); } catch { /* The connection panel displays the error. */ }
   };
+  // Cloud shop: the owner signed in through Telegram, so reports go to that chat; settings are saved on the server.
+  const cloud = useConnected();
+  const save = useCloudSave();
+  const [cloudBusy, setCloudBusy] = useState(false);
+  const isConnected = cloud ? true : telegram.connected;
+  const ready = cloud ? true : status?.ready;
+  const working = cloud ? cloudBusy : busy;
+  const setPref = (patch: Partial<TelegramSettings>) => {
+    if (!cloud) { updateTelegram(patch); return; }
+    const next = { ...telegram, ...patch };
+    const hour = Number(next.deliveryTime.slice(0, 2));
+    save.ask(labels.telegramTitle, `${next.dailyReportEnabled ? labels.dailyReportToggle : (shop.language === 'km' ? 'បិទរបាយការណ៍ប្រចាំថ្ងៃ' : 'Daily report off')} · ${next.deliveryTime}`, async () => {
+      if (patch.deliveryTime) await cloud.client.setReportHour(cloud.bootstrap.shop_id, hour);
+      if (patch.dailyReportEnabled !== undefined) await setDigest(cloud.bootstrap.shop_id, patch.dailyReportEnabled);
+      updateTelegram(patch);
+    });
+  };
+  const sendCloud = async (kind: 'daily' | 'weekly') => {
+    if (!cloud || cloudBusy) return;
+    setCloudBusy(true);
+    try {
+      await sendOwnerReport(kind, { shopId: cloud.bootstrap.shop_id, date: cloud.businessDate }, await cloud.client.accessToken());
+      showToast(kind === 'weekly' ? labels.reportPdfSent : labels.telegramReportSent);
+    } catch (err) { showToast(writeError(err, shop.language), 'error'); }
+    finally { setCloudBusy(false); }
+  };
   const handleSend = async () => {
+    if (cloud) return sendCloud('daily');
     try { if (await sendReport()) showToast(labels.telegramReportSent); }
     catch { /* The connection panel displays the error. */ }
   };
   const handleWeekly = async () => {
+    if (cloud) return sendCloud('weekly');
     try { if (await sendReport('weekly')) showToast(labels.reportPdfSent); }
     catch { showToast(labels.telegramSendFailed, 'error'); }
   };
@@ -47,12 +82,12 @@ export const TelegramScreen: React.FC = () => {
       <TopHeader title={labels.telegramTitle} onBack={goBack} />
 
       <main className="flex-1 overflow-y-auto no-scrollbar px-4 py-4 space-y-4">
-        {problemMessage && (
+        {!cloud && problemMessage && (
           <p role="status" className="rounded-xl bg-[#FEF3C7] border border-[#FDE68A] p-3 text-[13px] text-[#92400E]">
             {problemMessage}
           </p>
         )}
-        {problem === 'session' && (
+        {!cloud && problem === 'session' && (
           <Button variant="secondary" onClick={() => void telegramIntegration.resetSession()}>
             {labels.telegramReconnectBrowser}
           </Button>
@@ -63,7 +98,7 @@ export const TelegramScreen: React.FC = () => {
             <PaperPlaneTilt size={24} weight="fill" />
           </div>
           <div>
-            <h2 className="text-[18px] font-extrabold text-[#17211B] leading-snug">
+            <h2 className="text-[18px] font-extrabold text-[#17314B] leading-snug">
               {labels.telegramHeading}
             </h2>
             <p className="text-[13px] text-[#64748B] mt-1 leading-relaxed">
@@ -73,7 +108,7 @@ export const TelegramScreen: React.FC = () => {
 
           <div className="pt-2 border-t border-[#E2E8F0] flex items-center justify-between gap-2">
             <div>
-              {telegram.connected ? (
+              {isConnected ? (
                 <StatusBadge tone="success">
                   <CheckCircle size={13} weight="fill" />
                   <span>{labels.telegramConnected}</span>
@@ -81,14 +116,14 @@ export const TelegramScreen: React.FC = () => {
               ) : (
                 <StatusBadge tone="neutral">{labels.telegramNotConnected}</StatusBadge>
               )}
-              {telegram.connected && (
+              {isConnected && (
                 <p className="text-[12px] text-[#64748B] mt-1 font-medium">
-                  {telegram.accountName}
+                  {cloud ? cloud.bootstrap.name : telegram.accountName}
                 </p>
               )}
             </div>
 
-            {telegram.connected || connectionUrl ? (
+            {cloud ? null : telegram.connected || connectionUrl ? (
               <button
                 type="button"
                 disabled={busy}
@@ -103,7 +138,7 @@ export const TelegramScreen: React.FC = () => {
               </Button>
             )}
           </div>
-          {connectionUrl && (
+          {!cloud && connectionUrl && (
             <div className="rounded-xl bg-[#F0F9FF] border border-[#BAE6FD] p-3 space-y-3">
               <p className="text-[13px] text-[#075985]">{labels.telegramLinkInstructions}</p>
               <a href={connectionUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
@@ -116,35 +151,35 @@ export const TelegramScreen: React.FC = () => {
               </button>
             </div>
           )}
-          {telegram.connected && (
+          {isConnected && (
             <div className="space-y-2">
-              <Button variant="secondary" disabled={busy || !status?.ready} onClick={handleSend}>
-                {busy ? labels.telegramWorking : labels.telegramSendNow}
+              <Button variant="secondary" disabled={working || !ready} onClick={handleSend}>
+                {working ? labels.telegramWorking : labels.telegramSendNow}
               </Button>
-              <Button variant="secondary" disabled={busy || !status?.ready} onClick={handleWeekly}>{labels.weeklyReportButton}</Button>
+              <Button variant="secondary" disabled={working || !ready} onClick={handleWeekly}>{labels.weeklyReportButton}</Button>
             </div>
           )}
         </section>
 
         {/* Preferences */}
         <section className="card-elevated rounded-2xl p-4 space-y-4">
-          <label className="min-h-[44px] flex items-center gap-3 text-[14px] font-semibold">
-            <input type="checkbox" className="w-5 h-5 accent-[#15803D]" checked={telegram.dailyPdfEnabled !== false}
+          {!cloud && <label className="min-h-[44px] flex items-center gap-3 text-[14px] font-semibold">
+            <input type="checkbox" className="w-5 h-5 accent-[#3B7CB9]" checked={telegram.dailyPdfEnabled !== false}
               onChange={e => updateTelegram({ dailyPdfEnabled: e.target.checked })} />
             {labels.attachDailyPdf}
-          </label>
+          </label>}
           <div className="flex items-center justify-between gap-3">
-            <span id="telegram-daily-label" className="text-[14px] font-bold text-[#17211B]">{labels.dailyReportToggle}</span>
+            <span id="telegram-daily-label" className="text-[14px] font-bold text-[#17314B]">{labels.dailyReportToggle}</span>
             <button
               type="button"
               role="switch"
               aria-labelledby="telegram-daily-label"
               aria-checked={telegram.dailyReportEnabled}
               onClick={() =>
-                updateTelegram({ dailyReportEnabled: !telegram.dailyReportEnabled })
+                setPref({ dailyReportEnabled: !telegram.dailyReportEnabled })
               }
               className={`pressable w-12 h-7 rounded-full p-0.5 transition-colors flex items-center ${
-                telegram.dailyReportEnabled ? 'bg-[#15803D] justify-end' : 'bg-[#CBD5E1] justify-start'
+                telegram.dailyReportEnabled ? 'bg-[#3B7CB9] justify-end' : 'bg-[#CBD5E1] justify-start'
               }`}
             >
               <span className="w-6 h-6 rounded-full bg-white shadow-xs" />
@@ -152,7 +187,7 @@ export const TelegramScreen: React.FC = () => {
           </div>
 
           <div className="space-y-2 pt-2 border-t border-[#E2E8F0]">
-            <p className="text-[13px] font-semibold text-[#17211B] flex items-center gap-1.5">
+            <p className="text-[13px] font-semibold text-[#17314B] flex items-center gap-1.5">
               <Clock size={16} className="text-[#64748B]" />
               <span>{labels.deliveryTimeLabel}</span>
             </p>
@@ -161,12 +196,12 @@ export const TelegramScreen: React.FC = () => {
                 <button
                   key={tm}
                   type="button"
-                  onClick={() => updateTelegram({ deliveryTime: tm })}
+                  onClick={() => setPref({ deliveryTime: tm })}
                   aria-pressed={telegram.deliveryTime === tm}
                   className={`pressable min-h-[40px] rounded-xl text-[13px] font-bold tabular-nums border ${
                     telegram.deliveryTime === tm
-                      ? 'bg-[#15803D] text-white border-[#15803D]'
-                      : 'bg-white text-[#17211B] border-[#E2E8F0]'
+                      ? 'bg-[#3B7CB9] text-white border-[#3B7CB9]'
+                      : 'bg-white text-[#17314B] border-[#E2E8F0]'
                   }`}
                 >
                   {tm}
@@ -176,8 +211,8 @@ export const TelegramScreen: React.FC = () => {
           </div>
           <p className="text-[12px] text-[#64748B]">{status?.timeZone || 'Asia/Phnom_Penh'}</p>
 
-          <div className="space-y-2 pt-2 border-t border-[#E2E8F0]">
-            <p className="text-[13px] font-semibold text-[#17211B] flex items-center gap-1.5">
+          {!cloud && <div className="space-y-2 pt-2 border-t border-[#E2E8F0]">
+            <p className="text-[13px] font-semibold text-[#17314B] flex items-center gap-1.5">
               <Translate size={16} className="text-[#64748B]" />
               <span>{labels.reportLanguageLabel}</span>
             </p>
@@ -189,20 +224,21 @@ export const TelegramScreen: React.FC = () => {
                 { value: 'km', label: 'ខ្មែរ (Khmer)' },
               ]}
             />
-          </div>
+          </div>}
         </section>
 
         <Button onClick={() => navigate('telegram-preview')}>
           {labels.previewReportBtn}
         </Button>
         <div className="space-y-1 text-[12px] text-[#64748B]">
-          <p>{labels.botCommandsNote}</p>
-          <p>{labels.telegramLocalNote}</p>
+          {!cloud && <p>{labels.botCommandsNote}</p>}
+          {!cloud && <p>{labels.telegramLocalNote}</p>}
           {status?.lastSyncedAt && <p>{labels.telegramLastSynced}: {new Date(status.lastSyncedAt).toLocaleString(
             shop.language === 'km' ? 'km-KH' : 'en-US', { timeZone: status.timeZone })}</p>}
           {status?.lastDelivery && <p>{labels.telegramLastDelivery}: {status.lastDelivery}</p>}
         </div>
       </main>
+      {save.dialog}
     </div>
   );
 };
@@ -214,12 +250,10 @@ export const TelegramPreviewScreen: React.FC = () => {
 
   const previewLang = telegram.reportLanguage;
 
-  const todaySummary = useMemo(() => {
-    const todayKey = getOffsetDateKey(0);
-    const todaySales = sales.filter((s) => toLocalDateKey(s.createdAt) === todayKey);
-    const todayExp = expenses.filter((e) => e.date === todayKey);
-    return computeFinancialSummary(todaySales, todayExp);
-  }, [sales, expenses]);
+  const todayKey = getOffsetDateKey(0);
+  const todaySales = useMemo(() => sales.filter((s) => toLocalDateKey(s.createdAt) === todayKey), [sales, todayKey]);
+  const todayExp = useMemo(() => expenses.filter((e) => e.date === todayKey), [expenses, todayKey]);
+  const todaySummary = useFinancialSummary(todaySales, todayExp, todayKey, todayKey);
 
   const fmt = (val: number) => formatMoney(val, shop.currency, shop.exchangeRate);
 
@@ -234,7 +268,7 @@ export const TelegramPreviewScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => updateTelegram({ reportLanguage: isKm ? 'en' : 'km' })}
-            className="pressable min-h-[36px] px-2.5 rounded-lg bg-white border border-[#E2E8F0] text-[12px] font-bold text-[#17211B]"
+            className="pressable min-h-[36px] px-2.5 rounded-lg bg-white border border-[#E2E8F0] text-[12px] font-bold text-[#17314B]"
           >
             {isKm ? 'EN' : 'ខ្មែរ'}
           </button>
@@ -244,7 +278,7 @@ export const TelegramPreviewScreen: React.FC = () => {
       <main className="flex-1 overflow-y-auto no-scrollbar px-4 py-4 space-y-3">
         {/* Telegram report preview */}
         <div className="flex justify-center">
-          <span className="px-3 py-1 rounded-full bg-[#17211B]/20 text-white text-[11px] font-semibold">
+          <span className="px-3 py-1 rounded-full bg-[#17314B]/20 text-white text-[11px] font-semibold">
             {isKm ? 'ថ្ងៃនេះ' : 'Today'} · {telegram.deliveryTime}
           </span>
         </div>
@@ -253,13 +287,11 @@ export const TelegramPreviewScreen: React.FC = () => {
         <div className="max-w-[330px] space-y-1.5">
           <div className="bg-white rounded-2xl rounded-tl-sm p-4 shadow-sm border border-[#CBD5E1]/60 space-y-2.5">
             <div className="flex items-center gap-2 pb-2 border-b border-[#E2E8F0]">
-              <div className="w-7 h-7 rounded-full bg-[#15803D] text-white text-[12px] font-extrabold flex items-center justify-center">
-                ក
-              </div>
+              <img src={`${import.meta.env.BASE_URL}assets/brand/kamrai-icon.png`} alt="" className="w-7 h-7 rounded-full" />
               <span className="text-[13px] font-bold text-[#0284C7]">{labels.telegramBotName}</span>
             </div>
 
-            <div className="text-[13.5px] leading-relaxed text-[#17211B] space-y-1">
+            <div className="text-[13.5px] leading-relaxed text-[#17314B] space-y-1">
               <p className="font-extrabold text-[14px]">
                 {isKm ? 'របាយការណ៍ហាងប្រចាំថ្ងៃ កម្រៃ' : 'Kamrai Daily Shop Report'}
               </p>
@@ -284,7 +316,7 @@ export const TelegramPreviewScreen: React.FC = () => {
                   {isKm ? 'ចំណាយហាង៖' : 'Business expenses:'}{' '}
                   <strong>{fmt(todaySummary.businessExpenses)}</strong>
                 </p>
-                <p className="text-[#15803D]">
+                <p className="text-[#3B7CB9]">
                   {isKm ? 'ចំណេញសុទ្ធប៉ាន់ស្មាន៖' : 'Estimated net profit:'}{' '}
                   <strong>{fmt(todaySummary.estimatedNetProfit)}</strong>
                 </p>
@@ -302,7 +334,7 @@ export const TelegramPreviewScreen: React.FC = () => {
                 </p>
               </div>
 
-              <p className="pt-2 font-semibold text-[#14532D]">
+              <p className="pt-2 font-semibold text-[#1F4E7A]">
                 {isKm
                   ? `ថ្ងៃនេះហាងរបស់អ្នកចំណេញប៉ាន់ស្មានបាន ${fmt(todaySummary.estimatedNetProfit)}។`
                   : `Your business earned an estimated ${fmt(todaySummary.estimatedNetProfit)} today.`}

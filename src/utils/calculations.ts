@@ -85,6 +85,17 @@ export function isDateInRange(
   return true;
 }
 
+/** First and last day (inclusive) of a range, matching isDateInRange. */
+export function rangeBounds(range: DateRangeKey, customStart?: string, customEnd?: string): { from: string; to: string } {
+  const today = getOffsetDateKey(0);
+  if (range === 'today') return { from: today, to: today };
+  if (range === 'yesterday') { const y = getOffsetDateKey(1); return { from: y, to: y }; }
+  if (range === 'week') return { from: getOffsetDateKey((new Date().getDay() + 6) % 7), to: today };
+  if (range === 'month') return { from: getOffsetDateKey(29), to: today };
+  if (range === 'custom') return { from: customStart || getOffsetDateKey(6), to: customEnd || today };
+  return { from: getOffsetDateKey(364), to: today };
+}
+
 /** Compute exact financial summary for a set of sales and expenses */
 export function computeFinancialSummary(sales: Sale[], expenses: Expense[]): FinancialSummary {
   const activeSales = sales.filter((s) => s.status === 'completed');

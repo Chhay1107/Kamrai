@@ -1,3 +1,6 @@
+import { useCloudSave } from '../hooks/useApproval';
+import * as cloudWrites from '../data/cloudWrites';
+import { writeError } from '../i18n/profitExperience';
 import React, { useState } from 'react';
 import {
   ArrowCounterClockwise,
@@ -11,7 +14,7 @@ import {
 } from '@phosphor-icons/react';
 import { useApp } from '../context/AppContext';
 import { t } from '../i18n/translations';
-import type { BusinessType, Currency } from '../types/kamrai';
+import type { Language, BusinessType, Currency } from '../types/kamrai';
 import { miniAppRequest } from '../services/miniapp';
 import {
   BottomSheet,
@@ -39,6 +42,7 @@ export const SettingsScreen: React.FC = () => {
     showToast,
   } = useApp();
   const labels = t(shop.language);
+  const save = useCloudSave();
 
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [nameInput, setNameInput] = useState(shop.name);
@@ -61,6 +65,15 @@ export const SettingsScreen: React.FC = () => {
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
     if (!nameInput.trim()) return;
+    if (save.cloud) {
+      const name = nameInput.trim(), businessType = categoryInput;
+      setEditProfileOpen(false);
+      save.ask(labels.settingsTitle, `${name} · ${labels.businessTypes[businessType]}`, async () => {
+        await cloudWrites.saveShopProfile(save.shopId, name, businessType);
+        updateShop({ name, businessType });
+      });
+      return;
+    }
     updateShop({ name: nameInput.trim(), businessType: categoryInput });
     setEditProfileOpen(false);
     showToast(labels.toastSaved);
@@ -82,11 +95,11 @@ export const SettingsScreen: React.FC = () => {
           className="pressable w-full card-elevated rounded-2xl p-4 flex items-center justify-between gap-3 text-left"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-12 h-12 rounded-xl bg-[#DCFCE7] text-[#15803D] flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-xl bg-[#E6F0FA] text-[#3B7CB9] flex items-center justify-center shrink-0">
               <Storefront size={24} weight="duotone" />
             </div>
             <div className="min-w-0">
-              <p className="text-[16px] font-extrabold text-[#17211B] truncate">{shop.name}</p>
+              <p className="text-[16px] font-extrabold text-[#17314B] truncate">{shop.name}</p>
               <p className="text-[13px] text-[#64748B]">{labels.businessTypes[shop.businessType]}</p>
             </div>
           </div>
@@ -96,13 +109,17 @@ export const SettingsScreen: React.FC = () => {
         {/* Language & Currency */}
         <section className="card-elevated rounded-2xl p-4 space-y-4">
           <div className="space-y-2">
-            <p className="text-[13px] font-bold text-[#17211B] flex items-center gap-1.5">
-              <Translate size={16} className="text-[#15803D]" />
+            <p className="text-[13px] font-bold text-[#17314B] flex items-center gap-1.5">
+              <Translate size={16} className="text-[#3B7CB9]" />
               <span>{labels.languageLabel}</span>
             </p>
             <SegmentedControl
               value={shop.language}
-              onChange={setLanguage}
+              onChange={(lang: Language) => {
+                if (!save.cloud) { setLanguage(lang); return; }
+                void cloudWrites.saveLanguage(save.shopId, lang).then(() => setLanguage(lang))
+                  .catch((err) => showToast(writeError(err, shop.language), 'error'));
+              }}
               options={[
                 { value: 'en', label: 'English' },
                 { value: 'km', label: 'ខ្មែរ (Khmer)' },
@@ -111,15 +128,15 @@ export const SettingsScreen: React.FC = () => {
           </div>
 
           <div className="space-y-2 pt-2 border-t border-[#E2E8F0]">
-            <p className="text-[13px] font-bold text-[#17211B]">{labels.defaultCurrencyLabel}</p>
-            <SegmentedControl
+            <p className="text-[13px] font-bold text-[#17314B]">{labels.defaultCurrencyLabel}</p>
+            {save.cloud ? <p className="text-[14px] font-semibold text-[#17314B]">{shop.currency === 'USD' ? 'USD ($)' : 'KHR (៛)'}</p> : <SegmentedControl
               value={shop.currency}
               onChange={(curr: Currency) => updateShop({ currency: curr })}
               options={[
                 { value: 'USD', label: 'USD ($)' },
                 { value: 'KHR', label: 'KHR (៛)' },
               ]}
-            />
+            />}
             <p className="text-[11px] text-[#64748B]">{labels.exchangeRateNote}</p>
           </div>
         </section>
@@ -127,14 +144,14 @@ export const SettingsScreen: React.FC = () => {
         {/* Integrations & Tools */}
         <section className="card-elevated rounded-2xl divide-y divide-[#E2E8F0] overflow-hidden">
           {cloudSync && <button type="button" onClick={() => setFeedbackOpen(true)}
-            className="pressable w-full min-h-[48px] px-4 py-3.5 text-left text-[14px] font-semibold text-[#15803D]">
+            className="pressable w-full min-h-[48px] px-4 py-3.5 text-left text-[14px] font-semibold text-[#3B7CB9]">
             {shop.language === 'km' ? 'ផ្ញើមតិយោបល់សម្រាប់ការសាកល្បង' : 'Send pilot feedback'}
           </button>}
           <button type="button" onClick={() => navigate('invoice-template')}
             className="pressable w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#F7F8FA]">
             <div className="flex items-center gap-3">
-              <Receipt size={20} className="text-[#15803D]" />
-              <span className="text-[14px] font-semibold text-[#17211B]">{labels.invoiceTemplateTitle}</span>
+              <Receipt size={20} className="text-[#3B7CB9]" />
+              <span className="text-[14px] font-semibold text-[#17314B]">{labels.invoiceTemplateTitle}</span>
             </div>
             <CaretRight size={18} className="text-[#64748B]" />
           </button>
@@ -145,7 +162,7 @@ export const SettingsScreen: React.FC = () => {
           >
             <div className="flex items-center gap-3">
               <PaperPlaneTilt size={20} className="text-[#0284C7]" weight="fill" />
-              <span className="text-[14px] font-semibold text-[#17211B]">
+              <span className="text-[14px] font-semibold text-[#17314B]">
                 {labels.telegramReportsRow}
               </span>
             </div>
@@ -164,26 +181,26 @@ export const SettingsScreen: React.FC = () => {
           >
             <div className="flex items-center gap-3">
               <Receipt size={20} className="text-[#D97706]" />
-              <span className="text-[14px] font-semibold text-[#17211B]">
+              <span className="text-[14px] font-semibold text-[#17314B]">
                 {labels.expenseHistoryTitle}
               </span>
             </div>
             <CaretRight size={18} className="text-[#64748B]" />
           </button>
 
-          <button
+          {!save.cloud && <button
             type="button"
             onClick={() => applyProductTemplate(shop.businessType)}
             className="pressable w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#F7F8FA]"
           >
             <div className="flex items-center gap-3">
-              <ShoppingBagOpen size={20} className="text-[#15803D]" />
-              <span className="text-[14px] font-semibold text-[#17211B]">
+              <ShoppingBagOpen size={20} className="text-[#3B7CB9]" />
+              <span className="text-[14px] font-semibold text-[#17314B]">
                 {labels.productTemplatesRow}
               </span>
             </div>
             <CaretRight size={18} className="text-[#64748B]" />
-          </button>
+          </button>}
 
           <button
             type="button"
@@ -192,7 +209,7 @@ export const SettingsScreen: React.FC = () => {
           >
             <div className="flex items-center gap-3">
               <Question size={20} className="text-[#64748B]" />
-              <span className="text-[14px] font-semibold text-[#17211B]">
+              <span className="text-[14px] font-semibold text-[#17314B]">
                 {labels.helpSupportRow}
               </span>
             </div>
@@ -201,7 +218,7 @@ export const SettingsScreen: React.FC = () => {
         </section>
 
         {/* Usability Testing Demo Controls */}
-        {!cloudSync && <section className="space-y-2.5 pt-2 pb-4">
+        {!cloudSync && !save.cloud && <section className="space-y-2.5 pt-2 pb-4">
           <Button variant="secondary" onClick={() => setResetConfirmOpen(true)}>
             <ArrowCounterClockwise size={18} />
             <span>{labels.resetDemoData}</span>
@@ -236,7 +253,7 @@ export const SettingsScreen: React.FC = () => {
             onChange={(e) => setNameInput(e.target.value)}
           />
           <div className="space-y-2">
-            <p className="text-[14px] font-semibold text-[#17211B]">{labels.businessTypeLabel}</p>
+            <p className="text-[14px] font-semibold text-[#17314B]">{labels.businessTypeLabel}</p>
             <div className="flex flex-wrap gap-2">
               {(['grocery', 'food', 'clothing', 'market', 'other'] as BusinessType[]).map((bt) => (
                 <button
@@ -245,8 +262,8 @@ export const SettingsScreen: React.FC = () => {
                   onClick={() => setCategoryInput(bt)}
                   className={`pressable min-h-[38px] px-3 rounded-lg text-[13px] font-semibold border ${
                     categoryInput === bt
-                      ? 'bg-[#15803D] text-white border-[#15803D]'
-                      : 'bg-white text-[#17211B] border-[#E2E8F0]'
+                      ? 'bg-[#3B7CB9] text-white border-[#3B7CB9]'
+                      : 'bg-white text-[#17314B] border-[#E2E8F0]'
                   }`}
                 >
                   {labels.businessTypes[bt]}
@@ -268,6 +285,7 @@ export const SettingsScreen: React.FC = () => {
         </div>
       </BottomSheet>
 
+      {save.dialog}
       <ConfirmDialog
         open={resetConfirmOpen}
         title={labels.resetConfirmTitle}

@@ -90,7 +90,7 @@ export const AddExpenseScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('expense-history')}
-            className="pressable px-2.5 py-1.5 rounded-lg text-[13px] font-semibold text-[#15803D]"
+            className="pressable px-2.5 py-1.5 rounded-lg text-[13px] font-semibold text-[#3B7CB9]"
           >
             {labels.expenseHistoryTitle}
           </button>
@@ -117,7 +117,7 @@ export const AddExpenseScreen: React.FC = () => {
         />
 
         <div className="space-y-2">
-          <p className="text-[14px] font-semibold text-[#17211B]">{labels.expenseCategoryLabel}</p>
+          <p className="text-[14px] font-semibold text-[#17314B]">{labels.expenseCategoryLabel}</p>
           <div className="grid grid-cols-2 gap-2">
             {[...EXPENSE_CATEGORIES, ...(repositoryMode ? [{ id: 'owner_withdrawal' as const, Icon: Receipt }] : [])].map(({ id, Icon }) => {
               const selected = category === id;
@@ -129,14 +129,14 @@ export const AddExpenseScreen: React.FC = () => {
                   aria-pressed={selected}
                   className={`pressable min-h-[52px] px-3 py-2 rounded-xl border flex items-center gap-2.5 text-left ${
                     selected
-                      ? 'bg-[#DCFCE7]/60 border-[#15803D] text-[#14532D]'
-                      : 'bg-white border-[#E2E8F0] text-[#17211B]'
+                      ? 'bg-[#E6F0FA]/60 border-[#3B7CB9] text-[#1F4E7A]'
+                      : 'bg-white border-[#E2E8F0] text-[#17314B]'
                   }`}
                 >
                   <Icon
                     size={20}
                     weight={selected ? 'fill' : 'regular'}
-                    className={selected ? 'text-[#15803D]' : 'text-[#64748B]'}
+                    className={selected ? 'text-[#3B7CB9]' : 'text-[#64748B]'}
                   />
                   <span className="text-[13px] font-semibold">{labels.expenseCategories[id]}</span>
                 </button>
@@ -247,7 +247,7 @@ export const ExpenseHistoryScreen: React.FC = () => {
         {voidError && <p role="alert" className="text-sm text-red-800">{voidError}</p>}
         <section className="card-elevated rounded-2xl p-4 flex items-center justify-between">
           <span className="text-[14px] font-semibold text-[#64748B]">{labels.totalExpensesLabel}</span>
-          <span className="text-[22px] font-extrabold text-[#17211B] tabular-nums">
+          <span className="text-[22px] font-extrabold text-[#17314B] tabular-nums">
             {formatMoney(totalAll, shop.currency, shop.exchangeRate)}
           </span>
         </section>
@@ -270,7 +270,7 @@ export const ExpenseHistoryScreen: React.FC = () => {
                 <h2 className="text-[13px] font-bold text-[#64748B]">
                   {formatDateHeading(dateKey, shop.language)}
                 </h2>
-                <span className="text-[13px] font-bold text-[#17211B] tabular-nums">
+                <span className="text-[13px] font-bold text-[#17314B] tabular-nums">
                   {formatMoney(group.dailyTotal, shop.currency, shop.exchangeRate)}
                 </span>
               </div>
@@ -287,7 +287,7 @@ export const ExpenseHistoryScreen: React.FC = () => {
                           <Icon size={20} weight="fill" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-[14px] font-bold text-[#17211B]">
+                          <p className="text-[14px] font-bold text-[#17314B]">
                             {labels.expenseCategories[exp.category]}
                           </p>
                           {exp.category === 'owner_withdrawal' && <p className="text-xs text-blue-800">{copy.withdrawalNote}</p>}
@@ -298,7 +298,7 @@ export const ExpenseHistoryScreen: React.FC = () => {
                       </div>
 
                       <div className="flex items-center gap-1 shrink-0">
-                        <span className="text-[15px] font-bold text-[#17211B] tabular-nums mr-1">
+                        <span className="text-[15px] font-bold text-[#17314B] tabular-nums mr-1">
                           {formatMoney(exp.amount, shop.currency, shop.exchangeRate)}
                         </span>
                         {!repositoryMode && <button
@@ -349,8 +349,8 @@ export const ExpenseHistoryScreen: React.FC = () => {
                 onClick={() => setEditCategory(id)}
                 className={`pressable min-h-[38px] px-3 rounded-lg text-[13px] font-semibold border ${
                   editCategory === id
-                    ? 'bg-[#15803D] text-white border-[#15803D]'
-                    : 'bg-white text-[#17211B] border-[#E2E8F0]'
+                    ? 'bg-[#3B7CB9] text-white border-[#3B7CB9]'
+                    : 'bg-white text-[#17314B] border-[#E2E8F0]'
                 }`}
               >
                 {labels.expenseCategories[id]}

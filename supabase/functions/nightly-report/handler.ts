@@ -1,4 +1,4 @@
-import { safeEqual } from '../_shared/jwt.ts';
+import { safeEqual, signJwtHS256 } from '../_shared/jwt.ts';
 import { json, rpc, type Env, type FetchLike } from '../_shared/http.ts';
 import { digestTarget, formatReport, openLabel, type Lang, type ShopReport } from '../_shared/report.ts';
 
@@ -38,7 +38,7 @@ export async function handleNightlyReport(req: Request, env: Env, fetchImpl: Fet
   }
 
   const appUrl = /^https:\/\/[^/\s]+/.test(env.PUBLIC_APP_URL ?? '') ? env.PUBLIC_APP_URL!.replace(/\/$/, '') : '';
-  let sent = 0, skipped = 0;
+  let sent = 0, skipped = 0, pdfs = 0;
   const failed: { shop_id: string; telegram_id: number; error: string }[] = [];
   for (const shop of shops) {
     let claimed = false;
@@ -71,10 +71,39 @@ export async function handleNightlyReport(req: Request, env: Env, fetchImpl: Fet
       }
       failed.push({ shop_id: shop.shop_id, telegram_id: rcpt.telegram_id, error: lastError });
     }
+    if (shopSent > 0) pdfs += await sendReportPdfs(env, fetchImpl, appUrl, shop, failed);
     try {
       await rpc(env, fetchImpl, 'digest_mark', { p_shop_id: shop.shop_id, p_date: shop.date, p_sent: shopSent > 0, p_error: lastError || null });
     } catch { /* the claim already counted this attempt */ }
   }
-  console.log(`nightly-report: shops=${shops.length} sent=${sent} skipped=${skipped} failed=${failed.length}`);
-  return json({ shops: shops.length, sent, skipped, failed });
+  console.log(`nightly-report: shops=${shops.length} sent=${sent} pdfs=${pdfs} skipped=${skipped} failed=${failed.length}`);
+  return json({ shops: shops.length, sent, pdfs, skipped, failed });
+}
+
+/**
+ * After the text digest: the daily report PDF, plus the weekly PDF when the business date is a Sunday.
+ * The PDF gateway (Railway) renders from owner_document with a 5-minute session for each owner, so the
+ * service key never leaves Supabase and SQL still checks ownership. A PDF failure never undoes the digest.
+ */
+export async function sendReportPdfs(env: Env, fetchImpl: FetchLike, appUrl: string, shop: ShopReport,
+  failed: { shop_id: string; telegram_id: number; error: string }[]): Promise<number> {
+  if (!appUrl || !env.JWT_SECRET) return 0;
+  const kinds = new Date(`${shop.date}T00:00:00Z`).getUTCDay() === 0 ? ['daily', 'weekly'] : ['daily'];
+  let owners: string[] = [];
+  try { owners = await rpc<string[]>(env, fetchImpl, 'digest_owner_ids', { p_shop_id: shop.shop_id }); }
+  catch { failed.push({ shop_id: shop.shop_id, telegram_id: 0, error: 'pdf_owner_lookup' }); return 0; }
+  let n = 0;
+  for (const owner of owners) {
+    const iat = Math.floor(Date.now() / 1000);
+    const token = await signJwtHS256({ aud: 'authenticated', role: 'authenticated', sub: owner, iat, exp: iat + 300 }, env.JWT_SECRET);
+    for (const kind of kinds) {
+      try {
+        const res = await fetchImpl(`${appUrl}/api/documents/${kind}/telegram`, { method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ shopId: shop.shop_id, date: shop.date }) });
+        if (res.ok) n++; else failed.push({ shop_id: shop.shop_id, telegram_id: 0, error: `pdf_${kind}_${res.status}` });
+      } catch { failed.push({ shop_id: shop.shop_id, telegram_id: 0, error: `pdf_${kind}_transport` }); }
+    }
+  }
+  return n;
 }

@@ -18,7 +18,7 @@ export function RepositorySyncStatus() {
     catch (e) { setError(writeError(e, shop.language)); }
     finally { setBusy(false); }
   };
-  return <div className={`shrink-0 border-b px-4 py-2 text-xs ${repositoryStatus === 'saved' ? 'border-[#DCFCE7] bg-[#F0FDF4] text-[#14532D]' : repositoryStatus === 'failed' ? 'border-red-200 bg-red-50 text-red-900' : 'border-[#FDE68A] bg-[#FEF3C7] text-[#78350F]'}`}>
+  return <div className={`shrink-0 border-b px-4 py-2 text-xs ${repositoryStatus === 'saved' ? 'border-[#E6F0FA] bg-[#F2F7FC] text-[#1F4E7A]' : repositoryStatus === 'failed' ? 'border-red-200 bg-red-50 text-red-900' : 'border-[#FDE68A] bg-[#FEF3C7] text-[#78350F]'}`}>
     <p role="status">{repositoryStatus === 'saving' ? copy.saving : repositoryStatus === 'pending' ? copy.pending : repositoryStatus === 'failed' ? copy.failed : copy.saved}</p>
     {repositoryStatus !== 'saved' && <button className="min-h-11 underline font-semibold" onClick={() => { void retryRepository(); }}>{copy.retry}</button>}
     {failedDrafts.length > 0 && <button className="min-h-11 ml-3 underline font-semibold" onClick={() => setOpen(true)}>{copy.reviewFailed}</button>}

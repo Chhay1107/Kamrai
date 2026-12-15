@@ -6,9 +6,9 @@ import type { ShopType } from './handoff';
 
 export const FONT = "'Kamrai Document','Inter',system-ui,sans-serif";   // embedded Noto Sans Khmer + Latin
 const BTN = 'w-full min-h-[48px] rounded-xl px-4 font-semibold text-[16px] leading-[1.6] active:opacity-80 disabled:opacity-50';
-const PRIMARY = `${BTN} bg-[var(--tg-theme-button-color,#15803D)] text-[var(--tg-theme-button-text-color,#fff)]`;
-const SECONDARY = `${BTN} bg-transparent text-[var(--tg-theme-link-color,#15803D)] border border-[var(--tg-theme-hint-color,#94a3b8)]/40`;
-const INPUT = 'w-full min-h-[48px] rounded-xl px-3 text-[16px] leading-[1.6] bg-[var(--tg-theme-secondary-bg-color,#f1f5f9)] text-[var(--tg-theme-text-color,#0f172a)] border border-transparent focus:border-[var(--tg-theme-button-color,#15803D)] outline-none';
+const PRIMARY = `${BTN} bg-[var(--tg-theme-button-color,#3B7CB9)] text-[var(--tg-theme-button-text-color,#fff)]`;
+const SECONDARY = `${BTN} bg-transparent text-[var(--tg-theme-link-color,#3B7CB9)] border border-[var(--tg-theme-hint-color,#94a3b8)]/40`;
+const INPUT = 'w-full min-h-[48px] rounded-xl px-3 text-[16px] leading-[1.6] bg-[var(--tg-theme-secondary-bg-color,#f1f5f9)] text-[var(--tg-theme-text-color,#0f172a)] border border-transparent focus:border-[var(--tg-theme-button-color,#3B7CB9)] outline-none';
 
 export type T = ReturnType<typeof textFor>;
 export const tr = (lang: Lang) => textFor(lang);
@@ -25,7 +25,7 @@ export function Layout(p: { lang: Lang; flow: Flow; step: StepId; showProgress?:
             aria-label={fillText(t.stepOf, prog)} className="space-y-1">
             <p className="text-[13px] leading-[1.7] text-[var(--tg-theme-hint-color,#64748b)]">{fillText(t.stepOf, prog)}</p>
             <div className="h-1.5 rounded-full bg-[var(--tg-theme-secondary-bg-color,#e2e8f0)] overflow-hidden">
-              <div className="h-full bg-[var(--tg-theme-button-color,#15803D)]" style={{ width: `${(prog.current / prog.total) * 100}%` }} />
+              <div className="h-full bg-[var(--tg-theme-button-color,#3B7CB9)]" style={{ width: `${(prog.current / prog.total) * 100}%` }} />
             </div>
           </div>
         )}
@@ -63,7 +63,7 @@ export function LangSwitch(p: { lang: Lang; onChange: (l: Lang) => void }) {
       {(['km', 'en'] as const).map((l) => (
         <button key={l} type="button" aria-pressed={p.lang === l} onClick={() => p.onChange(l)}
           className={`flex-1 min-h-[48px] rounded-xl font-semibold text-[16px] border ${p.lang === l
-            ? 'bg-[var(--tg-theme-button-color,#15803D)] text-[var(--tg-theme-button-text-color,#fff)] border-transparent'
+            ? 'bg-[var(--tg-theme-button-color,#3B7CB9)] text-[var(--tg-theme-button-text-color,#fff)] border-transparent'
             : 'bg-transparent border-[var(--tg-theme-hint-color,#94a3b8)]/40'}`}>
           {l === 'km' ? t.langKm : t.langEn}
         </button>
@@ -114,7 +114,7 @@ export function ShopBasics(p: {
   const t = tr(p.lang);
   const types: [ShopType, string][] = [['drinks_food', t.typeDrinksFood], ['accessories_goods', t.typeAccessories], ['general', t.typeGeneral]];
   const choice = (on: boolean) => `w-full min-h-[48px] rounded-xl px-4 text-left text-[16px] leading-[1.6] border ${on
-    ? 'border-[var(--tg-theme-button-color,#15803D)] bg-[var(--tg-theme-button-color,#15803D)]/10 font-semibold'
+    ? 'border-[var(--tg-theme-button-color,#3B7CB9)] bg-[var(--tg-theme-button-color,#3B7CB9)]/10 font-semibold'
     : 'border-[var(--tg-theme-hint-color,#94a3b8)]/40'}`;
   return <>
     <label className="block space-y-1">

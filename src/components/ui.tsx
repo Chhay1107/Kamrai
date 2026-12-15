@@ -28,13 +28,13 @@ export const Button: React.FC<ButtonProps> = ({
   ...rest
 }) => {
   const base =
-    'pressable inline-flex items-center justify-center gap-2 font-semibold select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-2 disabled:opacity-45 disabled:pointer-events-none';
+    'pressable inline-flex items-center justify-center gap-2 font-semibold select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3B7CB9] focus-visible:ring-offset-2 disabled:opacity-45 disabled:pointer-events-none';
   const sizes = size === 'lg' ? 'min-h-[48px] px-4 py-3 text-[15px] rounded-xl' : 'min-h-[44px] px-3.5 py-2 text-[14px] rounded-lg';
 
   const variants: Record<NonNullable<ButtonProps['variant']>, string> = {
-    primary: 'bg-[#15803D] text-white hover:bg-[#14532D] shadow-xs',
-    secondary: 'bg-white text-[#17211B] border border-[#E2E8F0] hover:bg-[#F7F8FA]',
-    tertiary: 'bg-transparent text-[#15803D] hover:bg-[#DCFCE7]/50',
+    primary: 'bg-[#3B7CB9] text-white hover:bg-[#1F4E7A] shadow-xs',
+    secondary: 'bg-white text-[#17314B] border border-[#E2E8F0] hover:bg-[#F7F8FA]',
+    tertiary: 'bg-transparent text-[#3B7CB9] hover:bg-[#E6F0FA]/50',
     destructive: 'bg-[#DC2626] text-white hover:bg-[#B91C1C]',
   };
 
@@ -65,13 +65,13 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ title, subtitle, onBack, r
           type="button"
           onClick={onBack}
           aria-label="Back"
-          className="pressable w-11 h-11 -ml-2 rounded-xl flex items-center justify-center text-[#17211B] hover:bg-white"
+          className="pressable w-11 h-11 -ml-2 rounded-xl flex items-center justify-center text-[#17314B] hover:bg-white"
         >
           <CaretLeft size={22} weight="bold" />
         </button>
       )}
       <div className="min-w-0">
-        <h1 className="text-[18px] font-bold text-[#17211B] leading-tight truncate">{title}</h1>
+        <h1 className="text-[18px] font-bold text-[#17314B] leading-tight truncate">{title}</h1>
         {subtitle && <p className="text-[12px] text-[#64748B] truncate">{subtitle}</p>}
       </div>
     </div>
@@ -103,14 +103,14 @@ export const FormField: React.FC<TextFieldProps> = ({
   const descriptionId = `${inputId}-description`;
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={inputId} className="text-[14px] font-semibold text-[#17211B]">
+      <label htmlFor={inputId} className="text-[14px] font-semibold text-[#17314B]">
         {label}
       </label>
       <div
         className={`flex items-center bg-white rounded-xl border transition-colors min-h-[48px] px-3.5 ${
           error
             ? 'border-[#DC2626] ring-1 ring-[#DC2626]'
-            : 'border-[#E2E8F0] focus-within:border-[#15803D] focus-within:ring-1 focus-within:ring-[#15803D]'
+            : 'border-[#E2E8F0] focus-within:border-[#3B7CB9] focus-within:ring-1 focus-within:ring-[#3B7CB9]'
         }`}
       >
         {prefix && <span className="text-[15px] font-semibold text-[#64748B] mr-2 select-none">{prefix}</span>}
@@ -118,7 +118,7 @@ export const FormField: React.FC<TextFieldProps> = ({
           id={inputId}
           aria-invalid={Boolean(error)}
           aria-describedby={error || helper ? descriptionId : undefined}
-          className={`w-full bg-transparent text-[15px] text-[#17211B] placeholder:text-[#94A3B8] focus:outline-none py-2.5 ${className}`}
+          className={`w-full bg-transparent text-[15px] text-[#17314B] placeholder:text-[#94A3B8] focus:outline-none py-2.5 ${className}`}
           {...rest}
         />
         {suffix && <span className="text-[14px] font-medium text-[#64748B] ml-2 select-none">{suffix}</span>}
@@ -160,8 +160,8 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(opt.value)}
             className={`pressable flex-1 min-h-[40px] px-2.5 py-1.5 rounded-lg text-[13px] font-semibold transition-colors ${
               active
-                ? 'bg-white text-[#17211B] shadow-xs'
-                : 'text-[#64748B] hover:text-[#17211B]'
+                ? 'bg-white text-[#17314B] shadow-xs'
+                : 'text-[#64748B] hover:text-[#17314B]'
             }`}
           >
             {opt.label}
@@ -193,8 +193,8 @@ export function FilterChips<T extends string>({
             onClick={() => onChange(opt.value)}
             className={`pressable shrink-0 min-h-[38px] px-3.5 py-1.5 rounded-lg text-[13px] font-semibold border transition-colors ${
               active
-                ? 'bg-[#15803D] text-white border-[#15803D]'
-                : 'bg-white text-[#17211B] border-[#E2E8F0] hover:bg-[#F7F8FA]'
+                ? 'bg-[#3B7CB9] text-white border-[#3B7CB9]'
+                : 'bg-white text-[#17314B] border-[#E2E8F0] hover:bg-[#F7F8FA]'
             }`}
           >
             {opt.label}
@@ -219,18 +219,18 @@ export const QuantityStepper: React.FC<{
         type="button"
         onClick={onDecrease}
         aria-label="Decrease quantity"
-        className={`pressable ${btnSize} rounded-lg flex items-center justify-center text-[#17211B] hover:bg-white`}
+        className={`pressable ${btnSize} rounded-lg flex items-center justify-center text-[#17314B] hover:bg-white`}
       >
         <Minus size={16} weight="bold" />
       </button>
-      <span className="w-8 text-center text-[15px] font-bold tabular-nums text-[#17211B]">
+      <span className="w-8 text-center text-[15px] font-bold tabular-nums text-[#17314B]">
         {quantity}
       </span>
       <button
         type="button"
         onClick={onIncrease}
         aria-label="Increase quantity"
-        className={`pressable ${btnSize} rounded-lg flex items-center justify-center text-[#15803D] hover:bg-[#DCFCE7]`}
+        className={`pressable ${btnSize} rounded-lg flex items-center justify-center text-[#3B7CB9] hover:bg-[#E6F0FA]`}
       >
         <Plus size={16} weight="bold" />
       </button>
@@ -244,7 +244,7 @@ export const StatusBadge: React.FC<{
   children: React.ReactNode;
 }> = ({ tone, children }) => {
   const styles = {
-    success: 'bg-[#DCFCE7] text-[#14532D]',
+    success: 'bg-[#E6F0FA] text-[#1F4E7A]',
     warning: 'bg-[#FEF3C7] text-[#92400E]',
     error: 'bg-[#FEE2E2] text-[#991B1B]',
     neutral: 'bg-[#F1F5F9] text-[#475569]',
@@ -282,7 +282,7 @@ export const BottomSheet: React.FC<{
   if (!open) return null;
 
   return (
-    <div className="absolute inset-0 z-50 flex flex-col justify-end bg-[#17211B]/45 backdrop-blur-[1px]">
+    <div className="absolute inset-0 z-50 flex flex-col justify-end bg-[#17314B]/45 backdrop-blur-[1px]">
       <div className="flex-1" onClick={onClose} />
       <div
         role="dialog"
@@ -293,7 +293,7 @@ export const BottomSheet: React.FC<{
         <div className="w-10 h-1 bg-[#CBD5E1] rounded-full mx-auto mb-3" />
         {title && (
           <div className="flex items-center justify-between mb-3">
-            <h2 id={titleId} className="text-[17px] font-bold text-[#17211B]">{title}</h2>
+            <h2 id={titleId} className="text-[17px] font-bold text-[#17314B]">{title}</h2>
             <button
               type="button"
               onClick={onClose}
@@ -357,7 +357,7 @@ export const ConfirmDialog: React.FC<{
   }, [open]);
   if (!open) return null;
   return (
-    <div className="absolute inset-0 z-50 flex items-center justify-center p-5 bg-[#17211B]/45 backdrop-blur-[1px]">
+    <div className="absolute inset-0 z-50 flex items-center justify-center p-5 bg-[#17314B]/45 backdrop-blur-[1px]">
       <div
         ref={dialog}
         role="alertdialog"
@@ -367,7 +367,7 @@ export const ConfirmDialog: React.FC<{
         aria-modal="true"
         className="animate-pop-in bg-white rounded-2xl border border-[#E2E8F0] p-5 w-full max-w-[340px] shadow-xl"
       >
-        <h2 id={titleId} className="text-[17px] font-bold text-[#17211B] mb-2">{title}</h2>
+        <h2 id={titleId} className="text-[17px] font-bold text-[#17314B] mb-2">{title}</h2>
         <p id={bodyId} className="text-[14px] text-[#64748B] leading-relaxed mb-5">{body}</p>
         <div className="flex flex-col gap-2">
           <Button disabled={busy} variant={destructive ? 'destructive' : 'primary'} onClick={onConfirm}>
@@ -393,7 +393,7 @@ export const EmptyState: React.FC<{
     <div className="w-12 h-12 rounded-xl bg-[#F7F8FA] border border-[#E2E8F0] flex items-center justify-center text-[#64748B] mb-3">
       {icon}
     </div>
-    <h3 className="text-[15px] font-bold text-[#17211B] mb-1">{title}</h3>
+    <h3 className="text-[15px] font-bold text-[#17314B] mb-1">{title}</h3>
     <p className="text-[13px] text-[#64748B] leading-relaxed mb-4 max-w-[260px]">{description}</p>
     {action}
   </div>
@@ -448,7 +448,7 @@ export const NumericKeypad: React.FC<{
           key={k}
           type="button"
           onClick={() => handlePress(k)}
-          className="pressable min-h-[48px] rounded-xl bg-white border border-[#E2E8F0] text-[18px] font-bold tabular-nums text-[#17211B] flex items-center justify-center hover:bg-[#F7F8FA]"
+          className="pressable min-h-[48px] rounded-xl bg-white border border-[#E2E8F0] text-[18px] font-bold tabular-nums text-[#17314B] flex items-center justify-center hover:bg-[#F7F8FA]"
         >
           {k === 'del' ? <Backspace size={22} weight="regular" /> : k}
         </button>
@@ -475,8 +475,8 @@ export const ToastHost: React.FC<{
           toast.tone === 'error'
             ? 'bg-[#DC2626] text-white'
             : toast.tone === 'info'
-            ? 'bg-[#17211B] text-white'
-            : 'bg-[#14532D] text-white';
+            ? 'bg-[#17314B] text-white'
+            : 'bg-[#1F4E7A] text-white';
         return (
           <div
             key={toast.id}

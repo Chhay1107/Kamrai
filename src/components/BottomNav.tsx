@@ -37,13 +37,13 @@ export const BottomNav: React.FC = () => {
             type="button"
             onClick={() => navigate(id)}
             className={`pressable relative min-h-[52px] rounded-xl flex flex-col items-center justify-center gap-0.5 px-1 transition-colors ${
-              active ? 'text-[#15803D]' : 'text-[#64748B] hover:text-[#17211B]'
+              active ? 'text-[#3B7CB9]' : 'text-[#64748B] hover:text-[#17314B]'
             }`}
           >
             <div className="relative">
               <Icon size={23} weight={active ? 'fill' : 'regular'} />
               {badge && badge > 0 ? (
-                <span className="absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#15803D] text-white text-[10px] font-bold tabular-nums flex items-center justify-center">
+                <span className="absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FFB937] text-[#17314B] text-[10px] font-bold tabular-nums flex items-center justify-center">
                   {badge}
                 </span>
               ) : null}

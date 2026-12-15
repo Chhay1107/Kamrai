@@ -31,7 +31,7 @@ async function body(request) {
 }
 
 export function createApp({ store, bot, now = () => new Date(), distDir = resolve('dist'),
-  botToken = '', pilotInviteCode = '', miniAppOnly = false, publicAppUrl = '', postgresDocuments = null }) {
+  botToken = '', pilotInviteCode = '', miniAppOnly = false, publicAppUrl = '', postgresDocuments = null, botApi = null }) {
   const requests = new Map();
   const manualReports = new Map();
   const downloads = new Map();
@@ -85,6 +85,21 @@ export function createApp({ store, bot, now = () => new Date(), distDir = resolv
         const authenticated = store.authenticate(credential, now());
         // Postgres owners keep their current session. Verification and owner/shop
         // authorization happen in PostgREST + owner_document, never in SQLite.
+        // Cloud shop report PDF to the signed-in owner's own Telegram chat (Send now, weekly, nightly job).
+        // The owner's session goes to owner_document unchanged; the chat id comes back from SQL, never from the client.
+        const sendMatch = /^\/api\/documents\/(daily|weekly)\/telegram$/.exec(url.pathname);
+        if (!authenticated && postgresDocuments && sendMatch && request.method === 'POST') {
+          if (!botApi) throw error('Telegram is not configured on this server.', 503);
+          const input = await body(request);
+          const kind = sendMatch[1];
+          const model = await postgresDocuments(credential, kind, input);
+          if (!model.delivery?.recipient) throw error('No Telegram chat for this owner.', 409);
+          try {
+            await botApi('sendDocument', { chat_id: model.delivery.recipient, caption: model.delivery.caption,
+              document: { bytes: await renderPdf(model), filename: `kamrai-${kind}-${input.date ?? 'today'}.pdf` } });
+          } catch { throw error('Could not send to Telegram. Try again.', 502); }
+          return json(response, 200, { sent: true });
+        }
         if (!authenticated && postgresDocuments && url.pathname.startsWith('/api/documents/') && request.method === 'POST') {
           const input = await body(request);
           const kind = url.pathname.split('/').pop();
@@ -237,8 +252,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const postgresDocuments = createPostgresDocuments({ url: process.env.SUPABASE_URL, anonKey: process.env.SUPABASE_ANON_KEY });
   if (miniAppOnly && !postgresDocuments && (!token || pilotInviteCode.length < 12)) throw new Error('Set the bot token and a private pilot invitation code of at least 12 characters.');
   if (publicAppUrl && !/^https:\/\/[^/]+/.test(publicAppUrl)) throw new Error('PUBLIC_APP_URL must use HTTPS.');
-  const bot = createBot({ store, api: token ? telegramApi(token) : null, publicAppUrl });
-  const server = createApp({ store, bot, botToken: token, pilotInviteCode, miniAppOnly, publicAppUrl, postgresDocuments });
+  const botApi = token ? telegramApi(token) : null;
+  const bot = createBot({ store, api: botApi, publicAppUrl });
+  const server = createApp({ store, bot, botToken: token, pilotInviteCode, miniAppOnly, publicAppUrl, postgresDocuments, botApi });
   server.listen(Number(process.env.PORT || 3001), process.env.HOST || '127.0.0.1', () => {
     console.log('Kamrai report server started.');
     if (!token) console.log('Telegram is not configured. Add TELEGRAM_BOT_TOKEN to .env and restart.');

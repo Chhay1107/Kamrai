@@ -1,3 +1,4 @@
+import { voidSale as cloudVoidSale } from '../data/cloudWrites';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   CheckCircle,
@@ -135,12 +136,12 @@ export const PosScreen: React.FC = () => {
     <div className="flex-1 flex flex-col bg-[#F7F8FA] overflow-hidden relative">
       {/* Header */}
       <header className="shrink-0 bg-white border-b border-[#E2E8F0] px-4 py-3 flex items-center justify-between gap-2">
-        <h1 className="text-[18px] font-extrabold text-[#17211B]">{labels.newSale}</h1>
+        <h1 className="text-[18px] font-extrabold text-[#17314B]">{labels.newSale}</h1>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setQuickOpen(true)}
-            className="pressable min-h-[40px] px-3 rounded-xl bg-[#DCFCE7] text-[#14532D] text-[13px] font-bold flex items-center gap-1.5"
+            className="pressable min-h-[40px] px-3 rounded-xl bg-[#E6F0FA] text-[#1F4E7A] text-[13px] font-bold flex items-center gap-1.5"
           >
             <Lightning size={16} weight="fill" />
             <span>{labels.quickSale}</span>
@@ -149,7 +150,7 @@ export const PosScreen: React.FC = () => {
             type="button"
             onClick={() => navigate('sales-history')}
             aria-label={labels.salesHistoryTitle}
-            className="pressable w-10 h-10 rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] flex items-center justify-center text-[#17211B]"
+            className="pressable w-10 h-10 rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] flex items-center justify-center text-[#17314B]"
           >
             <ClockCounterClockwise size={20} />
           </button>
@@ -158,14 +159,14 @@ export const PosScreen: React.FC = () => {
 
       {/* Search & Category Filters */}
       <div className="shrink-0 bg-white border-b border-[#E2E8F0] px-4 py-2.5 space-y-2.5">
-        <div className="flex items-center gap-2 bg-[#F7F8FA] border border-[#E2E8F0] rounded-xl px-3 min-h-[44px] focus-within:border-[#15803D]">
+        <div className="flex items-center gap-2 bg-[#F7F8FA] border border-[#E2E8F0] rounded-xl px-3 min-h-[44px] focus-within:border-[#3B7CB9]">
           <MagnifyingGlass size={18} className="text-[#64748B] shrink-0" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={labels.searchProducts}
-            className="w-full bg-transparent text-[14px] text-[#17211B] placeholder:text-[#94A3B8] focus:outline-none py-2"
+            className="w-full bg-transparent text-[14px] text-[#17314B] placeholder:text-[#94A3B8] focus:outline-none py-2"
           />
         </div>
         <FilterChips options={categories} value={category} onChange={setCategory} />
@@ -187,15 +188,15 @@ export const PosScreen: React.FC = () => {
                     type="button"
                     onClick={() => handleTapProduct(p)}
                     className={`pressable shrink-0 min-w-[128px] rounded-xl bg-white border p-2.5 text-left flex items-center gap-2 ${
-                      qty > 0 ? 'border-[#15803D] bg-[#DCFCE7]/25' : 'border-[#E2E8F0]'
+                      qty > 0 ? 'border-[#3B7CB9] bg-[#E6F0FA]/25' : 'border-[#E2E8F0]'
                     }`}
                   >
                     <ProductVisual visual={p.visual} photoUrl={p.photoUrl} size="sm" />
                     <div className="min-w-0">
-                      <p className="text-[12px] font-bold text-[#17211B] truncate max-w-[78px]">
+                      <p className="text-[12px] font-bold text-[#17314B] truncate max-w-[78px]">
                         {getDisplayProductName(p, shop.language)}
                       </p>
-                      <p className="text-[12px] font-bold text-[#15803D] tabular-nums">
+                      <p className="text-[12px] font-bold text-[#3B7CB9] tabular-nums">
                         {formatMoney(p.price, shop.currency, shop.exchangeRate)}
                       </p>
                     </div>
@@ -210,7 +211,7 @@ export const PosScreen: React.FC = () => {
           <div className="py-10 text-center space-y-3">
             <p className="text-[14px] text-[#64748B]">{labels.noMatchingProducts}</p>
             <Button variant="secondary" fullWidth={false} onClick={() => setQuickOpen(true)}>
-              <Lightning size={16} weight="fill" className="text-[#15803D]" />
+              <Lightning size={16} weight="fill" className="text-[#3B7CB9]" />
               <span>{labels.quickSale}</span>
             </Button>
           </div>
@@ -224,7 +225,7 @@ export const PosScreen: React.FC = () => {
                 <div
                   key={p.id}
                   className={`card-elevated rounded-2xl p-3 flex flex-col justify-between transition-colors ${
-                    qty > 0 ? 'border-[#15803D] bg-[#DCFCE7]/15' : ''
+                    qty > 0 ? 'border-[#3B7CB9] bg-[#E6F0FA]/15' : ''
                   } ${isFlashing ? 'animate-added-flash' : ''}`}
                 >
                   <button
@@ -235,16 +236,16 @@ export const PosScreen: React.FC = () => {
                     <div className="flex items-start justify-between gap-2">
                       <ProductVisual visual={p.visual} photoUrl={p.photoUrl} size="md" />
                       {qty > 0 && (
-                        <span className="px-2 py-0.5 rounded-full bg-[#15803D] text-white text-[11px] font-bold tabular-nums">
+                        <span className="px-2 py-0.5 rounded-full bg-[#3B7CB9] text-white text-[11px] font-bold tabular-nums">
                           {qty}x
                         </span>
                       )}
                     </div>
                     <div>
-                      <p className="text-[14px] font-bold text-[#17211B] leading-snug line-clamp-2">
+                      <p className="text-[14px] font-bold text-[#17314B] leading-snug line-clamp-2">
                         {getDisplayProductName(p, shop.language)}
                       </p>
-                      <p className="text-[15px] font-extrabold text-[#15803D] tabular-nums mt-0.5">
+                      <p className="text-[15px] font-extrabold text-[#3B7CB9] tabular-nums mt-0.5">
                         {formatMoney(p.price, shop.currency, shop.exchangeRate)}
                       </p>
                     </div>
@@ -256,7 +257,7 @@ export const PosScreen: React.FC = () => {
                         type="button"
                         onClick={() => updateCartQty(cartIdx, -1)}
                         aria-label="Decrease"
-                        className="pressable w-9 h-9 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-center text-[#17211B]"
+                        className="pressable w-9 h-9 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-center text-[#17314B]"
                       >
                         <Minus size={14} weight="bold" />
                       </button>
@@ -265,7 +266,7 @@ export const PosScreen: React.FC = () => {
                         type="button"
                         onClick={() => updateCartQty(cartIdx, 1)}
                         aria-label="Increase"
-                        className="pressable w-9 h-9 rounded-lg bg-[#15803D] text-white flex items-center justify-center"
+                        className="pressable w-9 h-9 rounded-lg bg-[#3B7CB9] text-white flex items-center justify-center"
                       >
                         <Plus size={14} weight="bold" />
                       </button>
@@ -287,7 +288,7 @@ export const PosScreen: React.FC = () => {
                 ? labels.itemSelected
                 : fmtTemplate(labels.itemsSelected, { count: cartItemCount })}
             </p>
-            <p className="text-[18px] font-extrabold text-[#17211B] tabular-nums leading-tight">
+            <p className="text-[18px] font-extrabold text-[#17314B] tabular-nums leading-tight">
               {formatMoney(cartTotal, shop.currency, shop.exchangeRate)}
             </p>
           </div>
@@ -421,7 +422,7 @@ export const ReviewSaleScreen: React.FC = () => {
                     <div className="flex items-center gap-2.5 min-w-0">
                       <ProductVisual visual={item.visual} size="sm" />
                       <div className="min-w-0">
-                        <p className="text-[14px] font-bold text-[#17211B] truncate">
+                        <p className="text-[14px] font-bold text-[#17314B] truncate">
                           {getDisplayProductName(item, shop.language)}
                         </p>
                         <p className="text-[12px] text-[#64748B] tabular-nums">
@@ -435,7 +436,7 @@ export const ReviewSaleScreen: React.FC = () => {
                       </div>
                     </div>
 
-                    <p className="text-[15px] font-bold text-[#17211B] tabular-nums shrink-0">
+                    <p className="text-[15px] font-bold text-[#17314B] tabular-nums shrink-0">
                       {formatMoney(item.unitPrice * item.quantity, shop.currency, shop.exchangeRate)}
                     </p>
                   </div>
@@ -467,7 +468,7 @@ export const ReviewSaleScreen: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowDiscountInput(true)}
-                  className="pressable w-full min-h-[40px] flex items-center justify-between text-[14px] font-semibold text-[#15803D]"
+                  className="pressable w-full min-h-[40px] flex items-center justify-between text-[14px] font-semibold text-[#3B7CB9]"
                 >
                   <span className="flex items-center gap-2">
                     <Tag size={18} />
@@ -478,7 +479,7 @@ export const ReviewSaleScreen: React.FC = () => {
               ) : (
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[14px] font-semibold text-[#17211B]">{labels.discount}</span>
+                    <span className="text-[14px] font-semibold text-[#17314B]">{labels.discount}</span>
                     <button
                       type="button"
                       onClick={() => {
@@ -508,7 +509,7 @@ export const ReviewSaleScreen: React.FC = () => {
               <div className="pt-2 border-t border-[#E2E8F0] space-y-1.5 text-[14px]">
                 <div className="flex items-center justify-between text-[#64748B]">
                   <span>{labels.subtotal}</span>
-                  <span className="tabular-nums font-semibold text-[#17211B]">
+                  <span className="tabular-nums font-semibold text-[#17314B]">
                     {formatMoney(subtotal, shop.currency, shop.exchangeRate)}
                   </span>
                 </div>
@@ -520,9 +521,9 @@ export const ReviewSaleScreen: React.FC = () => {
                     </span>
                   </div>
                 )}
-                <div className="flex items-center justify-between pt-2 border-t border-[#E2E8F0] text-[17px] font-extrabold text-[#17211B]">
+                <div className="flex items-center justify-between pt-2 border-t border-[#E2E8F0] text-[17px] font-extrabold text-[#17314B]">
                   <span>{labels.totalLabel}</span>
-                  <span className="tabular-nums text-[#15803D]">
+                  <span className="tabular-nums text-[#3B7CB9]">
                     {formatMoney(total, shop.currency, shop.exchangeRate)}
                   </span>
                 </div>
@@ -605,7 +606,7 @@ export const PaymentMethodScreen: React.FC = () => {
         {/* Amount Banner */}
         <div className="card-elevated rounded-2xl p-4 text-center">
           <p className="text-[13px] font-semibold text-[#64748B]">{labels.amountToPay}</p>
-          <p className="text-[34px] font-extrabold text-[#17211B] tabular-nums mt-0.5">
+          <p className="text-[34px] font-extrabold text-[#17314B] tabular-nums mt-0.5">
             {formatMoney(total, shop.currency, shop.exchangeRate)}
           </p>
         </div>
@@ -620,19 +621,19 @@ export const PaymentMethodScreen: React.FC = () => {
             aria-pressed={method === 'cash'}
             className={`pressable min-h-[96px] rounded-2xl border p-3.5 text-left flex flex-col justify-between transition-colors ${
               method === 'cash'
-                ? 'bg-[#DCFCE7]/60 border-[#15803D] ring-1 ring-[#15803D]'
+                ? 'bg-[#E6F0FA]/60 border-[#3B7CB9] ring-1 ring-[#3B7CB9]'
                 : 'bg-white border-[#E2E8F0]'
             }`}
           >
             <div
               className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                method === 'cash' ? 'bg-[#15803D] text-white' : 'bg-[#F7F8FA] text-[#64748B]'
+                method === 'cash' ? 'bg-[#3B7CB9] text-white' : 'bg-[#F7F8FA] text-[#64748B]'
               }`}
             >
               <Wallet size={22} weight={method === 'cash' ? 'fill' : 'regular'} />
             </div>
             <div>
-              <p className="text-[15px] font-bold text-[#17211B]">{labels.cash}</p>
+              <p className="text-[15px] font-bold text-[#17314B]">{labels.cash}</p>
               <p className="text-[12px] text-[#64748B]">{labels.cashDesc}</p>
             </div>
           </button>
@@ -651,7 +652,7 @@ export const PaymentMethodScreen: React.FC = () => {
               <KhqrBadgeImg className="h-8 w-auto" decorative />
             </div>
             <div>
-              <p className="text-[15px] font-bold text-[#17211B]">{labels.khqr}</p>
+              <p className="text-[15px] font-bold text-[#17314B]">{labels.khqr}</p>
               <p className="text-[12px] text-[#64748B]">{labels.khqrDesc}</p>
             </div>
           </button>
@@ -661,11 +662,11 @@ export const PaymentMethodScreen: React.FC = () => {
         {method === 'cash' ? (
           <div className="card-elevated rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[14px] font-semibold text-[#17211B]">{labels.cashReceived}</span>
+              <span className="text-[14px] font-semibold text-[#17314B]">{labels.cashReceived}</span>
               <button
                 type="button"
                 onClick={handleSetExact}
-                className="pressable px-2.5 py-1 rounded-lg bg-[#DCFCE7] text-[#14532D] text-[12px] font-bold"
+                className="pressable px-2.5 py-1 rounded-lg bg-[#E6F0FA] text-[#1F4E7A] text-[12px] font-bold"
               >
                 {labels.exactAmount}
               </button>
@@ -688,7 +689,7 @@ export const PaymentMethodScreen: React.FC = () => {
                     ? total.toFixed(2)
                     : String(repositoryMode ? Math.round(total * shop.exchangeRate) : Math.round((total * shop.exchangeRate) / 100) * 100)
                 }
-                className="w-full bg-transparent text-[18px] font-extrabold tabular-nums text-[#17211B] focus:outline-none py-2"
+                className="w-full bg-transparent text-[18px] font-extrabold tabular-nums text-[#17314B] focus:outline-none py-2"
               />
             </div>
 
@@ -699,7 +700,7 @@ export const PaymentMethodScreen: React.FC = () => {
                   key={amt}
                   type="button"
                   onClick={() => setCashRaw(String(amt))}
-                  className="pressable shrink-0 min-h-[38px] px-3 rounded-lg bg-[#F7F8FA] border border-[#E2E8F0] text-[13px] font-bold tabular-nums text-[#17211B]"
+                  className="pressable shrink-0 min-h-[38px] px-3 rounded-lg bg-[#F7F8FA] border border-[#E2E8F0] text-[13px] font-bold tabular-nums text-[#17314B]"
                 >
                   {shop.currency === 'USD' ? `$${amt}` : `${amt.toLocaleString()} ៛`}
                 </button>
@@ -760,13 +761,13 @@ export const PaymentMethodScreen: React.FC = () => {
               onClick={() => setKhqrConfirmed((v) => !v)}
               className={`pressable w-full min-h-[52px] px-3.5 py-2.5 rounded-xl border text-left flex items-center gap-3 transition-colors ${
                 khqrConfirmed
-                  ? 'bg-[#DCFCE7] border-[#15803D] text-[#14532D]'
-                  : 'bg-white border-[#E2E8F0] text-[#17211B]'
+                  ? 'bg-[#E6F0FA] border-[#3B7CB9] text-[#1F4E7A]'
+                  : 'bg-white border-[#E2E8F0] text-[#17314B]'
               }`}
             >
               <div
                 className={`w-6 h-6 rounded-md border-2 flex items-center justify-center shrink-0 ${
-                  khqrConfirmed ? 'bg-[#15803D] border-[#15803D] text-white' : 'border-[#CBD5E1]'
+                  khqrConfirmed ? 'bg-[#3B7CB9] border-[#3B7CB9] text-white' : 'border-[#CBD5E1]'
                 }`}
               >
                 {khqrConfirmed && <ShieldCheck size={16} weight="bold" />}
@@ -807,10 +808,10 @@ export const SaleSuccessScreen: React.FC = () => {
   return (
     <div className="flex-1 flex flex-col justify-between bg-white px-5 py-6 safe-bottom animate-screen-enter overflow-y-auto no-scrollbar">
       <div className="flex flex-col items-center text-center pt-4">
-        <div className="animate-pop-in w-20 h-20 rounded-2xl bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center mb-4">
+        <div className="animate-pop-in w-20 h-20 rounded-2xl bg-[#E6F0FA] text-[#3B7CB9] flex items-center justify-center mb-4">
           <CheckCircle size={48} weight="fill" />
         </div>
-        <h1 className="text-[24px] font-extrabold text-[#17211B]">{labels.saleRecordedTitle}</h1>
+        <h1 className="text-[24px] font-extrabold text-[#17314B]">{labels.saleRecordedTitle}</h1>
         <p role="status" className="text-[14px] text-[#64748B] mt-1">{repositoryMode && lastWriteStatus === 'queued' ? experience(shop.language).provisional : labels.saleRecordedDesc}</p>
 
         {repositoryMode ? <p className="my-4 text-sm text-[#64748B]">{experience(shop.language).financialPending}</p> : <>
@@ -818,7 +819,7 @@ export const SaleSuccessScreen: React.FC = () => {
         <div className="w-full card-elevated rounded-2xl p-4 mt-6 space-y-3 text-left">
           <div className="flex items-center justify-between">
             <span className="text-[13px] text-[#64748B] font-medium">{labels.saleTotal}</span>
-            <span className="text-[20px] font-extrabold text-[#17211B] tabular-nums">
+            <span className="text-[20px] font-extrabold text-[#17314B] tabular-nums">
               {formatMoney(sale.total, shop.currency, shop.exchangeRate)}
             </span>
           </div>
@@ -833,7 +834,7 @@ export const SaleSuccessScreen: React.FC = () => {
           <div className="flex items-center justify-between pt-2 border-t border-[#E2E8F0]">
             <span className="text-[13px] text-[#64748B] font-medium">{labels.productCostsLabel}</span>
             {breakdown.knownCost !== null ? (
-              <span className="text-[14px] font-semibold text-[#17211B] tabular-nums">
+              <span className="text-[14px] font-semibold text-[#17314B] tabular-nums">
                 {formatMoney(breakdown.knownCost, shop.currency, shop.exchangeRate)}
               </span>
             ) : (
@@ -842,9 +843,9 @@ export const SaleSuccessScreen: React.FC = () => {
           </div>
 
           <div className="flex items-center justify-between">
-            <span className="text-[13px] font-semibold text-[#17211B]">{labels.estimatedGrossProfit}</span>
+            <span className="text-[13px] font-semibold text-[#17314B]">{labels.estimatedGrossProfit}</span>
             {breakdown.knownGrossProfit !== null ? (
-              <span className="text-[17px] font-extrabold text-[#15803D] tabular-nums">
+              <span className="text-[17px] font-extrabold text-[#3B7CB9] tabular-nums">
                 +{formatMoney(breakdown.knownGrossProfit, shop.currency, shop.exchangeRate)}
                 {breakdown.hasMissingCost ? '*' : ''}
               </span>
@@ -864,7 +865,7 @@ export const SaleSuccessScreen: React.FC = () => {
         {!repositoryMode && <button
           type="button"
           onClick={() => setReceiptOpen(true)}
-          className="pressable mt-4 min-h-[44px] px-4 rounded-xl text-[14px] font-semibold text-[#15803D] inline-flex items-center gap-1.5 hover:bg-[#DCFCE7]/40"
+          className="pressable mt-4 min-h-[44px] px-4 rounded-xl text-[14px] font-semibold text-[#3B7CB9] inline-flex items-center gap-1.5 hover:bg-[#E6F0FA]/40"
         >
           <Receipt size={18} />
           <span>{labels.viewReceipt}</span>
@@ -943,7 +944,7 @@ export const SalesHistoryScreen: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={labels.searchSales}
-            className="w-full bg-transparent text-[14px] text-[#17211B] focus:outline-none py-2"
+            className="w-full bg-transparent text-[14px] text-[#17314B] focus:outline-none py-2"
           />
         </div>
 
@@ -999,7 +1000,7 @@ export const SalesHistoryScreen: React.FC = () => {
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[15px] font-bold text-[#17211B] tabular-nums">
+                          <span className="text-[15px] font-bold text-[#17314B] tabular-nums">
                             {formatMoney(sale.total, shop.currency, shop.exchangeRate)}
                           </span>
                           <StatusBadge tone={sale.paymentMethod === 'khqr' ? 'khqr' : 'success'}>
@@ -1024,7 +1025,7 @@ export const SalesHistoryScreen: React.FC = () => {
                             {formatMoney(sale.total, shop.currency, shop.exchangeRate)}
                           </span>
                         ) : breakdown.knownGrossProfit !== null ? (
-                          <span className="text-[13px] font-bold text-[#15803D] tabular-nums">
+                          <span className="text-[13px] font-bold text-[#3B7CB9] tabular-nums">
                             +{formatMoney(breakdown.knownGrossProfit, shop.currency, shop.exchangeRate)}
                           </span>
                         ) : (
@@ -1045,7 +1046,8 @@ export const SalesHistoryScreen: React.FC = () => {
 
 /* ---------------- SCREEN 11: TRANSACTION DETAILS ---------------- */
 export const TransactionDetailScreen: React.FC = () => {
-  const { shop, sales, selectedSaleId, voidSale, goBack } = useApp();
+  const { shop, sales, selectedSaleId, voidSale, goBack, reloadRepository, showToast } = useApp();
+  const [voiding, setVoiding] = useState(false);
   const labels = t(shop.language);
   const { repositoryMode } = useApp();
   const formatMoney = repositoryMode ? displayMoney : legacyFormatMoney;
@@ -1081,7 +1083,7 @@ export const TransactionDetailScreen: React.FC = () => {
         <section className="card-elevated rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-[13px] text-[#64748B] font-medium">{labels.saleTotal}</span>
-            <span className="text-[24px] font-extrabold text-[#17211B] tabular-nums">
+            <span className="text-[24px] font-extrabold text-[#17314B] tabular-nums">
               {formatMoney(sale.total, shop.currency, shop.exchangeRate)}
             </span>
           </div>
@@ -1095,7 +1097,7 @@ export const TransactionDetailScreen: React.FC = () => {
 
           <div className="flex items-center justify-between pt-2 border-t border-[#E2E8F0]">
             <span className="text-[13px] text-[#64748B] font-medium">{labels.productCostsLabel}</span>
-            <span className="text-[14px] font-semibold tabular-nums text-[#17211B]">
+            <span className="text-[14px] font-semibold tabular-nums text-[#17314B]">
               {breakdown.knownCost !== null
                 ? formatMoney(breakdown.knownCost, shop.currency, shop.exchangeRate)
                 : labels.costNotEntered}
@@ -1103,8 +1105,8 @@ export const TransactionDetailScreen: React.FC = () => {
           </div>
 
           <div className="flex items-center justify-between">
-            <span className="text-[14px] font-bold text-[#17211B]">{labels.grossProfit}</span>
-            <span className="text-[17px] font-extrabold text-[#15803D] tabular-nums">
+            <span className="text-[14px] font-bold text-[#17314B]">{labels.grossProfit}</span>
+            <span className="text-[17px] font-extrabold text-[#3B7CB9] tabular-nums">
               {breakdown.knownGrossProfit !== null
                 ? formatMoney(breakdown.knownGrossProfit, shop.currency, shop.exchangeRate)
                 : '—'}
@@ -1122,12 +1124,12 @@ export const TransactionDetailScreen: React.FC = () => {
 
         {/* Line Items */}
         <section className="space-y-2">
-          <h2 className="text-[14px] font-bold text-[#17211B]">{labels.itemsPurchased}</h2>
+          <h2 className="text-[14px] font-bold text-[#17314B]">{labels.itemsPurchased}</h2>
           <div className="card-elevated rounded-2xl divide-y divide-[#E2E8F0] overflow-hidden">
             {sale.items.map((it, idx) => (
               <div key={idx} className="p-3.5 flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[14px] font-bold text-[#17211B] truncate">
+                  <p className="text-[14px] font-bold text-[#17314B] truncate">
                     {getDisplayProductName(it, shop.language)} × {it.quantity}
                   </p>
                   <p className="text-[12px] text-[#64748B] tabular-nums">
@@ -1138,7 +1140,7 @@ export const TransactionDetailScreen: React.FC = () => {
                       : labels.costNotEntered}
                   </p>
                 </div>
-                <p className="text-[14px] font-bold text-[#17211B] tabular-nums shrink-0">
+                <p className="text-[14px] font-bold text-[#17314B] tabular-nums shrink-0">
                   {formatMoney(it.unitPrice * it.quantity, shop.currency, shop.exchangeRate)}
                 </p>
               </div>
@@ -1163,7 +1165,19 @@ export const TransactionDetailScreen: React.FC = () => {
         cancelLabel={labels.cancel}
         destructive
         onCancel={() => setConfirmVoidOpen(false)}
+        busy={voiding}
         onConfirm={() => {
+          if (repositoryMode) {
+            // Cloud shop: the server records the void (and its reason) and corrects stock and reports.
+            if (voiding) return;
+            setVoiding(true);
+            void cloudVoidSale(sale.id)
+              .then(() => reloadRepository())
+              .then(() => { setConfirmVoidOpen(false); showToast(labels.toastSaleVoided, 'info'); })
+              .catch((err) => showToast(writeError(err, shop.language), 'error'))
+              .finally(() => setVoiding(false));
+            return;
+          }
           voidSale(sale.id);
           setConfirmVoidOpen(false);
         }}

@@ -18,7 +18,7 @@ export function MiniAppSyncBar() {
   };
   const blocked = status === 'conflict' || status === 'expired';
   return <div className={`shrink-0 border-b px-4 py-2 text-[11px] ${['saved','saving'].includes(status)
-    ? 'bg-[#F0FDF4] border-[#DCFCE7] text-[#14532D]' : 'bg-[#FEF3C7] border-[#FDE68A] text-[#92400E]'}`}>
+    ? 'bg-[#F2F7FC] border-[#E6F0FA] text-[#1F4E7A]' : 'bg-[#FEF3C7] border-[#FDE68A] text-[#92400E]'}`}>
     <div className="flex justify-between gap-3" role="status">
       <span className="truncate">{owner.username ? `@${owner.username}` : owner.firstName} · {km ? 'សាកល្បង' : 'Pilot'}</span>
       <span className="text-right">{messages[status]}</span>

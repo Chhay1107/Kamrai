@@ -50,10 +50,12 @@ export const ScreenRouter: React.FC = () => {
   useMiniAppChrome(screen, goBack, cart.length > 0 || (repositoryMode && repositoryStatus !== 'saved') || Boolean(cloudSync && cloudSync.status !== 'saved'));
 
   const renderScreen = () => {
-    if (repositoryMode && connected && !['pos', 'review-sale', 'payment-method', 'add-expense', 'expense-history'].includes(screen)) return <Suspense fallback={<p role="status" className="p-4">{experience(shop.language).loading}</p>}><ConnectedScreens /></Suspense>;
+    // Cloud shop: the old 4-tab screens, fed by server figures. Guardian review and the receipt
+    // template keep their server-backed screens.
+    if (repositoryMode && connected && ['actions', 'daily-review', 'invoice-template'].includes(screen)) return <Suspense fallback={<p role="status" className="p-4">{experience(shop.language).loading}</p>}><ConnectedScreens /></Suspense>;
     // Isolated repository fixtures have no owner-session read context. Keep those
     // fixtures from falling through to legacy financial calculations.
-    if (repositoryMode && !['pos', 'review-sale', 'payment-method', 'sale-success', 'add-expense', 'expense-history'].includes(screen)) {
+    if (repositoryMode && !connected && !['pos', 'review-sale', 'payment-method', 'sale-success', 'add-expense', 'expense-history'].includes(screen)) {
       const copy = experience(shop.language);
       return <><main className="flex-1 overflow-auto p-5 space-y-4">
         <h1 className="text-xl font-bold">{copy.unavailable}</h1><p>{copy.unavailableBody}</p>

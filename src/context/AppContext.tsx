@@ -695,8 +695,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
         sales: persisted.sales,
         expenses: persisted.expenses,
         telegram: { ...persisted.telegram,
-          connected: telegramIntegration.status?.connected ?? false,
-          accountName: telegramIntegration.status?.accountName ?? '' },
+          // Cloud shop: the owner signed in through Telegram; reports go to that chat.
+          connected: repository ? true : telegramIntegration.status?.connected ?? false,
+          accountName: repository ? persisted.shop.name : telegramIntegration.status?.accountName ?? '' },
         telegramIntegration,
         cloudSync,
         screen,

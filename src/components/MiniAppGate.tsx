@@ -59,8 +59,8 @@ export function MiniAppGate({ children }: { children: (account?: MiniAppBootstra
   return (
     <main className="min-h-dvh bg-[#F7F8FA] flex items-center justify-center p-5 font-['Kamrai_Document']" lang="km">
       <div className="w-full max-w-[390px] space-y-5">
-        <div className="w-14 h-14 bg-[#15803D] text-white rounded-2xl flex items-center justify-center text-3xl font-bold">ក</div>
-        <h1 className="text-[26px] font-bold text-[#17211B]">កម្រៃ សម្រាប់ហាងរបស់អ្នក</h1>
+        <img src={`${import.meta.env.BASE_URL}assets/brand/kamrai-logo.png`} alt="Kamrai" className="h-10 w-auto" />
+        <h1 className="text-[26px] font-bold text-[#17314B]">កម្រៃ សម្រាប់ហាងរបស់អ្នក</h1>
         <p className="text-[14px] text-[#64748B]">គណនីហាងផ្ទាល់ខ្លួន · វិក្កយបត្រ · ចំណេញប្រចាំថ្ងៃ</p>
         {mode === 'loading' && <p role="status">កំពុងភ្ជាប់គណនី Telegram…</p>}
         {mode === 'invite' && <form className="space-y-4" onSubmit={e => { e.preventDefault(); void join(); }}>
@@ -71,7 +71,7 @@ export function MiniAppGate({ children }: { children: (account?: MiniAppBootstra
         </form>}
         {mode === 'telegram' && <div className="space-y-4">
           <p>សូមបើកពី Telegram ដើម្បីចូលគណនីហាងរបស់អ្នក។</p>
-          <a className="flex items-center justify-center min-h-[48px] rounded-xl bg-[#15803D] text-white font-semibold" href={`https://t.me/${botName}`}>បើក Telegram</a>
+          <a className="flex items-center justify-center min-h-[48px] rounded-xl bg-[#3B7CB9] text-white font-semibold" href={`https://t.me/${botName}`}>បើក Telegram</a>
           <p className="text-[12px] text-[#64748B]">ចុច Start រួចចុច “បើក កម្រៃ” ក្នុង bot។</p>
         </div>}
         {mode === 'error' && <div className="space-y-4">

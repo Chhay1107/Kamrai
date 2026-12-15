@@ -34,7 +34,7 @@ export default function ConnectedApp() {
     </ConnectedProvider>;
   }
   return <main className="miniapp-root flex items-center justify-center p-5 bg-[#F7F8FA]" lang={lang}><div className="w-full max-w-sm space-y-4">
-    <h1 className="text-2xl font-bold">កម្រៃ · Kamrai</h1><p role={error ? 'alert' : 'status'}>{error ? writeError(error, lang) : copy.loading}</p>
+    <h1><img src={`${import.meta.env.BASE_URL}assets/brand/kamrai-logo.png`} alt="កម្រៃ · Kamrai" className="h-10 w-auto" /></h1><p role={error ? 'alert' : 'status'}>{error ? writeError(error, lang) : copy.loading}</p>
     {Boolean(error) && <Button onClick={() => { setError(undefined); setAttempt(v => v + 1); }}>{copy.retry}</Button>}
   </div></main>;
 }

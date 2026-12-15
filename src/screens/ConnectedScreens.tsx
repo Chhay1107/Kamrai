@@ -19,12 +19,13 @@ import { InvoiceTemplateScreen } from './InvoiceTemplateScreen';
 import { readProductPhoto } from '../utils/productPhoto';
 import { downloadOwnerDocument } from '../services/documents';
 import type { InvoiceTemplate, Product } from '../types/kamrai';
+import { useApproval } from '../hooks/useApproval';
 
 const panel = 'rounded-2xl border border-[#E2E8F0] bg-white p-4 space-y-3';
 function useCopy() { return connectedText(useApp().shop.language); }
 function Frame({ title, children, tabs = true }: { title: string; children: ReactNode; tabs?: boolean }) {
   const { goBack, shop } = useApp();
-  return <div className="flex-1 min-h-0 flex flex-col bg-[#F7F8FA] text-[#17211B] overflow-hidden"><TopHeader title={title} onBack={goBack} />
+  return <div className="flex-1 min-h-0 flex flex-col bg-[#F7F8FA] text-[#17314B] overflow-hidden"><TopHeader title={title} onBack={goBack} />
     <main className="flex-1 overflow-y-auto px-4 py-4 space-y-4">{title !== shop.name && <p className="text-sm text-[#64748B]">{shop.name}</p>}{children}</main>{tabs && <BottomNav />}</div>;
 }
 function ErrorState({ error, retry }: { error: unknown; retry?: () => void }) {
@@ -33,20 +34,6 @@ function ErrorState({ error, retry }: { error: unknown; retry?: () => void }) {
 }
 function ReadState({ read }: { read: { loading: boolean; error?: unknown; reload: () => void } }) {
   return read.loading ? <SkeletonCard /> : read.error ? <ErrorState error={read.error} retry={read.reload} /> : null;
-}
-function useApproval() {
-  const { shop, showToast, repositoryStatus } = useApp(); const copy = useCopy(); const connected = useConnectedRequired();
-  const [pending, setPending] = useState<{ title: string; body: string; work: () => Promise<unknown> } | null>(null);
-  const [busy, setBusy] = useState(false); const lock = useRef(false); const [error, setError] = useState<unknown>();
-  return { ask: (title: string, body: string, work: () => Promise<unknown>) => { setError(undefined); setPending({ title, body, work }); },
-    dialog: <><ConfirmDialog open={Boolean(pending)} busy={busy} title={pending?.title ?? ''} body={`${pending?.body ?? ''}${error ? `\n${(error instanceof Error && error.message === 'pending_sync' ? copy.pending : writeError(error, shop.language))}` : ''}`}
-      confirmLabel={busy ? experience(shop.language).saving : copy.confirm} cancelLabel={copy.cancel} onCancel={() => { if (!lock.current) setPending(null); }} onConfirm={() => {
-        if (!pending || lock.current) return;
-        if (repositoryStatus !== 'saved') { setError(new Error('pending_sync')); return; }
-        if (!navigator.onLine) { setError(new Error('network')); return; }
-        lock.current = true; setBusy(true); setError(undefined);
-        void pending.work().then(() => { connected.refresh(); setPending(null); showToast(copy.saved); }).catch(setError).finally(() => { lock.current = false; setBusy(false); });
-      }} /></> };
 }
 function Summary({ rows }: { rows: api.ProfitSummaryRow[] }) {
   const { shop, repositoryStatus } = useApp(); const copy = useCopy();
@@ -332,7 +319,7 @@ function ProductLook({ product, onSaved }: { product: Product; onSaved: (row: ap
   const [category, setCategory] = useState(product.category), [visual, setVisual] = useState(product.visual);
   const [photo, setPhoto] = useState<string | null>(product.photoUrl ?? null), [busy, setBusy] = useState(false);
   useEffect(() => { setCategory(product.category); setVisual(product.visual); setPhoto(product.photoUrl ?? null); }, [product.id, product.category, product.visual, product.photoUrl]);
-  const chip = (active: boolean) => `pressable min-h-[38px] px-3 rounded-lg text-[13px] font-semibold border ${active ? 'bg-[#15803D] text-white border-[#15803D]' : 'bg-white text-[#17211B] border-[#E2E8F0]'}`;
+  const chip = (active: boolean) => `pressable min-h-[38px] px-3 rounded-lg text-[13px] font-semibold border ${active ? 'bg-[#3B7CB9] text-white border-[#3B7CB9]' : 'bg-white text-[#17314B] border-[#E2E8F0]'}`;
   return <section className={panel}><h2 className="font-bold">{copy.productLook}</h2>
     <ProductVisual visual={visual} photoUrl={photo ?? undefined} size="lg" />
     <FormField label={copy.category} maxLength={120} value={category} onChange={e => setCategory(e.target.value)} />
@@ -344,7 +331,7 @@ function ProductLook({ product, onSaved }: { product: Product; onSaved: (row: ap
         try { setPhoto(await readProductPhoto(file)); } catch { app.showToast(copy.photoError, 'error'); } }} /></label>
       {photo && <button type="button" className={chip(false)} onClick={() => setPhoto(null)}>{copy.removePhoto}</button>}</div>
     <div className="grid grid-cols-6 gap-2">{VISUAL_CHOICES.map(v => <button type="button" key={v} aria-label={v} aria-pressed={!photo && visual === v}
-      className={`pressable p-1.5 rounded-xl border flex items-center justify-center ${!photo && visual === v ? 'border-[#15803D] ring-1 ring-[#15803D]' : 'border-[#E2E8F0] bg-white'}`}
+      className={`pressable p-1.5 rounded-xl border flex items-center justify-center ${!photo && visual === v ? 'border-[#3B7CB9] ring-1 ring-[#3B7CB9]' : 'border-[#E2E8F0] bg-white'}`}
       onClick={() => { setVisual(v); setPhoto(null); }}><ProductVisual visual={v} size="sm" /></button>)}</div>
     <Button disabled={busy || !category.trim()} onClick={async () => {
       setBusy(true);
