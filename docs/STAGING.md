@@ -2,7 +2,22 @@
 
 Isolated Telegram Mini App staging for the founder. **Not a merchant pilot.** No production service, bot, database or Supabase project is changed.
 
-## Current staging (redeployed 2026-12-15 from `main` `8676d7b`)
+## Current staging (redeployed 2026-12-15 from branch `old-ui-cloud` `f3c1bac`, founder-approved)
+
+Old 4-tab UI on cloud data with the Kamrai brand, plus daily and weekly Telegram PDFs (see `docs/OLD_UI_CLOUD.md`).
+The P0–P2 redesign below is no longer live on staging.
+- **Backup before deploy:** `kamrai-staging-public-20261215T031843Z.dump`, RESTORE OK, 78 reconciliation lines identical (18 auth users).
+- **Migration** `20260101000015_weekly_report_documents.sql` applied with `psql`. `owner_document` accepts `weekly`;
+  `digest_owner_ids` runs for `service_role` only; the hourly `kamrai-nightly-report` cron is still active.
+- **Edge Function:** secret `PUBLIC_APP_URL` set (staging Railway URL); `nightly-report` redeployed (`--no-verify-jwt`; without the key it answers 401).
+  After each text digest it sends the daily PDF, plus the weekly PDF on Sundays (Phnom Penh business date).
+- **Railway** `kamrai-staging` deployment `da504f6e…` SUCCESS, from a clean worktree of `f3c1bac`.
+- **Checks:** health 200, page `no-cache`, bundle has the staging ref and no `zdge` or `service_role`, brand logo served;
+  `staging-hosted-verify.mjs` 33/33; `staging-ui-verify.mjs` 14 pass, 0 blocked, 0 fail (rewritten for the old screens;
+  includes the receipt PDF from the sale detail). Daily and weekly PDFs download (200) and the send route hands them to Telegram
+  (502 for a fake test chat); no session 401, other shop 403. Production health 200 before and after.
+
+## Previous staging (redeployed 2026-12-15 from `main` `8676d7b`)
 
 **Daily Telegram report turned on (2026-12-15, founder-approved).**
 - Vault secrets `project_url` and `service_role_key` hold the staging legacy `service_role` JWT, read from `.env.staging` as `STAGING_SERVICE_ROLE_KEY`.

@@ -13,7 +13,7 @@ export function createPostgresDocuments({ url, anonKey, fetchImpl = fetch }) {
   }
   return async (credential, kind, input) => {
     if (!credential) throw fail('not_authenticated', 401);
-    if (!['invoice','daily'].includes(kind)) throw fail('document_not_found', 404);
+    if (!['invoice','daily','weekly'].includes(kind)) throw fail('document_not_found', 404);
     if (!input || !uuid(input.shopId) || (kind === 'invoice' && !uuid(input.saleId))
       || Object.keys(input).some(key => !['shopId','saleId','date','nativeDownload'].includes(key))
       || (input.nativeDownload !== undefined && typeof input.nativeDownload !== 'boolean')
@@ -84,7 +84,20 @@ export function postgresDocumentModel(data) {
   }
   base.notes.push(label('Estimate from recorded sales and expenses; not cash in hand.', 'ការប៉ាន់ស្មានពីការលក់ និងចំណាយដែលបានកត់ត្រា មិនមែនសាច់ប្រាក់ក្នុងដៃទេ។'));
   base.notes.push(`${label('Generated','បានបង្កើត')}: ${data.generated_at}`);
-  return { ...base, title: label('Daily sales report','របាយការណ៍ប្រចាំថ្ងៃ'), reference: `DAY-${data.date}`, date: data.date,
+  const weekly = data.kind === 'weekly', from = typeof data.from === 'string' ? data.from : data.date;
+  // Caption: each currency the shop actually sold in (all rows if none), straight from the SQL rows.
+  const active = data.summary.filter(row => row.sales_count > 0 || row.net_sales_minor !== 0);
+  const figures = (active.length ? active : data.summary).flatMap(row => {
+    const fmt = n => money(n, row.currency), suffix = ` · ${row.currency}`;
+    return [`${label('Net sales','ការលក់សុទ្ធ')}${suffix}: ${fmt(row.net_sales_minor)}`,
+      `${label('Estimated operating profit','ចំណេញប៉ាន់ស្មាន')}${suffix}: ${row.profit_complete ? fmt(row.estimated_profit_minor) : incomplete}`];
+  });
+  const title = weekly ? label('Weekly sales report','របាយការណ៍ប្រចាំសប្ដាហ៍') : label('Daily sales report','របាយការណ៍ប្រចាំថ្ងៃ');
+  const date = weekly ? `${from} – ${data.date}` : data.date;
+  // Not rendered: who the gateway may send this to (the signed-in owner) and the Telegram caption.
+  const delivery = { recipient: Number.isSafeInteger(data.recipient_telegram_id) ? data.recipient_telegram_id : null,
+    caption: [title, base.businessName, date, ...figures].join('\n') };
+  return { ...base, delivery, title, reference: weekly ? `WEEK-${from}-${data.date}` : `DAY-${data.date}`, date,
     columns: [{ label: label('Order','វិក្កយបត្រ'), weight: 5 }, { label: label('Status','ស្ថានភាព'), weight: 2 }, { label: label('Currency','រូបិយប័ណ្ណ'), weight: 1 }, { label: label('Recorded total','សរុបបានកត់ត្រា'), weight: 3, align: 'right' }],
     rows: data.sales.map(sale => [sale.id, sale.status, sale.currency, money(sale.total_minor, sale.currency)]), totals };
 }

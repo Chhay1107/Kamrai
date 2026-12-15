@@ -50,10 +50,12 @@ export const ScreenRouter: React.FC = () => {
   useMiniAppChrome(screen, goBack, cart.length > 0 || (repositoryMode && repositoryStatus !== 'saved') || Boolean(cloudSync && cloudSync.status !== 'saved'));
 
   const renderScreen = () => {
-    if (repositoryMode && connected && !['pos', 'review-sale', 'payment-method', 'add-expense', 'expense-history'].includes(screen)) return <Suspense fallback={<p role="status" className="p-4">{experience(shop.language).loading}</p>}><ConnectedScreens /></Suspense>;
+    // Cloud shop: the old 4-tab screens, fed by server figures. Guardian review and the receipt
+    // template keep their server-backed screens.
+    if (repositoryMode && connected && ['actions', 'daily-review', 'invoice-template'].includes(screen)) return <Suspense fallback={<p role="status" className="p-4">{experience(shop.language).loading}</p>}><ConnectedScreens /></Suspense>;
     // Isolated repository fixtures have no owner-session read context. Keep those
     // fixtures from falling through to legacy financial calculations.
-    if (repositoryMode && !['pos', 'review-sale', 'payment-method', 'sale-success', 'add-expense', 'expense-history'].includes(screen)) {
+    if (repositoryMode && !connected && !['pos', 'review-sale', 'payment-method', 'sale-success', 'add-expense', 'expense-history'].includes(screen)) {
       const copy = experience(shop.language);
       return <><main className="flex-1 overflow-auto p-5 space-y-4">
         <h1 className="text-xl font-bold">{copy.unavailable}</h1><p>{copy.unavailableBody}</p>
@@ -114,9 +116,9 @@ export const ScreenRouter: React.FC = () => {
   };
 
   return (
-    <div className={isMiniApp ? 'miniapp-root w-full bg-canvas flex flex-col' : 'min-h-dvh w-full bg-canvas-alt flex items-center justify-center sm:p-4'}>
+    <div className={isMiniApp ? 'miniapp-root w-full bg-[#F7F8FA] flex flex-col' : 'min-h-dvh w-full bg-[#E6EAEF] flex items-center justify-center sm:p-4'}>
       <div
-        className={isMiniApp ? 'relative w-full flex-1 min-h-0 bg-canvas flex flex-col overflow-hidden' : 'relative w-full h-dvh sm:w-[390px] sm:h-[844px] sm:max-h-[94dvh] min-w-[320px] bg-canvas sm:rounded-[32px] sm:border sm:border-line-strong sm:shadow-[0_20px_50px_rgba(23,33,27,0.12)] flex flex-col overflow-hidden'}
+        className={isMiniApp ? 'relative w-full flex-1 min-h-0 bg-[#F7F8FA] flex flex-col overflow-hidden' : 'relative w-full h-dvh sm:w-[390px] sm:h-[844px] sm:max-h-[94dvh] min-w-[320px] bg-[#F7F8FA] sm:rounded-[32px] sm:border sm:border-[#CBD5E1] sm:shadow-[0_20px_50px_rgba(23,33,27,0.12)] flex flex-col overflow-hidden'}
       >
         <ToastHost toasts={toasts} />
         <MiniAppSyncBar />

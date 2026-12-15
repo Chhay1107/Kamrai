@@ -35,7 +35,7 @@ async function checkLayout(page: Page, label: string) {
     return out;
   });
   expect(problems, `layout problems on ${label}`).toEqual([]);
-  const fontOk = await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check("16px 'Kamrai Sans'", 'ក'); });
+  const fontOk = await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check("16px 'Kamrai Document'", 'ក'); });
   expect(fontOk, `Khmer font loaded on ${label}`).toBe(true);
 }
 

@@ -29,7 +29,7 @@ export async function downloadDocument(kind: 'invoice' | ReportPeriod, snapshot:
 }
 
 /** Connected (Postgres) shops: the server builds the PDF from saved records and settings; only ids/date are sent. */
-export async function downloadOwnerDocument(kind: 'invoice' | 'daily', input: { shopId: string; saleId?: string; date?: string }, token: string | null, filename: string) {
+export async function downloadOwnerDocument(kind: 'invoice' | 'daily' | 'weekly', input: { shopId: string; saleId?: string; date?: string }, token: string | null, filename: string) {
   if (!token) throw new Error('not_authenticated');
   const app = getMiniApp();
   const response = await fetch(`/api/documents/${kind}`, { method: 'POST',
@@ -48,4 +48,13 @@ export async function downloadOwnerDocument(kind: 'invoice' | 'daily', input: { 
   link.href = url; link.download = filename.replace(/[^A-Za-z0-9_.-]/g, '-');
   document.body.appendChild(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+/** Cloud shop: the server renders the report PDF from PostgreSQL and sends it to the signed-in owner's Telegram chat. */
+export async function sendOwnerReport(kind: 'daily' | 'weekly', input: { shopId: string; date?: string }, token: string | null) {
+  if (!token) throw new Error('not_authenticated');
+  const response = await fetch(`/api/documents/${kind}/telegram`, { method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(input), signal: AbortSignal.timeout(30000) });
+  if (!response.ok) throw new Error(response.status === 401 ? 'not_authenticated' : response.status === 403 ? 'not_the_owner' : 'network');
 }

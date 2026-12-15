@@ -1,78 +1,25 @@
 @import "tailwindcss";
 
-@theme {
-  --font-sans: 'Kamrai Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --color-brand: #166A45;
-  --color-brand-strong: #0F4F33;
-  --color-brand-soft: #E6F2EB;
-  --color-ink: #101814;
-  --color-ink-muted: #55635B;
-  --color-ink-faint: #8A968F;
-  --color-line: #E2E7E4;
-  --color-line-strong: #C9D1CC;
-  --color-canvas: #F4F6F5;
-  --color-canvas-alt: #EBEFEC;
+:root {
+  --color-primary: #3B7CB9;
+  --color-primary-dark: #1F4E7A;
+  --color-primary-light: #E6F0FA;
+  --color-bg: #F7F8FA;
   --color-surface: #FFFFFF;
-  --color-gain: #137A43;
-  --color-loss: #B42318;
-  --color-loss-strong: #8F1C13;
-  --color-loss-soft: #FDECEA;
-  --color-loss-line: #F5C2BC;
-  --color-warn: #8A5300;
-  --color-warn-accent: #B26A00;
-  --color-warn-soft: #FFF4DB;
-  --color-warn-line: #F2D48F;
-  --color-info: #0B5E8A;
-  --color-info-soft: #E6F1F8;
-  --color-info-line: #BFDCEE;
-  --color-scrim: #101814;
+  --color-text-primary: #17314B;
+  --color-text-secondary: #64748B;
+  --color-border: #E2E8F0;
+  --color-success: #3B7CB9;
+  --color-warning: #D97706;
+  --color-error: #DC2626;
 }
-
-/* Dark theme (Telegram colorScheme = dark, set on <html> by src/theme.ts). Text, line and soft colors
-   are lifted for contrast on dark surfaces; filled buttons and chips keep the fixed brand fills below. */
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --color-brand: #4CC38A;
-  --color-brand-strong: #7ED9AC;
-  --color-brand-soft: #173A2A;
-  --color-ink: #E8EEEA;
-  --color-ink-muted: #A3B0A8;
-  --color-ink-faint: #7C8A82;
-  --color-line: #2A332E;
-  --color-line-strong: #3A453F;
-  --color-canvas: #0F1412;
-  --color-canvas-alt: #1A211E;
-  --color-surface: #171D1A;
-  --color-gain: #5BD08F;
-  --color-loss: #FF8A7A;
-  --color-loss-strong: #FFB4A8;
-  --color-loss-soft: #3A1A17;
-  --color-loss-line: #6B2C25;
-  --color-warn: #F2B65A;
-  --color-warn-accent: #F2B65A;
-  --color-warn-soft: #33270F;
-  --color-warn-line: #5E4A1E;
-  --color-info: #6CB8E6;
-  --color-info-soft: #10283A;
-  --color-info-line: #1F4A66;
-}
-:root[data-theme='dark'] .bg-brand { background-color: #166A45; }
-:root[data-theme='dark'] :is(.bg-brand-strong, .hover\:bg-brand-strong:hover, .active\:bg-brand-strong:active) { background-color: #0F4F33; }
-:root[data-theme='dark'] .bg-loss { background-color: #B42318; }
-:root[data-theme='dark'] .bg-loss-strong { background-color: #8F1C13; }
-:root[data-theme='dark'] .bg-info { background-color: #0B5E8A; }
-
-/* Bundled Noto Sans Khmer covers Khmer, Latin, $ and ៛ — no external font request. */
-@font-face { font-family: 'Kamrai Sans'; src: url('/assets/fonts/NotoSansKhmer-Regular.ttf') format('truetype'); font-weight: 100 500; font-display: swap; }
-@font-face { font-family: 'Kamrai Sans'; src: url('/assets/fonts/NotoSansKhmer-Bold.ttf') format('truetype'); font-weight: 600 900; font-display: swap; }
 
 @layer base {
   html,
   body {
-    font-family: var(--font-sans);
-    line-height: 1.6;
-    background-color: var(--color-canvas);
-    color: var(--color-ink);
+    font-family: 'Inter', 'Noto Sans Khmer', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #EEF1F4;
+    color: var(--color-text-primary);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
@@ -101,9 +48,9 @@
 
 /* Subtle card elevation */
 .card-elevated {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
-  box-shadow: 0 1px 2px rgba(23, 33, 27, 0.04), 0 4px 12px rgba(23, 33, 27, 0.03);
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 1px 2px rgba(23, 49, 75, 0.04), 0 4px 12px rgba(23, 49, 75, 0.03);
 }
 
 /* Scrollbar hiding inside phone viewport */
@@ -154,10 +101,10 @@
 
 @keyframes pulseFlash {
   0% {
-    box-shadow: 0 0 0 0 rgba(22, 106, 69, 0.35);
+    box-shadow: 0 0 0 0 rgba(59, 124, 185, 0.35);
   }
   100% {
-    box-shadow: 0 0 0 10px rgba(22, 106, 69, 0);
+    box-shadow: 0 0 0 10px rgba(59, 124, 185, 0);
   }
 }
 
@@ -213,5 +160,5 @@
   height: var(--tg-viewport-stable-height, 100dvh);
   padding-top: var(--tg-content-safe-area-inset-top, 0px);
   padding-bottom: var(--tg-content-safe-area-inset-bottom, 0px);
-  font-family: var(--font-sans);
+  font-family: 'Kamrai Document', 'Inter', sans-serif;
 }

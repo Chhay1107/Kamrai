@@ -28,6 +28,7 @@ export function MiniAppGate({ children }: { children: (account?: MiniAppBootstra
     let disposed = false;
     const app = getMiniApp();
     app?.ready(); app?.expand();
+    app?.setHeaderColor('#F7F8FA'); app?.setBackgroundColor('#F7F8FA');
     void (async () => {
       try {
         if (app) {
@@ -56,22 +57,22 @@ export function MiniAppGate({ children }: { children: (account?: MiniAppBootstra
   if (local) return children();
   if (account) return children(account);
   return (
-    <main className="min-h-dvh bg-canvas flex items-center justify-center p-5 font-['Kamrai_Document']" lang="km">
+    <main className="min-h-dvh bg-[#F7F8FA] flex items-center justify-center p-5 font-['Kamrai_Document']" lang="km">
       <div className="w-full max-w-[390px] space-y-5">
-        <div className="w-14 h-14 bg-brand text-white rounded-2xl flex items-center justify-center text-3xl font-bold">ក</div>
-        <h1 className="text-[26px] font-bold text-ink">កម្រៃ សម្រាប់ហាងរបស់អ្នក</h1>
-        <p className="text-[14px] text-ink-muted">គណនីហាងផ្ទាល់ខ្លួន · វិក្កយបត្រ · ចំណេញប្រចាំថ្ងៃ</p>
+        <img src={`${import.meta.env.BASE_URL}assets/brand/kamrai-logo.png`} alt="Kamrai" className="h-10 w-auto" />
+        <h1 className="text-[26px] font-bold text-[#17314B]">កម្រៃ សម្រាប់ហាងរបស់អ្នក</h1>
+        <p className="text-[14px] text-[#64748B]">គណនីហាងផ្ទាល់ខ្លួន · វិក្កយបត្រ · ចំណេញប្រចាំថ្ងៃ</p>
         {mode === 'loading' && <p role="status">កំពុងភ្ជាប់គណនី Telegram…</p>}
         {mode === 'invite' && <form className="space-y-4" onSubmit={e => { e.preventDefault(); void join(); }}>
           <p role="status" className="text-[14px]">សូមបញ្ចូលកូដអញ្ជើញពីក្រុម កម្រៃ ដើម្បីចូលសាកល្បង។</p>
           <FormField label="កូដអញ្ជើញ / Invitation code" autoComplete="off" value={code} maxLength={100} onChange={e => setCode(e.target.value)} />
           <Button disabled={busy || !code.trim()}>{busy ? 'សូមរង់ចាំ…' : 'ចូលសាកល្បង'}</Button>
-          <p className="text-[12px] text-ink-muted">ទិន្នន័យ និងការកំណត់របស់ហាងនីមួយៗមានដោយឡែក។</p>
+          <p className="text-[12px] text-[#64748B]">ទិន្នន័យ និងការកំណត់របស់ហាងនីមួយៗមានដោយឡែក។</p>
         </form>}
         {mode === 'telegram' && <div className="space-y-4">
           <p>សូមបើកពី Telegram ដើម្បីចូលគណនីហាងរបស់អ្នក។</p>
-          <a className="flex items-center justify-center min-h-[48px] rounded-xl bg-brand text-white font-semibold" href={`https://t.me/${botName}`}>បើក Telegram</a>
-          <p className="text-[12px] text-ink-muted">ចុច Start រួចចុច “បើក កម្រៃ” ក្នុង bot។</p>
+          <a className="flex items-center justify-center min-h-[48px] rounded-xl bg-[#3B7CB9] text-white font-semibold" href={`https://t.me/${botName}`}>បើក Telegram</a>
+          <p className="text-[12px] text-[#64748B]">ចុច Start រួចចុច “បើក កម្រៃ” ក្នុង bot។</p>
         </div>}
         {mode === 'error' && <div className="space-y-4">
           <p role="alert">មិនអាចភ្ជាប់បានទេ។ សូមពិនិត្យអ៊ីនធឺណិត ឬបើក កម្រៃ ឡើងវិញពី Telegram។</p>

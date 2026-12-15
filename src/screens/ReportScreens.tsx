@@ -1,3 +1,6 @@
+import { ServerFiguresError } from '../components/ServerFiguresState';
+import { useFinancialSummary, useDailyFigures, useProductStats } from '../hooks/useServerFigures';
+import { rangeBounds } from '../utils/calculations';
 import React, { useMemo, useState } from 'react';
 import {
   CaretDown,
@@ -67,26 +70,27 @@ export const ReportsScreen: React.FC = () => {
     [expenses, reportRange, customStart, customEnd]
   );
 
-  const summary = useMemo(
-    () => computeFinancialSummary(filteredSales, filteredExpenses),
-    [filteredSales, filteredExpenses]
-  );
+  const bounds = rangeBounds(reportRange, customStart, customEnd);
+  const summary = useFinancialSummary(filteredSales, filteredExpenses, bounds.from, bounds.to);
 
+  const productStats = useProductStats(filteredSales, bounds.from, bounds.to);
   const topProducts = useMemo(
     () =>
-      computeProductStats(filteredSales, products)
+      [...productStats]
         .sort((a, b) => b.grossProfit - a.grossProfit)
         .slice(0, 3),
-    [filteredSales, products]
+    [productStats]
   );
 
   // Build 5-day simple trend bars ending today
+  const trendKeys = [4, 3, 2, 1, 0].map((offset) => getOffsetDateKey(offset));
+  const serverDays = useDailyFigures(trendKeys);
   const trendDays = useMemo(() => {
     const days = [4, 3, 2, 1, 0].map((offset) => {
       const k = getOffsetDateKey(offset);
       const daySales = sales.filter((s) => toLocalDateKey(s.createdAt) === k);
       const dayExp = expenses.filter((e) => e.date === k);
-      const sum = computeFinancialSummary(daySales, dayExp);
+      const sum = serverDays ? serverDays[k] ?? computeFinancialSummary([], []) : computeFinancialSummary(daySales, dayExp);
       const [, m, d] = k.split('-');
       return {
         key: k,
@@ -95,28 +99,28 @@ export const ReportsScreen: React.FC = () => {
         profit: Math.max(0, sum.estimatedNetProfit),
       };
     });
-    const maxVal = Math.max(10, ...days.map((d) => d.sales));
+    const maxVal = Math.max(...days.map((d) => d.sales)) || 1; // scale to the shop's own figures (KHR amounts are small in USD base)
     return { days, maxVal };
-  }, [sales, expenses, shop.language]);
+  }, [sales, expenses, shop.language, serverDays]);
 
   return (
-    <div className="flex-1 flex flex-col bg-canvas overflow-hidden">
-      <header className="shrink-0 bg-surface border-b border-line px-4 py-3 flex items-center justify-between gap-2">
+    <div className="flex-1 flex flex-col bg-[#F7F8FA] overflow-hidden">
+      <header className="shrink-0 bg-white border-b border-[#E2E8F0] px-4 py-3 flex items-center justify-between gap-2">
         <div>
-          <h1 className="text-[18px] font-extrabold text-ink">{labels.reportsTitle}</h1>
-          <p className="text-[12px] text-ink-muted">{labels.howMuchEarnedQuestion}</p>
+          <h1 className="text-[18px] font-extrabold text-[#17314B]">{labels.reportsTitle}</h1>
+          <p className="text-[12px] text-[#64748B]">{labels.howMuchEarnedQuestion}</p>
         </div>
         <button
           type="button"
           onClick={() => navigate('telegram')}
-          className="pressable min-h-[38px] px-3 rounded-xl bg-info-soft text-info text-[12px] font-bold flex items-center gap-1.5"
+          className="pressable min-h-[38px] px-3 rounded-xl bg-[#E0F2FE] text-[#0369A1] text-[12px] font-bold flex items-center gap-1.5"
         >
           <PaperPlaneTilt size={15} weight="fill" />
           <span>Telegram</span>
         </button>
       </header>
 
-      <div className="shrink-0 bg-surface border-b border-line px-4 py-2.5 space-y-2">
+      <div className="shrink-0 bg-white border-b border-[#E2E8F0] px-4 py-2.5 space-y-2">
         <FilterChips options={rangeOptions} value={reportRange} onChange={setReportRange} />
         {reportRange === 'custom' && (
           <div className="grid grid-cols-2 gap-2 pt-1">
@@ -124,27 +128,28 @@ export const ReportsScreen: React.FC = () => {
               type="date"
               value={customStart}
               onChange={(e) => setCustomStart(e.target.value)}
-              className="min-h-[40px] px-2.5 rounded-lg border border-line text-[12px] font-semibold bg-canvas"
+              className="min-h-[40px] px-2.5 rounded-lg border border-[#E2E8F0] text-[12px] font-semibold bg-[#F7F8FA]"
             />
             <input
               type="date"
               value={customEnd}
               onChange={(e) => setCustomEnd(e.target.value)}
-              className="min-h-[40px] px-2.5 rounded-lg border border-line text-[12px] font-semibold bg-canvas"
+              className="min-h-[40px] px-2.5 rounded-lg border border-[#E2E8F0] text-[12px] font-semibold bg-[#F7F8FA]"
             />
           </div>
         )}
       </div>
 
       <main className="flex-1 overflow-y-auto no-scrollbar px-4 py-4 space-y-4">
+        {summary.error ? <ServerFiguresError error={summary.error} retry={summary.reload} /> : null}
         {/* Main Net Profit Card */}
         <section className="card-elevated rounded-2xl p-4 space-y-3">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="text-[13px] font-semibold text-ink-muted">{labels.estimatedProfit}</p>
-              <p
+              <p className="text-[13px] font-semibold text-[#64748B]">{labels.estimatedProfit}</p>
+              <p data-testid="profit-figure"
                 className={`text-[32px] font-extrabold tabular-nums leading-tight mt-0.5 ${
-                  summary.estimatedNetProfit >= 0 ? 'text-brand' : 'text-loss'
+                  summary.estimatedNetProfit >= 0 ? 'text-[#15803D]' : 'text-[#DC2626]'
                 }`}
               >
                 {formatMoney(summary.estimatedNetProfit, shop.currency, shop.exchangeRate)}
@@ -156,9 +161,9 @@ export const ReportsScreen: React.FC = () => {
           </div>
 
           {summary.hasMissingCosts && (
-            <div className="rounded-xl bg-warn-soft border border-warn-line px-3 py-2 flex items-start gap-2">
-              <WarningCircle size={16} weight="fill" className="text-warn-accent shrink-0 mt-0.5" />
-              <p className="text-[12px] text-warn leading-snug">
+            <div className="rounded-xl bg-[#FEF3C7] border border-[#FDE68A] px-3 py-2 flex items-start gap-2">
+              <WarningCircle size={16} weight="fill" className="text-[#D97706] shrink-0 mt-0.5" />
+              <p className="text-[12px] text-[#92400E] leading-snug">
                 {fmtTemplate(labels.calcIncompleteBanner, {
                   count: summary.missingCostSaleCount,
                   amount: formatMoney(summary.unknownCostRevenue, shop.currency, shop.exchangeRate),
@@ -168,28 +173,28 @@ export const ReportsScreen: React.FC = () => {
           )}
 
           {/* Profit Waterfall Summary */}
-          <div className="pt-2 border-t border-line space-y-2 text-[14px]">
+          <div className="pt-2 border-t border-[#E2E8F0] space-y-2 text-[14px]">
             <div className="flex justify-between">
-              <span className="text-ink-muted">{labels.salesLabel}</span>
-              <span className="font-bold text-ink tabular-nums">
+              <span className="text-[#64748B]">{labels.salesLabel}</span>
+              <span className="font-bold text-[#17314B] tabular-nums">
                 {formatMoney(summary.totalSales, shop.currency, shop.exchangeRate)}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-ink-muted">− {labels.productCostsLabel}</span>
-              <span className="font-semibold text-ink tabular-nums">
+              <span className="text-[#64748B]">− {labels.productCostsLabel}</span>
+              <span className="font-semibold text-[#17314B] tabular-nums">
                 {formatMoney(summary.knownProductCost, shop.currency, shop.exchangeRate)}
               </span>
             </div>
-            <div className="flex justify-between pt-1.5 border-t border-dashed border-line">
-              <span className="font-semibold text-ink">{labels.grossProfit}</span>
-              <span className="font-bold text-brand tabular-nums">
+            <div className="flex justify-between pt-1.5 border-t border-dashed border-[#E2E8F0]">
+              <span className="font-semibold text-[#17314B]">{labels.grossProfit}</span>
+              <span className={`font-bold tabular-nums ${summary.grossProfit < 0 ? 'text-[#DC2626]' : 'text-[#3B7CB9]'}`}>
                 {formatMoney(summary.grossProfit, shop.currency, shop.exchangeRate)}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-ink-muted">− {labels.expensesLabel}</span>
-              <span className="font-semibold text-warn-accent tabular-nums">
+              <span className="text-[#64748B]">− {labels.expensesLabel}</span>
+              <span className="font-semibold text-[#D97706] tabular-nums">
                 {formatMoney(summary.businessExpenses, shop.currency, shop.exchangeRate)}
               </span>
             </div>
@@ -198,7 +203,7 @@ export const ReportsScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('profit-calc')}
-            className="pressable w-full min-h-[42px] rounded-xl bg-brand-soft/55 text-brand-strong text-[13px] font-bold flex items-center justify-center gap-1.5"
+            className="pressable w-full min-h-[42px] rounded-xl bg-[#E6F0FA]/55 text-[#1F4E7A] text-[13px] font-bold flex items-center justify-center gap-1.5"
           >
             <Info size={16} weight="bold" />
             <span>{labels.howProfitCalculatedLink}</span>
@@ -208,14 +213,14 @@ export const ReportsScreen: React.FC = () => {
         {/* Simple Sales & Profit Trend Chart */}
         <section className="card-elevated rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-[14px] font-bold text-ink">{labels.salesVsProfitTrend}</h2>
-            <div className="flex items-center gap-3 text-[12px] font-semibold">
-              <span className="flex items-center gap-1 text-ink-muted">
-                <span className="w-2.5 h-2.5 rounded-xs bg-line-strong" />
+            <h2 className="text-[14px] font-bold text-[#17314B]">{labels.salesVsProfitTrend}</h2>
+            <div className="flex items-center gap-3 text-[11px] font-semibold">
+              <span className="flex items-center gap-1 text-[#64748B]">
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#CBD5E1]" />
                 {labels.salesLabel}
               </span>
-              <span className="flex items-center gap-1 text-brand">
-                <span className="w-2.5 h-2.5 rounded-xs bg-brand" />
+              <span className="flex items-center gap-1 text-[#3B7CB9]">
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#3B7CB9]" />
                 {shop.language === 'km' ? 'ចំណេញ' : 'Profit'}
               </span>
             </div>
@@ -229,17 +234,17 @@ export const ReportsScreen: React.FC = () => {
                 <div key={d.key} className="flex flex-col items-center gap-1.5">
                   <div className="w-full flex items-end justify-center gap-1 h-[92px]">
                     <div
-                      className="w-3 rounded-t-sm bg-line-strong transition-all duration-300"
+                      className="w-3 rounded-t-sm bg-[#CBD5E1] transition-all duration-300"
                       style={{ height: `${salesH}px` }}
                       title={formatMoney(d.sales, shop.currency, shop.exchangeRate)}
                     />
                     <div
-                      className="w-3 rounded-t-sm bg-brand transition-all duration-300"
+                      className="w-3 rounded-t-sm bg-[#3B7CB9] transition-all duration-300"
                       style={{ height: `${profitH}px` }}
                       title={formatMoney(d.profit, shop.currency, shop.exchangeRate)}
                     />
                   </div>
-                  <span className="text-[12px] font-semibold text-ink-muted truncate max-w-full">
+                  <span className="text-[11px] font-semibold text-[#64748B] truncate max-w-full">
                     {d.label}
                   </span>
                 </div>
@@ -250,17 +255,17 @@ export const ReportsScreen: React.FC = () => {
 
         {/* Payment Breakdown */}
         <section className="card-elevated rounded-2xl p-4 space-y-2.5">
-          <h2 className="text-[14px] font-bold text-ink">{labels.paymentBreakdown}</h2>
+          <h2 className="text-[14px] font-bold text-[#17314B]">{labels.paymentBreakdown}</h2>
           <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-xl bg-canvas p-3">
-              <p className="text-[12px] text-ink-muted font-medium">{labels.cash}</p>
-              <p className="text-[16px] font-bold text-ink tabular-nums mt-0.5">
+            <div className="rounded-xl bg-[#F7F8FA] p-3">
+              <p className="text-[12px] text-[#64748B] font-medium">{labels.cash}</p>
+              <p className="text-[16px] font-bold text-[#17314B] tabular-nums mt-0.5">
                 {formatMoney(summary.cashTotal, shop.currency, shop.exchangeRate)}
               </p>
             </div>
-            <div className="rounded-xl bg-canvas p-3">
+            <div className="rounded-xl bg-[#F7F8FA] p-3">
               <div className="h-4 flex items-center"><KhqrLogo className="h-3 w-auto" /></div>
-              <p className="text-[16px] font-bold text-ink tabular-nums mt-0.5">
+              <p className="text-[16px] font-bold text-[#17314B] tabular-nums mt-0.5">
                 {formatMoney(summary.khqrTotal, shop.currency, shop.exchangeRate)}
               </p>
             </div>
@@ -272,11 +277,11 @@ export const ReportsScreen: React.FC = () => {
         {/* Top Products + Navigation Links */}
         <section className="card-elevated rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-[14px] font-bold text-ink">{labels.topProductsTitle}</h2>
+            <h2 className="text-[14px] font-bold text-[#17314B]">{labels.topProductsTitle}</h2>
             <button
               type="button"
               onClick={() => navigate('profit-by-product')}
-              className="pressable text-[13px] font-semibold text-brand flex items-center gap-0.5"
+              className="pressable text-[13px] font-semibold text-[#3B7CB9] flex items-center gap-0.5"
             >
               <span>{labels.seeAll}</span>
               <CaretRight size={14} weight="bold" />
@@ -284,22 +289,22 @@ export const ReportsScreen: React.FC = () => {
           </div>
 
           {topProducts.length === 0 ? (
-            <p className="text-[13px] text-ink-muted">{labels.noSalesYetTitle}</p>
+            <p className="text-[13px] text-[#64748B]">{labels.noSalesYetTitle}</p>
           ) : (
-            <div className="divide-y divide-line">
+            <div className="divide-y divide-[#E2E8F0]">
               {topProducts.map((item) => (
                 <div key={item.productId} className="py-2.5 flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-[14px] font-bold text-ink truncate">
+                    <p className="text-[14px] font-bold text-[#17314B] truncate">
                       {getDisplayProductName(item, shop.language)}
                     </p>
-                    <p className="text-[12px] text-ink-muted tabular-nums">
+                    <p className="text-[12px] text-[#64748B] tabular-nums">
                       {fmtTemplate(labels.soldQtyLabel, { qty: item.quantitySold })} ·{' '}
                       {formatMoney(item.revenue, shop.currency, shop.exchangeRate)}
                     </p>
                   </div>
-                  <span className="text-[14px] font-extrabold text-brand tabular-nums shrink-0">
-                    +{formatMoney(item.grossProfit, shop.currency, shop.exchangeRate)}
+                  <span className={`text-[14px] font-extrabold ${item.grossProfit < 0 ? 'text-[#DC2626]' : 'text-[#3B7CB9]'} tabular-nums shrink-0`}>
+                    {item.grossProfit >= 0 ? '+' : ''}{formatMoney(item.grossProfit, shop.currency, shop.exchangeRate)}
                   </span>
                 </div>
               ))}
@@ -308,36 +313,36 @@ export const ReportsScreen: React.FC = () => {
         </section>
 
         {/* Drilldown Links */}
-        <section className="card-elevated rounded-2xl divide-y divide-line overflow-hidden">
+        <section className="card-elevated rounded-2xl divide-y divide-[#E2E8F0] overflow-hidden">
           <button
             type="button"
             onClick={() => navigate('profit-by-product')}
-            className="pressable w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-canvas"
+            className="pressable w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#F7F8FA]"
           >
-            <span className="text-[14px] font-semibold text-ink">
+            <span className="text-[14px] font-semibold text-[#17314B]">
               {labels.profitByProductLink}
             </span>
-            <CaretRight size={18} className="text-ink-muted" />
+            <CaretRight size={18} className="text-[#64748B]" />
           </button>
           <button
             type="button"
             onClick={() => navigate('expense-history')}
-            className="pressable w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-canvas"
+            className="pressable w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#F7F8FA]"
           >
-            <span className="text-[14px] font-semibold text-ink">
+            <span className="text-[14px] font-semibold text-[#17314B]">
               {labels.expenseHistoryLink}
             </span>
-            <CaretRight size={18} className="text-ink-muted" />
+            <CaretRight size={18} className="text-[#64748B]" />
           </button>
           <button
             type="button"
             onClick={() => navigate('sales-history')}
-            className="pressable w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-canvas"
+            className="pressable w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#F7F8FA]"
           >
-            <span className="text-[14px] font-semibold text-ink">
+            <span className="text-[14px] font-semibold text-[#17314B]">
               {labels.salesHistoryLink}
             </span>
-            <CaretRight size={18} className="text-ink-muted" />
+            <CaretRight size={18} className="text-[#64748B]" />
           </button>
         </section>
       </main>
@@ -361,20 +366,21 @@ export const ProfitByProductScreen: React.FC = () => {
     [sales, reportRange, customStart, customEnd]
   );
 
+  const bounds = rangeBounds(reportRange, customStart, customEnd);
+  const stats = useProductStats(filteredSales, bounds.from, bounds.to);
   const rows = useMemo(() => {
-    const stats = computeProductStats(filteredSales, products);
-    return stats.sort((a, b) => {
+    return [...stats].sort((a, b) => {
       if (sortBy === 'sold') return b.quantitySold - a.quantitySold;
       if (sortBy === 'revenue') return b.revenue - a.revenue;
       return b.grossProfit - a.grossProfit;
     });
-  }, [filteredSales, products, sortBy]);
+  }, [stats, sortBy]);
 
   return (
-    <div className="flex-1 flex flex-col bg-canvas animate-screen-enter overflow-hidden">
+    <div className="flex-1 flex flex-col bg-[#F7F8FA] animate-screen-enter overflow-hidden">
       <TopHeader title={labels.profitByProductTitle} onBack={goBack} />
 
-      <div className="shrink-0 bg-surface border-b border-line px-4 py-2.5">
+      <div className="shrink-0 bg-white border-b border-[#E2E8F0] px-4 py-2.5">
         <FilterChips
           value={sortBy}
           onChange={setSortBy}
@@ -387,28 +393,28 @@ export const ProfitByProductScreen: React.FC = () => {
       </div>
 
       <main className="flex-1 overflow-y-auto no-scrollbar px-4 py-4 space-y-4">
-        <div className="rounded-xl bg-brand-soft/50 border border-brand/25 p-3.5 flex items-start gap-2.5">
-          <Lightbulb size={18} weight="fill" className="text-brand shrink-0 mt-0.5" />
-          <p className="text-[12px] text-brand-strong leading-relaxed font-medium">
+        <div className="rounded-xl bg-[#E6F0FA]/50 border border-[#3B7CB9]/25 p-3.5 flex items-start gap-2.5">
+          <Lightbulb size={18} weight="fill" className="text-[#3B7CB9] shrink-0 mt-0.5" />
+          <p className="text-[12px] text-[#1F4E7A] leading-relaxed font-medium">
             {labels.profitVsVolumeNote}
           </p>
         </div>
 
-        <div className="card-elevated rounded-2xl divide-y divide-line overflow-hidden">
+        <div className="card-elevated rounded-2xl divide-y divide-[#E2E8F0] overflow-hidden">
           {rows.length === 0 ? (
-            <p className="p-6 text-center text-[14px] text-ink-muted">{labels.noSalesYetTitle}</p>
+            <p className="p-6 text-center text-[14px] text-[#64748B]">{labels.noSalesYetTitle}</p>
           ) : (
             rows.map((item, idx) => (
               <div key={item.productId} className="p-3.5 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-6 h-6 rounded-full bg-canvas-alt text-ink-muted text-[12px] font-bold tabular-nums flex items-center justify-center shrink-0">
+                  <span className="w-6 h-6 rounded-full bg-[#F1F5F9] text-[#475569] text-[12px] font-bold tabular-nums flex items-center justify-center shrink-0">
                     {idx + 1}
                   </span>
                   <div className="min-w-0">
-                    <p className="text-[14px] font-bold text-ink truncate">
+                    <p className="text-[14px] font-bold text-[#17314B] truncate">
                       {getDisplayProductName(item, shop.language)}
                     </p>
-                    <p className="text-[12px] text-ink-muted tabular-nums">
+                    <p className="text-[12px] text-[#64748B] tabular-nums">
                       {fmtTemplate(labels.soldQtyLabel, { qty: item.quantitySold })} ·{' '}
                       {labels.revenueLabel}:{' '}
                       {formatMoney(item.revenue, shop.currency, shop.exchangeRate)}
@@ -417,11 +423,11 @@ export const ProfitByProductScreen: React.FC = () => {
                 </div>
 
                 <div className="text-right shrink-0">
-                  <p className="text-[14px] font-extrabold text-brand tabular-nums">
-                    +{formatMoney(item.grossProfit, shop.currency, shop.exchangeRate)}
+                  <p className={`text-[14px] font-extrabold ${item.grossProfit < 0 ? 'text-[#DC2626]' : 'text-[#3B7CB9]'} tabular-nums`}>
+                    {item.grossProfit >= 0 ? '+' : ''}{formatMoney(item.grossProfit, shop.currency, shop.exchangeRate)}
                   </p>
                   {item.hasMissingCost && (
-                    <span className="text-[10px] font-semibold text-warn-accent">
+                    <span className="text-[10px] font-semibold text-[#D97706]">
                       {labels.incompleteCostBadge}
                     </span>
                   )}
@@ -457,10 +463,8 @@ export const ProfitCalcScreen: React.FC = () => {
     [expenses, reportRange, customStart, customEnd]
   );
 
-  const summary = useMemo(
-    () => computeFinancialSummary(filteredSales, filteredExpenses),
-    [filteredSales, filteredExpenses]
-  );
+  const bounds = rangeBounds(reportRange, customStart, customEnd);
+  const summary = useFinancialSummary(filteredSales, filteredExpenses, bounds.from, bounds.to);
 
   const steps = [
     {
@@ -499,14 +503,14 @@ export const ProfitCalcScreen: React.FC = () => {
   ];
 
   return (
-    <div className="flex-1 flex flex-col bg-canvas animate-screen-enter overflow-hidden">
+    <div className="flex-1 flex flex-col bg-[#F7F8FA] animate-screen-enter overflow-hidden">
       <TopHeader title={labels.profitCalcTitle} onBack={goBack} />
 
       <main className="flex-1 overflow-y-auto no-scrollbar px-4 py-4 space-y-4">
         {summary.hasMissingCosts && (
-          <div className="rounded-xl bg-warn-soft border border-warn-line p-3.5 flex items-start gap-2.5">
-            <WarningCircle size={20} weight="fill" className="text-warn-accent shrink-0 mt-0.5" />
-            <p className="text-[13px] text-warn leading-snug font-medium">
+          <div className="rounded-xl bg-[#FEF3C7] border border-[#FDE68A] p-3.5 flex items-start gap-2.5">
+            <WarningCircle size={20} weight="fill" className="text-[#D97706] shrink-0 mt-0.5" />
+            <p className="text-[13px] text-[#92400E] leading-snug font-medium">
               {fmtTemplate(labels.calcIncompleteBanner, {
                 count: summary.missingCostSaleCount,
                 amount: formatMoney(summary.unknownCostRevenue, shop.currency, shop.exchangeRate),
@@ -519,9 +523,9 @@ export const ProfitCalcScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => setExpandedFormula((v) => !v)}
-            className="w-full px-4 py-3.5 flex items-center justify-between bg-surface border-b border-line"
+            className="w-full px-4 py-3.5 flex items-center justify-between bg-white border-b border-[#E2E8F0]"
           >
-            <span className="text-[15px] font-bold text-ink">
+            <span className="text-[15px] font-bold text-[#17314B]">
               {labels.howMuchEarnedQuestion}
             </span>
             {expandedFormula ? <CaretUp size={18} /> : <CaretDown size={18} />}
@@ -533,16 +537,16 @@ export const ProfitCalcScreen: React.FC = () => {
                 <div
                   key={idx}
                   className={`flex items-center justify-between gap-3 ${
-                    st.dividerAbove ? 'pt-3 border-t border-line' : ''
+                    st.dividerAbove ? 'pt-3 border-t border-[#E2E8F0]' : ''
                   } ${
                     st.highlight
-                      ? 'rounded-xl bg-brand-soft px-3 py-3 text-brand-strong'
+                      ? 'rounded-xl bg-[#E6F0FA] px-3 py-3 text-[#1F4E7A]'
                       : ''
                   }`}
                 >
                   <span
                     className={`text-[14px] ${
-                      st.emphasis ? 'font-bold text-ink' : 'font-medium text-ink-muted'
+                      st.emphasis ? 'font-bold text-[#17314B]' : 'font-medium text-[#64748B]'
                     }`}
                   >
                     {st.label}
@@ -550,10 +554,10 @@ export const ProfitCalcScreen: React.FC = () => {
                   <span
                     className={`tabular-nums shrink-0 ${
                       st.highlight
-                        ? 'text-[19px] font-extrabold text-brand'
+                        ? 'text-[19px] font-extrabold text-[#3B7CB9]'
                         : st.emphasis
-                        ? 'text-[16px] font-extrabold text-ink'
-                        : 'text-[15px] font-semibold text-ink'
+                        ? 'text-[16px] font-extrabold text-[#17314B]'
+                        : 'text-[15px] font-semibold text-[#17314B]'
                     }`}
                   >
                     {st.sign}
@@ -566,7 +570,7 @@ export const ProfitCalcScreen: React.FC = () => {
         </section>
 
         {shop.currency === 'KHR' && (
-          <p className="text-[12px] text-ink-muted px-1">{labels.exchangeRateNote}</p>
+          <p className="text-[12px] text-[#64748B] px-1">{labels.exchangeRateNote}</p>
         )}
 
         <button
@@ -574,11 +578,11 @@ export const ProfitCalcScreen: React.FC = () => {
           onClick={() => navigate('expense-history')}
           className="pressable w-full card-elevated rounded-2xl px-4 py-3.5 flex items-center justify-between"
         >
-          <span className="flex items-center gap-2.5 text-[14px] font-semibold text-ink">
-            <Receipt size={18} className="text-warn-accent" />
+          <span className="flex items-center gap-2.5 text-[14px] font-semibold text-[#17314B]">
+            <Receipt size={18} className="text-[#D97706]" />
             <span>{labels.expenseHistoryLink}</span>
           </span>
-          <CaretRight size={18} className="text-ink-muted" />
+          <CaretRight size={18} className="text-[#64748B]" />
         </button>
       </main>
     </div>

@@ -33,7 +33,6 @@ import { cartAmounts, fromMinor, toMinor } from '../data/repositoryMoney';
 import { writeError } from '../i18n/profitExperience';
 import { useConnected } from './ConnectedContext';
 import { openSellOnce } from '../onboarding/handoff';
-import { haptic } from '../onboarding/telegram';
 
 const STORAGE_KEY = 'kamrai_prototype_v1';
 
@@ -218,7 +217,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
   }, [persisted, account, repository]);
 
   const showToast = useCallback((message: string, tone: 'success' | 'error' | 'info' = 'success') => {
-    if (tone === 'error') haptic('error');
     const id = Date.now() + Math.floor(Math.random() * 1000);
     setToasts((prev) => [...prev, { id, message, tone }]);
     setTimeout(() => {
@@ -309,7 +307,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
 
   // Cart actions
   const addToCart = useCallback((product: Product) => {
-    haptic('tap');
     setCart((prev) => {
       const idx = prev.findIndex((i) => i.productId === product.id);
       if (idx >= 0) {
@@ -698,8 +695,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
         sales: persisted.sales,
         expenses: persisted.expenses,
         telegram: { ...persisted.telegram,
-          connected: telegramIntegration.status?.connected ?? false,
-          accountName: telegramIntegration.status?.accountName ?? '' },
+          // Cloud shop: the owner signed in through Telegram; reports go to that chat.
+          connected: repository ? true : telegramIntegration.status?.connected ?? false,
+          accountName: repository ? persisted.shop.name : telegramIntegration.status?.accountName ?? '' },
         telegramIntegration,
         cloudSync,
         screen,

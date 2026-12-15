@@ -1,3 +1,6 @@
+import { useCloudSave } from '../hooks/useApproval';
+import * as cloudWrites from '../data/cloudWrites';
+import { writeError } from '../i18n/profitExperience';
 import React, { useState } from 'react';
 import {
   ArrowCounterClockwise,
@@ -11,7 +14,7 @@ import {
 } from '@phosphor-icons/react';
 import { useApp } from '../context/AppContext';
 import { t } from '../i18n/translations';
-import type { BusinessType, Currency } from '../types/kamrai';
+import type { Language, BusinessType, Currency } from '../types/kamrai';
 import { miniAppRequest } from '../services/miniapp';
 import {
   BottomSheet,
@@ -39,6 +42,7 @@ export const SettingsScreen: React.FC = () => {
     showToast,
   } = useApp();
   const labels = t(shop.language);
+  const save = useCloudSave();
 
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [nameInput, setNameInput] = useState(shop.name);
@@ -61,13 +65,22 @@ export const SettingsScreen: React.FC = () => {
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
     if (!nameInput.trim()) return;
+    if (save.cloud) {
+      const name = nameInput.trim(), businessType = categoryInput;
+      setEditProfileOpen(false);
+      save.ask(labels.settingsTitle, `${name} · ${labels.businessTypes[businessType]}`, async () => {
+        await cloudWrites.saveShopProfile(save.shopId, name, businessType);
+        updateShop({ name, businessType });
+      });
+      return;
+    }
     updateShop({ name: nameInput.trim(), businessType: categoryInput });
     setEditProfileOpen(false);
     showToast(labels.toastSaved);
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-canvas animate-screen-enter overflow-hidden relative">
+    <div className="flex-1 flex flex-col bg-[#F7F8FA] animate-screen-enter overflow-hidden relative">
       <TopHeader title={labels.settingsTitle} onBack={goBack} />
 
       <main className="flex-1 overflow-y-auto no-scrollbar px-4 py-4 space-y-4">
@@ -82,27 +95,31 @@ export const SettingsScreen: React.FC = () => {
           className="pressable w-full card-elevated rounded-2xl p-4 flex items-center justify-between gap-3 text-left"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-12 h-12 rounded-xl bg-brand-soft text-brand flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-xl bg-[#E6F0FA] text-[#3B7CB9] flex items-center justify-center shrink-0">
               <Storefront size={24} weight="duotone" />
             </div>
             <div className="min-w-0">
-              <p className="text-[16px] font-extrabold text-ink truncate">{shop.name}</p>
-              <p className="text-[13px] text-ink-muted">{labels.businessTypes[shop.businessType]}</p>
+              <p className="text-[16px] font-extrabold text-[#17314B] truncate">{shop.name}</p>
+              <p className="text-[13px] text-[#64748B]">{labels.businessTypes[shop.businessType]}</p>
             </div>
           </div>
-          <CaretRight size={18} className="text-ink-muted" />
+          <CaretRight size={18} className="text-[#64748B]" />
         </button>
 
         {/* Language & Currency */}
         <section className="card-elevated rounded-2xl p-4 space-y-4">
           <div className="space-y-2">
-            <p className="text-[13px] font-bold text-ink flex items-center gap-1.5">
-              <Translate size={16} className="text-brand" />
+            <p className="text-[13px] font-bold text-[#17314B] flex items-center gap-1.5">
+              <Translate size={16} className="text-[#3B7CB9]" />
               <span>{labels.languageLabel}</span>
             </p>
             <SegmentedControl
               value={shop.language}
-              onChange={setLanguage}
+              onChange={(lang: Language) => {
+                if (!save.cloud) { setLanguage(lang); return; }
+                void cloudWrites.saveLanguage(save.shopId, lang).then(() => setLanguage(lang))
+                  .catch((err) => showToast(writeError(err, shop.language), 'error'));
+              }}
               options={[
                 { value: 'en', label: 'English' },
                 { value: 'km', label: 'ខ្មែរ (Khmer)' },
@@ -110,42 +127,42 @@ export const SettingsScreen: React.FC = () => {
             />
           </div>
 
-          <div className="space-y-2 pt-2 border-t border-line">
-            <p className="text-[13px] font-bold text-ink">{labels.defaultCurrencyLabel}</p>
-            <SegmentedControl
+          <div className="space-y-2 pt-2 border-t border-[#E2E8F0]">
+            <p className="text-[13px] font-bold text-[#17314B]">{labels.defaultCurrencyLabel}</p>
+            {save.cloud ? <p className="text-[14px] font-semibold text-[#17314B]">{shop.currency === 'USD' ? 'USD ($)' : 'KHR (៛)'}</p> : <SegmentedControl
               value={shop.currency}
               onChange={(curr: Currency) => updateShop({ currency: curr })}
               options={[
                 { value: 'USD', label: 'USD ($)' },
                 { value: 'KHR', label: 'KHR (៛)' },
               ]}
-            />
-            <p className="text-[12px] text-ink-muted">{labels.exchangeRateNote}</p>
+            />}
+            <p className="text-[11px] text-[#64748B]">{labels.exchangeRateNote}</p>
           </div>
         </section>
 
         {/* Integrations & Tools */}
-        <section className="card-elevated rounded-2xl divide-y divide-line overflow-hidden">
+        <section className="card-elevated rounded-2xl divide-y divide-[#E2E8F0] overflow-hidden">
           {cloudSync && <button type="button" onClick={() => setFeedbackOpen(true)}
-            className="pressable w-full min-h-[48px] px-4 py-3.5 text-left text-[14px] font-semibold text-brand">
+            className="pressable w-full min-h-[48px] px-4 py-3.5 text-left text-[14px] font-semibold text-[#3B7CB9]">
             {shop.language === 'km' ? 'ផ្ញើមតិយោបល់សម្រាប់ការសាកល្បង' : 'Send pilot feedback'}
           </button>}
           <button type="button" onClick={() => navigate('invoice-template')}
-            className="pressable w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-canvas">
+            className="pressable w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#F7F8FA]">
             <div className="flex items-center gap-3">
-              <Receipt size={20} className="text-brand" />
-              <span className="text-[14px] font-semibold text-ink">{labels.invoiceTemplateTitle}</span>
+              <Receipt size={20} className="text-[#3B7CB9]" />
+              <span className="text-[14px] font-semibold text-[#17314B]">{labels.invoiceTemplateTitle}</span>
             </div>
-            <CaretRight size={18} className="text-ink-muted" />
+            <CaretRight size={18} className="text-[#64748B]" />
           </button>
           <button
             type="button"
             onClick={() => navigate('telegram')}
-            className="pressable w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-canvas"
+            className="pressable w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#F7F8FA]"
           >
             <div className="flex items-center gap-3">
-              <PaperPlaneTilt size={20} className="text-info" weight="fill" />
-              <span className="text-[14px] font-semibold text-ink">
+              <PaperPlaneTilt size={20} className="text-[#0284C7]" weight="fill" />
+              <span className="text-[14px] font-semibold text-[#17314B]">
                 {labels.telegramReportsRow}
               </span>
             </div>
@@ -153,55 +170,55 @@ export const SettingsScreen: React.FC = () => {
               <StatusBadge tone={telegram.connected ? 'success' : 'neutral'}>
                 {telegram.connected ? labels.telegramConnected : 'Off'}
               </StatusBadge>
-              <CaretRight size={18} className="text-ink-muted" />
+              <CaretRight size={18} className="text-[#64748B]" />
             </div>
           </button>
 
           <button
             type="button"
             onClick={() => navigate('expense-history')}
-            className="pressable w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-canvas"
+            className="pressable w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#F7F8FA]"
           >
             <div className="flex items-center gap-3">
-              <Receipt size={20} className="text-warn-accent" />
-              <span className="text-[14px] font-semibold text-ink">
+              <Receipt size={20} className="text-[#D97706]" />
+              <span className="text-[14px] font-semibold text-[#17314B]">
                 {labels.expenseHistoryTitle}
               </span>
             </div>
-            <CaretRight size={18} className="text-ink-muted" />
+            <CaretRight size={18} className="text-[#64748B]" />
           </button>
 
-          <button
+          {!save.cloud && <button
             type="button"
             onClick={() => applyProductTemplate(shop.businessType)}
-            className="pressable w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-canvas"
+            className="pressable w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#F7F8FA]"
           >
             <div className="flex items-center gap-3">
-              <ShoppingBagOpen size={20} className="text-brand" />
-              <span className="text-[14px] font-semibold text-ink">
+              <ShoppingBagOpen size={20} className="text-[#3B7CB9]" />
+              <span className="text-[14px] font-semibold text-[#17314B]">
                 {labels.productTemplatesRow}
               </span>
             </div>
-            <CaretRight size={18} className="text-ink-muted" />
-          </button>
+            <CaretRight size={18} className="text-[#64748B]" />
+          </button>}
 
           <button
             type="button"
             onClick={() => setHelpOpen(true)}
-            className="pressable w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-canvas"
+            className="pressable w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#F7F8FA]"
           >
             <div className="flex items-center gap-3">
-              <Question size={20} className="text-ink-muted" />
-              <span className="text-[14px] font-semibold text-ink">
+              <Question size={20} className="text-[#64748B]" />
+              <span className="text-[14px] font-semibold text-[#17314B]">
                 {labels.helpSupportRow}
               </span>
             </div>
-            <CaretRight size={18} className="text-ink-muted" />
+            <CaretRight size={18} className="text-[#64748B]" />
           </button>
         </section>
 
         {/* Usability Testing Demo Controls */}
-        {!cloudSync && <section className="space-y-2.5 pt-2 pb-4">
+        {!cloudSync && !save.cloud && <section className="space-y-2.5 pt-2 pb-4">
           <Button variant="secondary" onClick={() => setResetConfirmOpen(true)}>
             <ArrowCounterClockwise size={18} />
             <span>{labels.resetDemoData}</span>
@@ -216,7 +233,7 @@ export const SettingsScreen: React.FC = () => {
         <div className="space-y-4">
           <label htmlFor="pilot-feedback" className="text-[14px] font-semibold">{shop.language === 'km' ? 'តើមានអ្វីត្រូវកែលម្អ?' : 'What should we improve?'}</label>
           <textarea id="pilot-feedback" rows={5} maxLength={2000} value={feedback} onChange={e => setFeedback(e.target.value)}
-            className="w-full rounded-xl border border-line-strong p-3 text-[14px]" />
+            className="w-full rounded-xl border border-[#CBD5E1] p-3 text-[14px]" />
           <Button disabled={sendingFeedback || !feedback.trim()} onClick={() => void sendFeedback()}>
             {shop.language === 'km' ? 'ផ្ញើមតិយោបល់' : 'Send feedback'}
           </Button>
@@ -236,7 +253,7 @@ export const SettingsScreen: React.FC = () => {
             onChange={(e) => setNameInput(e.target.value)}
           />
           <div className="space-y-2">
-            <p className="text-[14px] font-semibold text-ink">{labels.businessTypeLabel}</p>
+            <p className="text-[14px] font-semibold text-[#17314B]">{labels.businessTypeLabel}</p>
             <div className="flex flex-wrap gap-2">
               {(['grocery', 'food', 'clothing', 'market', 'other'] as BusinessType[]).map((bt) => (
                 <button
@@ -245,8 +262,8 @@ export const SettingsScreen: React.FC = () => {
                   onClick={() => setCategoryInput(bt)}
                   className={`pressable min-h-[38px] px-3 rounded-lg text-[13px] font-semibold border ${
                     categoryInput === bt
-                      ? 'bg-brand text-white border-brand'
-                      : 'bg-surface text-ink border-line'
+                      ? 'bg-[#3B7CB9] text-white border-[#3B7CB9]'
+                      : 'bg-white text-[#17314B] border-[#E2E8F0]'
                   }`}
                 >
                   {labels.businessTypes[bt]}
@@ -261,13 +278,14 @@ export const SettingsScreen: React.FC = () => {
       {/* Help Modal */}
       <BottomSheet open={helpOpen} onClose={() => setHelpOpen(false)} title={labels.helpModalTitle}>
         <div className="space-y-4">
-          <p className="text-[14px] text-ink-muted leading-relaxed">{labels.helpModalBody}</p>
+          <p className="text-[14px] text-[#64748B] leading-relaxed">{labels.helpModalBody}</p>
           <Button variant="secondary" onClick={() => setHelpOpen(false)}>
             {labels.closeBtn}
           </Button>
         </div>
       </BottomSheet>
 
+      {save.dialog}
       <ConfirmDialog
         open={resetConfirmOpen}
         title={labels.resetConfirmTitle}

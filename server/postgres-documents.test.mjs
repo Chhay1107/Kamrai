@@ -55,3 +55,46 @@ test('native download requires prior owner authorization and creates no legacy s
     assert.equal(h.calls[0].headers.apikey,'test-anon-key'); assert.match(h.calls[0].headers.authorization,/^Bearer /);
   } finally { await h.close(); }
 });
+
+test('weekly report: 7-day title and range, delivery to the signed-in owner only, caption from SQL figures', () => {
+  const data = { ...structuredClone(fixtures.daily_complete), kind: 'weekly', from: '2026-12-08', date: '2026-12-14', recipient_telegram_id: 1001 };
+  const model = postgresDocumentModel(data);
+  assert.equal(model.title, 'Weekly sales report');
+  assert.equal(model.date, '2026-12-08 – 2026-12-14');
+  assert.equal(model.delivery.recipient, 1001);
+  assert.match(model.delivery.caption, /Weekly sales report[\s\S]*Estimated operating profit · USD: \$2\.00/);
+  assert.equal(postgresDocumentModel({ ...data, recipient_telegram_id: 'x' }).delivery.recipient, null);
+});
+
+test('send-to-Telegram route: renders from owner_document with the owner session and sends to the SQL recipient only', async () => {
+  const { once } = await import('node:events');
+  const { createApp } = await import('./index.mjs');
+  const { createStore } = await import('./store.mjs');
+  const { mkdtempSync, rmSync } = await import('node:fs'); const { join } = await import('node:path'); const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(join(tmpdir(), 'kamrai-send-'));
+  const store = createStore(join(dir, 'k.sqlite'));
+  const calls = [], sent = [];
+  const postgresDocuments = async (credential, kind, input) => { calls.push({ credential, kind, input });
+    if (!['daily', 'weekly'].includes(kind)) throw Object.assign(new Error('document_not_found'), { status: 404 });
+    return postgresDocumentModel({ ...structuredClone(fixtures.daily_complete), kind, from: '2026-12-08', date: '2026-12-14', recipient_telegram_id: 1001 }); };
+  const botApi = async (method, params) => { sent.push({ method, params }); return {}; };
+  const bot = { status: () => ({ ready: true }), start() {}, stop: async () => {} };
+  const server = createApp({ store, bot, miniAppOnly: true, postgresDocuments, botApi });
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const post = (path, body, token = 'owner-jwt') => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+    const res = await post('/api/documents/weekly/telegram', { shopId: SHOP, date: '2026-12-14' });
+    assert.equal(res.status, 200);
+    assert.equal(calls.at(-1).credential, 'owner-jwt'); assert.equal(calls.at(-1).kind, 'weekly');
+    assert.equal(sent.length, 1); assert.equal(sent[0].method, 'sendDocument'); assert.equal(sent[0].params.chat_id, 1001);
+    assert.ok(sent[0].params.document.bytes.length > 1000); assert.match(sent[0].params.caption, /Weekly sales report/);
+    assert.equal((await post('/api/documents/monthly/telegram', { shopId: SHOP })).status, 404);
+  } finally { server.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the document service never takes a chat id or other extra field from the client', async () => {
+  const service = createPostgresDocuments({ url: 'https://isolated.supabase.test', anonKey: 'test-anon', fetchImpl: async () => { throw new Error('not called'); } });
+  await assert.rejects(service('owner-jwt', 'weekly', { shopId: SHOP, chatId: 999 }), e => e.status === 400);
+  await assert.rejects(service('owner-jwt', 'monthly', { shopId: SHOP }), e => e.status === 404);
+});

@@ -6,7 +6,7 @@ const en = {
   estimate: 'Estimated operating profit', gross: 'Gross profit', incomplete: 'Profit incomplete', known: 'Contribution from known costs', missing: 'Sold item lines without cost',
   sales: 'Net sales', costs: 'Goods cost', expenses: 'Business expenses', refunds: 'Refunds', explanation: 'Sales, less goods costs and business expenses. This estimate is not cash in hand.',
   refresh: 'Refresh', noActions: 'No issues found in recorded activity', noActionsHint: 'Continue recording sales and costs. This does not confirm that all activity was entered.',
-  noSales: 'No sales recorded for this period', records: 'Sales history', products: 'Products', settings: 'Shop', addExpense: 'Add expense', sell: 'New sale',
+  noSales: 'No sales recorded for this period', records: 'Sales history', products: 'Products', settings: 'Shop and Telegram', addExpense: 'Add expense', sell: 'New sale',
   missing_cost: 'Add missing cost', price_below_cost: 'Selling price is below cost', loss_sales: 'Sales below cost', negative_stock: 'Stock count needs checking', day_unreviewed: 'Review yesterday',
   inspect: 'Review and fix', dismiss: 'Hide for 7 days', confirm: 'Confirm change', cancel: 'Cancel', saved: 'Saved', futureOnly: 'Future sales only. Existing sales keep their snapshots.',
   cost: 'Unit purchase cost', price: 'Selling price', name: 'Product name', stock: 'Counted stock', opening: 'Opening stock (optional)', unknown: 'Unknown', optionalCost: 'Unit cost (optional)',
@@ -20,11 +20,6 @@ const en = {
   completed: 'Completed', voided: 'Voided', refunded: 'Refunded', voidSale: 'Void sale', voidHint: 'Reverse this sale and restore its tracked stock. Same-day sales only.',
   discount: 'Discount', total: 'Total', invoice: 'Download invoice PDF', pdfError: 'PDF download could not be completed. The sale is still saved.',
   digest: 'Daily Telegram insight', enabled: 'Enabled', muted: 'Muted', hour: 'Delivery hour (Phnom Penh)', saveDigest: 'Save Telegram preferences', digestNote: 'Insights go to your owner account. No message is sent when saving these settings.',
-  filterAll: 'All', filterStock: 'Stock', filterMissing: 'Missing cost', lowStock: 'Low stock', checkCount: 'Check count', margin: 'Margin', search: 'Search products',
-  namePrice: 'Name and price', costSection: 'Cost', stockSection: 'Stock', yourReceipt: 'Your receipt', untracked: 'Not tracked',
-  periodToday: 'Today', periodYesterday: 'Yesterday', period7: '7 days', periodMonth: 'This month', customRange: 'Custom dates', documents: 'Records and documents',
-  scopeFuture: 'Future sales only', scopePast: 'Changes past sale records', scopeRecord: 'Changes shop records', next: 'New',
-  attention: 'Needs attention', salesCount: '{n} sales', complete: 'Costs complete', allClear: 'All clear',
   shop: 'Shop', currency: 'Shop currency', rate: 'Riel per USD', language: 'Interface language for this session', current: 'Current', unitMargin: 'Unit contribution preview',
 };
 const km: typeof en = {
@@ -34,7 +29,7 @@ const km: typeof en = {
   estimate: 'ចំណេញប្រតិបត្តិការប៉ាន់ស្មាន', gross: 'ចំណេញដុល', incomplete: 'ចំណេញមិនទាន់ពេញលេញ', known: 'ចំណេញពីទំនិញដែលមានថ្លៃដើម', missing: 'មុខទំនិញលក់ដែលខ្វះថ្លៃដើម',
   sales: 'ការលក់សុទ្ធ', costs: 'ថ្លៃដើមទំនិញ', expenses: 'ចំណាយអាជីវកម្ម', refunds: 'ប្រាក់សងវិញ', explanation: 'ការលក់ ដកថ្លៃដើមទំនិញ និងចំណាយអាជីវកម្ម។ ជាការប៉ាន់ស្មាន មិនមែនសាច់ប្រាក់ក្នុងដៃទេ។',
   refresh: 'ទាញយកម្ដងទៀត', noActions: 'មិនមានបញ្ហាក្នុងកំណត់ត្រា', noActionsHint: 'សូមបន្តកត់ត្រាការលក់ និងថ្លៃដើម។ នេះមិនបញ្ជាក់ថាបានបញ្ចូលទិន្នន័យគ្រប់ទាំងអស់ទេ។',
-  noSales: 'មិនមានការលក់ក្នុងរយៈពេលនេះ', records: 'ប្រវត្តិការលក់', products: 'ទំនិញ', settings: 'ហាង', addExpense: 'បញ្ចូលចំណាយ', sell: 'លក់ថ្មី',
+  noSales: 'មិនមានការលក់ក្នុងរយៈពេលនេះ', records: 'ប្រវត្តិការលក់', products: 'ទំនិញ', settings: 'ហាង និង Telegram', addExpense: 'បញ្ចូលចំណាយ', sell: 'លក់ថ្មី',
   missing_cost: 'បញ្ចូលថ្លៃដើមដែលខ្វះ', price_below_cost: 'តម្លៃលក់ទាបជាងថ្លៃដើម', loss_sales: 'ការលក់ទាបជាងថ្លៃដើម', negative_stock: 'សូមពិនិត្យចំនួនស្តុក', day_unreviewed: 'ពិនិត្យបញ្ជីម្សិលមិញ',
   inspect: 'ពិនិត្យ និងកែ', dismiss: 'លាក់ទុក ៧ ថ្ងៃ', confirm: 'បញ្ជាក់ការកែប្រែ', cancel: 'បោះបង់', saved: 'បានរក្សាទុក', futureOnly: 'សម្រាប់ការលក់ថ្មីប៉ុណ្ណោះ។ ការលក់មុនរក្សាថ្លៃដើមដដែល។',
   cost: 'ថ្លៃទិញក្នុងមួយឯកតា', price: 'តម្លៃលក់', name: 'ឈ្មោះទំនិញ', stock: 'ស្តុកដែលបានរាប់', opening: 'ស្តុកដំបូង (មិនចាំបាច់)', unknown: 'មិនទាន់ដឹង', optionalCost: 'ថ្លៃដើមក្នុងមួយឯកតា (មិនចាំបាច់)',
@@ -48,11 +43,6 @@ const km: typeof en = {
   completed: 'បានបញ្ចប់', voided: 'បានលុបចោល', refunded: 'បានសងប្រាក់', voidSale: 'លុបចោលការលក់', voidHint: 'លុបចោលការលក់នេះ ហើយបញ្ចូលស្តុកត្រឡប់។ សម្រាប់ការលក់ថ្ងៃនេះប៉ុណ្ណោះ។',
   discount: 'បញ្ចុះតម្លៃ', total: 'សរុប', invoice: 'ទាញយកវិក្កយបត្រ PDF', pdfError: 'មិនអាចទាញយក PDF បាន។ ការលក់នៅតែបានរក្សាទុក។',
   digest: 'ព័ត៌មានអាជីវកម្មប្រចាំថ្ងៃក្នុង Telegram', enabled: 'បើក', muted: 'បិទ', hour: 'ម៉ោងផ្ញើ (ភ្នំពេញ)', saveDigest: 'រក្សាការកំណត់ Telegram', digestNote: 'ព័ត៌មានផ្ញើទៅគណនីម្ចាស់ហាង។ មិនមានសារផ្ញើពេលរក្សាការកំណត់នេះទេ។',
-  filterAll: 'ទាំងអស់', filterStock: 'ស្តុក', filterMissing: 'ខ្វះថ្លៃដើម', lowStock: 'ស្តុកជិតអស់', checkCount: 'ពិនិត្យស្តុក', margin: 'ចំណេញ', search: 'ស្វែងរកទំនិញ',
-  namePrice: 'ឈ្មោះ និងតម្លៃលក់', costSection: 'ថ្លៃដើម', stockSection: 'ស្តុក', yourReceipt: 'វិក្កយបត្ររបស់អ្នក', untracked: 'មិនតាមដាន',
-  periodToday: 'ថ្ងៃនេះ', periodYesterday: 'ម្សិលមិញ', period7: '៧ ថ្ងៃ', periodMonth: 'ខែនេះ', customRange: 'ជ្រើសថ្ងៃ', documents: 'កំណត់ត្រា និងឯកសារ',
-  scopeFuture: 'សម្រាប់ការលក់ថ្មីប៉ុណ្ណោះ', scopePast: 'កែប្រែកំណត់ត្រាការលក់ចាស់', scopeRecord: 'កែប្រែកំណត់ត្រាហាង', next: 'ថ្មី',
-  attention: 'ត្រូវពិនិត្យ', salesCount: 'លក់ {n} ដង', complete: 'ថ្លៃដើមគ្រប់គ្រាន់', allClear: 'គ្មានបញ្ហា',
   shop: 'ហាង', currency: 'រូបិយប័ណ្ណហាង', rate: 'រៀលក្នុងមួយដុល្លារ', language: 'ភាសាកម្មវិធីសម្រាប់ការប្រើលើកនេះ', current: 'បច្ចុប្បន្ន', unitMargin: 'មើលចំណេញក្នុងមួយឯកតាជាមុន',
 };
 export const connectedText = (lang: Language) => lang === 'km' ? km : en;

@@ -81,7 +81,7 @@ const env = { SUPABASE_URL: 'http://sb.test', SUPABASE_SERVICE_ROLE_KEY: 'svc', 
 const call = (headers: Record<string, string> = { Authorization: 'Bearer svc' }, body: unknown = {}) =>
   new Request('http://fn.test', { method: 'POST', headers, body: JSON.stringify(body) });
 
-function fake(payload: ShopReport[], opts: { failChat?: number; claimed?: boolean } = {}) {
+function fake(payload: ShopReport[], opts: { failChat?: number; claimed?: boolean; failPdf?: boolean } = {}) {
   const sent: any[] = [];
   const rpc: { fn: string; args: any }[] = [];
   const fetchImpl = async (url: string, init?: RequestInit) => {
@@ -92,6 +92,11 @@ function fake(payload: ShopReport[], opts: { failChat?: number; claimed?: boolea
       if (m[1] === 'digest_claim') return Response.json(opts.claimed ?? true);
       if (m[1] === 'digest_mark') return new Response(null, { status: 204 });
     }
+    if (url.startsWith('https://app.test/api/documents/')) {
+      sent.push({ pdf: url.replace('https://app.test', ''), auth: (init!.headers as Record<string, string>).Authorization, body: JSON.parse(String(init!.body)) });
+      return new Response('{"sent":true}', { status: opts.failPdf ? 502 : 200 });
+    }
+    if (m && m[1] === 'digest_owner_ids') return Response.json(['00000000-0000-0000-0000-0000000000a1']);
     if (url.startsWith('https://api.telegram.org/bot1:BOT/sendMessage')) {
       const b = JSON.parse(String(init!.body));
       if (b.chat_id === opts.failChat) return new Response('{"ok":false}', { status: 403 });
@@ -105,7 +110,7 @@ function fake(payload: ShopReport[], opts: { failChat?: number; claimed?: boolea
 test('handler: claims, sends each owner a message in their language with a Mini App button, marks sent', async () => {
   const f = fake([incompleteShop]);
   const out = await (await handleNightlyReport(call(), env, f.fetchImpl)).json() as any;
-  assert.deepEqual(out, { shops: 1, sent: 2, skipped: 0, failed: [] });
+  assert.deepEqual(out, { shops: 1, sent: 2, pdfs: 0, skipped: 0, failed: [] });
   assert.deepEqual(f.rpc.map((r) => r.fn), ['digest_due', 'digest_claim', 'digest_mark']);
   assert.deepEqual(f.rpc[0].args, {}, 'scheduled run: hour and dedupe decided in SQL');
   assert.equal(f.rpc[2].args.p_sent, true);
@@ -160,4 +165,32 @@ test('handler (B5): a transport error never leaks the bot token into the respons
   assert.ok(!JSON.stringify({ out, marks }).includes('1:BOT'));
   assert.equal(out.failed[0].error, 'transport_error');
   assert.equal(marks[0].p_error, 'transport_error');
+});
+
+test('handler: after the text, each owner gets the daily PDF (and the weekly PDF on Sundays) through the gateway', async () => {
+  const { createHmac } = await import('node:crypto');
+  const sunday = { ...shop, date: '2026-12-13' };
+  const f = fake([sunday]);
+  const out = await (await handleNightlyReport(call(), { ...env, JWT_SECRET: 'jwt-secret' }, f.fetchImpl)).json() as any;
+  assert.equal(out.pdfs, 2); assert.deepEqual(out.failed, []);
+  const pdfs = f.sent.filter((m) => m.pdf);
+  assert.deepEqual(pdfs.map((p) => p.pdf), ['/api/documents/daily/telegram', '/api/documents/weekly/telegram']);
+  assert.deepEqual(pdfs[0].body, { shopId: 's1', date: '2026-12-13' });
+  const [h, b, sig] = String(pdfs[0].auth).replace('Bearer ', '').split('.');
+  assert.equal(createHmac('sha256', 'jwt-secret').update(`${h}.${b}`).digest('base64url'), sig, 'signed with the project JWT secret');
+  const claims = JSON.parse(Buffer.from(b, 'base64url').toString());
+  assert.equal(claims.sub, '00000000-0000-0000-0000-0000000000a1'); assert.equal(claims.role, 'authenticated');
+  assert.equal(claims.exp - claims.iat, 300, 'short-lived owner session');
+  assert.ok(!JSON.stringify(pdfs).includes('svc'), 'the service key never goes to the gateway');
+  const weekday = fake([shop]);
+  await handleNightlyReport(call(), { ...env, JWT_SECRET: 'jwt-secret' }, weekday.fetchImpl);
+  assert.deepEqual(weekday.sent.filter((m) => m.pdf).map((p) => p.pdf), ['/api/documents/daily/telegram'], 'weekday: daily PDF only');
+});
+
+test('handler: a PDF failure is reported but never undoes the sent text digest', async () => {
+  const f = fake([shop], { failPdf: true });
+  const out = await (await handleNightlyReport(call(), { ...env, JWT_SECRET: 'jwt-secret' }, f.fetchImpl)).json() as any;
+  assert.equal(out.sent, 2); assert.equal(out.pdfs, 0);
+  assert.deepEqual(out.failed.map((x: any) => x.error), ['pdf_daily_502']);
+  assert.equal(f.rpc.find((r) => r.fn === 'digest_mark')!.args.p_sent, true);
 });

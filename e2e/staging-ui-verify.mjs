@@ -45,86 +45,102 @@ await page.addInitScript(({initData})=>{
   const back=new Set(), events=new Map();
   window.__b6Shell={back:()=>back.forEach(f=>f()),theme:color=>{window.Telegram.WebApp.colorScheme=color;events.get('themeChanged')?.forEach(f=>f());}};
   window.Telegram={WebApp:{initData,initDataUnsafe:{user:{language_code:'en',allows_write_to_pm:true}},version:'8.0',colorScheme:'light',themeParams:{},
-    ready(){},expand(){},setHeaderColor(){},setBackgroundColor(){},enableClosingConfirmation(){},disableClosingConfirmation(){},isVersionAtLeast(){return true;},openLink(){},openTelegramLink(){},
+    ready(){},expand(){},setHeaderColor(){},setBackgroundColor(){},enableClosingConfirmation(){},disableClosingConfirmation(){},isVersionAtLeast(){return true;},openLink(u){(window.__b6Links??=[]).push(u);},openTelegramLink(){},
     onEvent(k,f){if(!events.has(k))events.set(k,new Set());events.get(k).add(f);},offEvent(k,f){events.get(k)?.delete(f);},
     BackButton:{show(){},hide(){},onClick(f){back.add(f);},offClick(f){back.delete(f);}},
     MainButton:{setText(){},show(){},hide(){},enable(){},disable(){},showProgress(){},hideProgress(){},onClick(){},offClick(){}},
     HapticFeedback:{impactOccurred(){},notificationOccurred(){},selectionChanged(){}}
   }};
 },{initData});
-async function sell(name,ack=L.completeSale){
-  await page.getByRole('button',{name:C.sell,exact:true}).click();
-  await page.getByText(name,{exact:true}).click();
+// Old 4-tab screens (founder decision 2026-12-15): Home · Sales · Products · Reports, settings behind the gear.
+const tab=name=>page.getByRole('navigation').getByRole('button',{name,exact:true}).click();
+const confirm=async()=>{await page.getByRole('alertdialog').getByRole('button',{name:C.confirm,exact:true}).click();await expect(page.getByRole('alertdialog')).toHaveCount(0,{timeout:20000});};
+const reopen=async()=>{await page.reload();await expect(page.getByRole('heading',{name:shopName,exact:true})).toBeVisible({timeout:30000});};
+const openTelegram=async()=>{await page.getByRole('button',{name:L.settingsTitle}).first().click();await page.getByRole('button',{name:/Telegram daily reports/}).click();};
+async function startSale(name){
+  await tab(L.navSales);
+  await page.getByText(name,{exact:true}).first().click();
   await page.getByRole('button',{name:L.viewCart,exact:true}).click();
   await page.getByRole('button',{name:L.continueToPayment,exact:true}).click();
+}
+async function sell(name,ack=L.completeSale){
+  await startSale(name);
   await page.getByRole('button',{name:ack,exact:true}).click();
   await expect(page.getByText(L.saleRecordedTitle,{exact:true})).toBeVisible();
 }
+const home=()=>page.getByRole('button',{name:L.backToHome,exact:true}).click();
+const profit=()=>page.getByTestId('profit-figure');
 try{
   await page.goto(base);
-  await expect(page.getByText(shopName,{exact:true})).toBeVisible({timeout:30000});
-  // the redesign keeps the sync status quiet once everything is saved: no pending/failed notice
+  await expect(page.getByRole('heading',{name:shopName,exact:true})).toBeVisible({timeout:30000});
   await expect(page.getByText(X.pending,{exact:true})).toHaveCount(0,{timeout:30000});
   await expect(page.getByText(X.failed,{exact:true})).toHaveCount(0);
   record('PASS','normal hosted entry authenticates synthetic owner and restores correct shop without legacy login');
   await sell('B6 Loss item',X.sellAnyway);
-  await page.getByRole('button',{name:C.home,exact:true}).click();
-  await expect(page.getByTestId('profit-KHR')).toHaveText('-500 ៛',{timeout:20000});
+  await home();
+  await expect(profit()).toHaveText('-500 ៛',{timeout:20000});
   record('PASS','actual UI checkout records the loss, updates inventory and displays authoritative -500 riel');
+  await page.getByRole('button').filter({hasText:C.actions}).first().click();
   const action=page.locator('article').filter({has:page.getByRole('heading',{name:C.price_below_cost,exact:true})});
   await action.getByRole('button',{name:C.inspect}).click();
   await page.getByRole('dialog').getByLabel(C.price,{exact:true}).fill('3500');
   await page.getByRole('dialog').getByRole('button',{name:C.savePrice}).click();
   expect((await rows())[0].lines[0].unit_price_minor).toBe(2500);
-  await page.getByRole('alertdialog').getByRole('button',{name:C.confirm,exact:true}).click();
+  await confirm();
   await expect(page.getByRole('dialog')).toHaveCount(0,{timeout:20000});
   await sell('B6 Loss item');
   const beforeOffline=await rows();
   expect(beforeOffline.map(s=>s.total_minor).sort()).toEqual([2500,3500]);
-  record('PASS','Guardian explanation and explicit price approval affect next checkout and preserve history');
-  record(await page.getByRole('button',{name:C.invoice,exact:true}).count()?'PASS':'BLOCKED','merchant receipt exposes a PDF download control (B1 UI dependency)');
-  await page.getByRole('button',{name:C.home,exact:true}).click();
-  await expect(page.getByTestId('profit-KHR')).toHaveText('0 ៛',{timeout:20000});
-  await page.getByRole('button',{name:C.sell,exact:true}).click();
-  await page.getByText('B6 Tea',{exact:true}).click();
-  await page.getByRole('button',{name:L.viewCart,exact:true}).click();
-  await page.getByRole('button',{name:L.continueToPayment,exact:true}).click();
+  record('PASS','Guardian card, explanation and explicit price approval affect next checkout and preserve history');
+  await home();
+  await expect(profit()).toHaveText('0 ៛',{timeout:20000});
+  // Cloud receipts: the sale detail renders the server PDF for this owner's sale.
+  await tab(L.navReports);
+  await page.getByRole('button',{name:L.salesHistoryLink}).click();
+  await page.getByRole('button').filter({hasText:'B6 Loss item'}).first().click();
+  await page.getByRole('button',{name:L.downloadInvoice}).click();
+  await expect.poll(()=>page.evaluate(()=>window.__b6Links?.length??0),{timeout:30000}).toBe(1);
+  const link=await page.evaluate(()=>window.__b6Links[0]);
+  expect(new URL(link).origin).toBe(new URL(base).origin);
+  const head=Buffer.from(await (await fetch(link)).arrayBuffer()).subarray(0,5).toString();
+  expect(head).toBe('%PDF-');
+  record('PASS','sale detail downloads the server-rendered receipt PDF');
+  await page.goto(base); await expect(profit()).toBeVisible({timeout:30000});
+  await startSale('B6 Tea');
   await context.setOffline(true);
   await page.getByRole('button',{name:L.completeSale,exact:true}).click();
-  await expect(page.getByText(X.provisional,{exact:true})).toBeVisible();
+  await expect(page.getByText(X.provisional,{exact:false})).toBeVisible();
   expect((await rows()).length).toBe(2);
   record('PASS','offline sale is provisional on device and absent from server');
   await context.setOffline(false);
-  await expect(page.getByText(X.pending,{exact:true})).toHaveCount(0,{timeout:45000});
-  await expect.poll(async()=> (await rows()).length,{timeout:15000}).toBe(3);
-  await page.reload(); await expect(page.getByText(shopName,{exact:true})).toBeVisible({timeout:30000});
+  await expect.poll(async()=> (await rows()).length,{timeout:45000}).toBe(3);
+  await home();
+  await reopen();
   expect((await rows()).length).toBe(3);
   record('PASS','reconnection replays device queue exactly once and reopen restores saved sales');
-  await page.getByRole('button',{name:C.settings,exact:true}).click();
-  await page.getByRole('checkbox').uncheck(); await page.getByLabel(C.hour).selectOption('19');
-  await page.getByRole('button',{name:C.saveDigest}).click();
-  await page.getByRole('alertdialog').getByRole('button',{name:C.confirm,exact:true}).click();
-  await expect(page.getByRole('alertdialog')).toHaveCount(0,{timeout:20000});
+  await openTelegram();
+  await page.getByRole('button',{name:'19:00',exact:true}).click(); await confirm();
+  await page.getByRole('switch').click(); await confirm();
   const prefs=await rpc('shop_bootstrap'); expect(prefs.digest_enabled).toBe(false); expect(prefs.report_hour).toBe(19);
-  await page.reload(); await expect(page.getByText(shopName,{exact:true})).toBeVisible({timeout:30000});
-  await page.getByRole('button',{name:C.settings,exact:true}).click();
-  await expect(page.getByRole('checkbox')).not.toBeChecked();
-  await expect(page.getByLabel(C.hour)).toHaveValue('19');
-  record('PASS','digest mute/hour require confirmation and persist after reopening; no message sent');
-  // Customization: Settings -> Receipt appearance; the saved value must come back from the server after reopening.
-  const receiptLook=page.getByRole('button',{name:C.receiptLook,exact:true});
-  if(await receiptLook.count()){
-    await receiptLook.click(); await page.getByLabel(L.invoicePhone,{exact:true}).fill('012 000 111');
-    await page.getByRole('button',{name:L.saveInvoiceTemplate,exact:true}).click(); await expect(receiptLook).toBeVisible({timeout:20000});
-    const saved=await rpc('get_shop_customization',{p_shop_id:shopId}); expect(saved.invoice_template.phone).toBe('012 000 111');
-    await page.reload(); await expect(page.getByText(shopName,{exact:true})).toBeVisible({timeout:30000});
-    await page.getByRole('button',{name:C.settings,exact:true}).click(); await receiptLook.click();
-    await expect(page.getByLabel(L.invoicePhone,{exact:true})).toHaveValue('012 000 111');
-    record('PASS','retained customization editor (Settings -> Receipt appearance) saves to the server and persists after reopening');
-  } else record('BLOCKED','retained customization editor is available in the merchant UI (B1 UI dependency)');
-  for(const [go,heading] of [['review',C.review],['actions',C.actions],[`item:${tea}`,'B6 Tea'],['invalid-target',shopName]]){
+  await reopen(); await openTelegram();
+  await expect(page.getByRole('switch')).toHaveAttribute('aria-checked','false');
+  await expect(page.getByRole('button',{name:'19:00',exact:true})).toHaveAttribute('aria-pressed','true');
+  record('PASS','old Telegram screen: report off and hour require confirmation and persist after reopening; no message sent');
+  await reopen();
+  await page.getByRole('button',{name:L.settingsTitle}).first().click();
+  await page.getByRole('button',{name:L.invoiceTemplateTitle}).click();
+  await page.getByLabel(L.invoicePhone,{exact:true}).fill('012 000 111');
+  await page.getByRole('button',{name:L.saveInvoiceTemplate,exact:true}).click();
+  await expect.poll(async()=>(await rpc('get_shop_customization',{p_shop_id:shopId})).invoice_template?.phone,{timeout:20000}).toBe('012 000 111');
+  await reopen();
+  await page.getByRole('button',{name:L.settingsTitle}).first().click();
+  await page.getByRole('button',{name:L.invoiceTemplateTitle}).click();
+  await expect(page.getByLabel(L.invoicePhone,{exact:true})).toHaveValue('012 000 111');
+  record('PASS','receipt template (Settings -> Invoice template) saves to the server and persists after reopening');
+  for(const [go,heading] of [['review',C.review],['actions',C.actions],[`item:${tea}`,L.editProductTitle],['invalid-target',shopName]]){
     await page.goto(`${base}/?go=${encodeURIComponent(go)}`);
     await expect(page.getByRole('heading',{name:heading,exact:true}).first()).toBeVisible({timeout:30000});
+    if(go.startsWith('item:')) await expect(page.getByLabel(L.productNameLabel)).toHaveValue('B6 Tea');
     record('PASS',`hosted UI routes ${go.startsWith('item:')?'item deep link':go}`);
   }
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
