@@ -63,7 +63,9 @@ async function sell(name,ack=L.completeSale){
 try{
   await page.goto(base);
   await expect(page.getByText(shopName,{exact:true})).toBeVisible({timeout:30000});
-  await expect(page.getByText(X.saved,{exact:true})).toBeVisible({timeout:30000});
+  // the redesign keeps the sync status quiet once everything is saved: no pending/failed notice
+  await expect(page.getByText(X.pending,{exact:true})).toHaveCount(0,{timeout:30000});
+  await expect(page.getByText(X.failed,{exact:true})).toHaveCount(0);
   record('PASS','normal hosted entry authenticates synthetic owner and restores correct shop without legacy login');
   await sell('B6 Loss item',X.sellAnyway);
   await page.getByRole('button',{name:C.home,exact:true}).click();
@@ -93,7 +95,7 @@ try{
   expect((await rows()).length).toBe(2);
   record('PASS','offline sale is provisional on device and absent from server');
   await context.setOffline(false);
-  await expect(page.getByText(X.saved,{exact:true})).toBeVisible({timeout:45000});
+  await expect(page.getByText(X.pending,{exact:true})).toHaveCount(0,{timeout:45000});
   await expect.poll(async()=> (await rows()).length,{timeout:15000}).toBe(3);
   await page.reload(); await expect(page.getByText(shopName,{exact:true})).toBeVisible({timeout:30000});
   expect((await rows()).length).toBe(3);

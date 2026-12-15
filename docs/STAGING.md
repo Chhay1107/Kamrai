@@ -2,7 +2,19 @@
 
 Isolated Telegram Mini App staging for the founder. **Not a merchant pilot.** No production service, bot, database or Supabase project is changed.
 
-## Current staging (redeployed 2026-12-13 from `760ff72`)
+## Current staging (redeployed 2026-12-15 from `main` `8676d7b`)
+
+UX redesign P0–P2 (PRs #1–#3): forest-green tokens, 5-tab shell, approval sheet, Today, checkout, products and stock, reports, Shop tab, Khmer dates, onboarding tokens, Telegram dark theme and haptics. App-only: no change to `server/`, `supabase/` or the Dockerfile, and no migration (still 0014).
+- **Backup before deploy:** `scripts/staging-restore-rehearsal.sh` with `BACKUP_DIR=~/kamrai-staging-backups`. RESTORE OK, all 67 reconciliation lines identical (14 auth users, last migration 0014).
+- **Deploy:** `railway up <clean worktree> --path-as-root --environment staging --service kamrai-staging`. The repo's Railway link is to production, so always name the environment and service.
+- **Checks on the deployed build:**
+  - `/api/health` returns 200, and the page is served with `no-cache`.
+  - The bundle contains the staging ref and no `zdge` or `service_role`.
+  - `staging-hosted-verify.mjs` passes 33/33. It needs `STG_URL`, `STG_SUPABASE_URL`, `STG_ANON` and `STG_BOT_TOKEN`, mapped from `.env.staging`.
+  - `staging-ui-verify.mjs` passes 14, with 0 blocked and 0 fail. It was updated because the redesign keeps the sync status quiet once everything is saved: it now waits for no pending or failed notice instead of the "All queued entries synced" banner.
+  - Production health is 200 before and after.
+
+## Previous staging (redeployed 2026-12-13 from `760ff72`)
 
 Customization and PDF UI are now connected in the Telegram app. Results on the deployed build:
 - `staging-ui-verify.mjs`: **14 pass, 0 blocked, 0 fail**.
