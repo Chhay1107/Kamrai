@@ -81,11 +81,11 @@ export const ProductsScreen: React.FC = () => {
   }, [activeProducts, category, search]);
 
   return (
-    <div className="flex-1 flex flex-col bg-canvas overflow-hidden">
-      <header className="shrink-0 bg-white border-b border-line px-4 py-3 flex items-center justify-between gap-2">
+    <div className="flex-1 flex flex-col bg-[#F7F8FA] overflow-hidden">
+      <header className="shrink-0 bg-white border-b border-[#E2E8F0] px-4 py-3 flex items-center justify-between gap-2">
         <div>
-          <h1 className="text-[18px] font-extrabold text-ink">{labels.productsTitle}</h1>
-          <p className="text-[12px] text-ink-muted">
+          <h1 className="text-[18px] font-extrabold text-[#17211B]">{labels.productsTitle}</h1>
+          <p className="text-[12px] text-[#64748B]">
             {fmtTemplate(labels.totalProductsCount, { count: activeProducts.length })}
           </p>
         </div>
@@ -101,15 +101,15 @@ export const ProductsScreen: React.FC = () => {
       </header>
 
       {activeProducts.length > 0 && (
-        <div className="shrink-0 bg-white border-b border-line px-4 py-2.5 space-y-2.5">
-          <div className="flex items-center gap-2 bg-canvas border border-line rounded-xl px-3 min-h-[44px]">
-            <MagnifyingGlass size={18} className="text-ink-muted shrink-0" />
+        <div className="shrink-0 bg-white border-b border-[#E2E8F0] px-4 py-2.5 space-y-2.5">
+          <div className="flex items-center gap-2 bg-[#F7F8FA] border border-[#E2E8F0] rounded-xl px-3 min-h-[44px]">
+            <MagnifyingGlass size={18} className="text-[#64748B] shrink-0" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={labels.searchProducts}
-              className="w-full bg-transparent text-[14px] text-ink focus:outline-none py-2"
+              className="w-full bg-transparent text-[14px] text-[#17211B] focus:outline-none py-2"
             />
           </div>
           <FilterChips options={categories} value={category} onChange={setCategory} />
@@ -130,7 +130,7 @@ export const ProductsScreen: React.FC = () => {
             }
           />
         ) : filtered.length === 0 ? (
-          <p className="text-center py-10 text-[14px] text-ink-muted">
+          <p className="text-center py-10 text-[14px] text-[#64748B]">
             {labels.noMatchingProducts}
           </p>
         ) : (
@@ -146,20 +146,20 @@ export const ProductsScreen: React.FC = () => {
                     setSelectedProductId(p.id);
                     navigate('product-detail');
                   }}
-                  className={`pressable w-full card-elevated rounded-2xl p-3.5 text-left flex items-center justify-between gap-3 hover:border-brand ${
-                    !hasCost ? 'border-warn-line bg-warn-soft/60' : ''
+                  className={`pressable w-full card-elevated rounded-2xl p-3.5 text-left flex items-center justify-between gap-3 hover:border-[#15803D] ${
+                    !hasCost ? 'border-[#FDE68A] bg-[#FFFBEB]/60' : ''
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <ProductVisual visual={p.visual} photoUrl={p.photoUrl} size="md" />
                     <div className="min-w-0">
-                      <p className="text-[15px] font-bold text-ink truncate">
+                      <p className="text-[15px] font-bold text-[#17211B] truncate">
                         {getDisplayProductName(p, shop.language)}
                       </p>
-                      <div className="flex items-center gap-2 mt-0.5 text-[12px] text-ink-muted tabular-nums">
+                      <div className="flex items-center gap-2 mt-0.5 text-[12px] text-[#64748B] tabular-nums">
                         <span>
                           {labels.priceLabel}:{' '}
-                          <strong className="text-ink">
+                          <strong className="text-[#17211B]">
                             {formatMoney(p.price, shop.currency, shop.exchangeRate)}
                           </strong>
                         </span>
@@ -261,7 +261,7 @@ export const AddProductScreen: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-canvas animate-screen-enter overflow-hidden">
+    <div className="flex-1 flex flex-col bg-[#F7F8FA] animate-screen-enter overflow-hidden">
       <TopHeader title={labels.addProductTitle} onBack={goBack} />
 
       <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto no-scrollbar px-4 py-4 space-y-4">
@@ -315,51 +315,51 @@ export const AddProductScreen: React.FC = () => {
         <div
           className={`rounded-2xl border p-4 transition-colors ${
             !hasPreview
-              ? 'bg-white border-line'
+              ? 'bg-white border-[#E2E8F0]'
               : profitUsd >= 0
-              ? 'bg-brand-soft/55 border-brand/40'
-              : 'bg-loss-soft border-loss-line'
+              ? 'bg-[#DCFCE7]/55 border-[#15803D]/40'
+              : 'bg-[#FEE2E2] border-[#FECACA]'
           }`}
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[12px] font-bold uppercase tracking-wider text-ink-muted">
+            <span className="text-[12px] font-bold uppercase tracking-wider text-[#64748B]">
               {labels.liveProfitPreview}
             </span>
             <TrendUp
               size={18}
               weight="bold"
-              className={profitUsd >= 0 ? 'text-brand' : 'text-loss'}
+              className={profitUsd >= 0 ? 'text-[#15803D]' : 'text-[#DC2626]'}
             />
           </div>
 
           {hasPreview ? (
             <div className="space-y-1.5">
               <div className="flex items-baseline justify-between">
-                <span className="text-[14px] font-semibold text-ink">
+                <span className="text-[14px] font-semibold text-[#17211B]">
                   {labels.youEarnPerItem}
                 </span>
                 <span
                   className={`text-[20px] font-extrabold tabular-nums ${
-                    profitUsd >= 0 ? 'text-brand' : 'text-loss'
+                    profitUsd >= 0 ? 'text-[#15803D]' : 'text-[#DC2626]'
                   }`}
                 >
                   {formatMoney(profitUsd, shop.currency, shop.exchangeRate)}{' '}
                   <span className="text-[12px] font-semibold">{labels.perItemSuffix}</span>
                 </span>
               </div>
-              <div className="flex items-center justify-between text-[13px] text-ink-muted">
+              <div className="flex items-center justify-between text-[13px] text-[#64748B]">
                 <span>{labels.profitMarginLabel}</span>
-                <span className="font-bold tabular-nums text-ink">{marginPct}%</span>
+                <span className="font-bold tabular-nums text-[#17211B]">{marginPct}%</span>
               </div>
               {profitUsd < 0 && (
-                <p className="text-[12px] text-loss-strong font-semibold pt-1 flex items-center gap-1">
+                <p className="text-[12px] text-[#991B1B] font-semibold pt-1 flex items-center gap-1">
                   <WarningCircle size={15} weight="fill" />
                   <span>{labels.lossWarning}</span>
                 </p>
               )}
             </div>
           ) : (
-            <p className="text-[13px] text-ink-muted">
+            <p className="text-[13px] text-[#64748B]">
               {shop.language === 'km'
                 ? 'បញ្ចូលថ្លៃដើម និងថ្លៃលក់ដើម្បីមើលចំណេញ'
                 : 'Enter cost and selling price above to see your profit per item.'}
@@ -369,7 +369,7 @@ export const AddProductScreen: React.FC = () => {
 
         {/* Category */}
         <div className="space-y-2">
-          <p className="text-[14px] font-semibold text-ink">{labels.categoryLabel}</p>
+          <p className="text-[14px] font-semibold text-[#17211B]">{labels.categoryLabel}</p>
           <div className="flex flex-wrap gap-2">
             {CATEGORY_PRESETS.map((c) => (
               <button
@@ -378,8 +378,8 @@ export const AddProductScreen: React.FC = () => {
                 onClick={() => setCategory(c)}
                 className={`pressable min-h-[38px] px-3 rounded-lg text-[13px] font-semibold border ${
                   category === c
-                    ? 'bg-brand text-white border-brand'
-                    : 'bg-white text-ink border-line'
+                    ? 'bg-[#15803D] text-white border-[#15803D]'
+                    : 'bg-white text-[#17211B] border-[#E2E8F0]'
                 }`}
               >
                 {c}
@@ -402,8 +402,8 @@ export const AddProductScreen: React.FC = () => {
         {/* Icon / Photo Picker */}
         <div className="space-y-2 pb-2">
           <div className="flex items-center justify-between">
-            <p className="text-[14px] font-semibold text-ink">{labels.photoOptionalLabel}</p>
-            <label className="pressable min-h-[36px] px-3 rounded-lg bg-white border border-line text-[12px] font-semibold text-brand inline-flex items-center gap-1.5 cursor-pointer">
+            <p className="text-[14px] font-semibold text-[#17211B]">{labels.photoOptionalLabel}</p>
+            <label className="pressable min-h-[36px] px-3 rounded-lg bg-white border border-[#E2E8F0] text-[12px] font-semibold text-[#15803D] inline-flex items-center gap-1.5 cursor-pointer">
               <Camera size={15} weight="bold" />
               <span>{shop.language === 'km' ? 'បញ្ចូលរូប' : 'Upload photo'}</span>
               <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
@@ -421,8 +421,8 @@ export const AddProductScreen: React.FC = () => {
                 }}
                 className={`pressable p-1.5 rounded-xl border flex items-center justify-center ${
                   !photoUrl && visual === v
-                    ? 'border-brand bg-brand-soft/40 ring-1 ring-brand'
-                    : 'border-line bg-white'
+                    ? 'border-[#15803D] bg-[#DCFCE7]/40 ring-1 ring-[#15803D]'
+                    : 'border-[#E2E8F0] bg-white'
                 }`}
               >
                 <ProductVisual visual={v} size="sm" />
@@ -488,7 +488,7 @@ export const ProductDetailScreen: React.FC = () => {
 
   if (!product) {
     return (
-      <div className="flex-1 flex flex-col bg-canvas">
+      <div className="flex-1 flex flex-col bg-[#F7F8FA]">
         <TopHeader title={labels.editProductTitle} onBack={goBack} />
       </div>
     );
@@ -516,7 +516,7 @@ export const ProductDetailScreen: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-canvas animate-screen-enter overflow-hidden">
+    <div className="flex-1 flex flex-col bg-[#F7F8FA] animate-screen-enter overflow-hidden">
       <TopHeader title={labels.editProductTitle} onBack={goBack} />
 
       <form onSubmit={handleSave} className="flex-1 overflow-y-auto no-scrollbar px-4 py-4 space-y-4">
@@ -525,25 +525,25 @@ export const ProductDetailScreen: React.FC = () => {
           <div className="flex items-center gap-3">
             <ProductVisual visual={product.visual} photoUrl={product.photoUrl} size="lg" />
             <div className="min-w-0">
-              <h2 className="text-[17px] font-extrabold text-ink truncate">
+              <h2 className="text-[17px] font-extrabold text-[#17211B] truncate">
                 {getDisplayProductName(product, shop.language)}
               </h2>
-              <p className="text-[12px] text-ink-muted">{product.category}</p>
+              <p className="text-[12px] text-[#64748B]">{product.category}</p>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-line">
-            <div className="rounded-xl bg-canvas p-2.5">
-              <p className="text-[12px] font-semibold text-ink-muted">{labels.soldTodayLabel}</p>
-              <p className="text-[18px] font-extrabold text-ink tabular-nums mt-0.5">
+          <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-[#E2E8F0]">
+            <div className="rounded-xl bg-[#F7F8FA] p-2.5">
+              <p className="text-[11px] font-semibold text-[#64748B]">{labels.soldTodayLabel}</p>
+              <p className="text-[18px] font-extrabold text-[#17211B] tabular-nums mt-0.5">
                 {todayStats.qty}
               </p>
             </div>
-            <div className="rounded-xl bg-brand-soft/50 p-2.5">
-              <p className="text-[12px] font-semibold text-brand-strong">
+            <div className="rounded-xl bg-[#DCFCE7]/50 p-2.5">
+              <p className="text-[11px] font-semibold text-[#14532D]">
                 {labels.profitGeneratedToday}
               </p>
-              <p className="text-[18px] font-extrabold text-brand tabular-nums mt-0.5">
+              <p className="text-[18px] font-extrabold text-[#15803D] tabular-nums mt-0.5">
                 {formatMoney(todayStats.profit, shop.currency, shop.exchangeRate)}
               </p>
             </div>
@@ -592,17 +592,17 @@ export const ProductDetailScreen: React.FC = () => {
           />
 
           {previewProfit !== null && (
-            <div className="rounded-xl bg-brand-soft/50 border border-brand/30 p-3 flex items-center justify-between">
-              <span className="text-[13px] font-semibold text-brand-strong">
+            <div className="rounded-xl bg-[#DCFCE7]/50 border border-[#15803D]/30 p-3 flex items-center justify-between">
+              <span className="text-[13px] font-semibold text-[#14532D]">
                 {labels.youEarnPerItem} ({previewMargin}%)
               </span>
-              <span className="text-[16px] font-extrabold text-brand tabular-nums">
+              <span className="text-[16px] font-extrabold text-[#15803D] tabular-nums">
                 {formatMoney(previewProfit, shop.currency, shop.exchangeRate)}
               </span>
             </div>
           )}
 
-          <p className="text-[12px] text-ink-muted leading-snug">{labels.pastSalesSafeNote}</p>
+          <p className="text-[12px] text-[#64748B] leading-snug">{labels.pastSalesSafeNote}</p>
         </section>
 
         <div className="space-y-2.5 pb-4">
@@ -611,7 +611,7 @@ export const ProductDetailScreen: React.FC = () => {
             type="button"
             variant="secondary"
             onClick={() => setArchiveConfirm(true)}
-            className="text-loss"
+            className="text-[#DC2626]"
           >
             <Archive size={18} />
             <span>{labels.archiveProduct}</span>

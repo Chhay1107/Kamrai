@@ -1,6 +1,5 @@
 import React, { useEffect, useId, useRef } from 'react';
 import { KhqrLogo } from './KhqrAssets';
-import { getMiniApp } from '../services/miniapp';
 import {
   CaretLeft,
   CheckCircle,
@@ -14,7 +13,7 @@ import {
 
 /* ---------------- BUTTONS ---------------- */
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'tertiary' | 'destructive' | 'danger';
+  variant?: 'primary' | 'secondary' | 'tertiary' | 'destructive';
   size?: 'md' | 'lg';
   fullWidth?: boolean;
 }
@@ -29,15 +28,14 @@ export const Button: React.FC<ButtonProps> = ({
   ...rest
 }) => {
   const base =
-    'pressable inline-flex items-center justify-center gap-2 font-semibold select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-40 disabled:pointer-events-none';
-  const sizes = size === 'lg' ? 'min-h-[52px] px-4 py-2.5 text-[16px] leading-[1.5] rounded-xl' : 'min-h-[44px] px-3.5 py-2 text-[14px] leading-[1.5] rounded-lg';
+    'pressable inline-flex items-center justify-center gap-2 font-semibold select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-2 disabled:opacity-45 disabled:pointer-events-none';
+  const sizes = size === 'lg' ? 'min-h-[48px] px-4 py-3 text-[15px] rounded-xl' : 'min-h-[44px] px-3.5 py-2 text-[14px] rounded-lg';
 
   const variants: Record<NonNullable<ButtonProps['variant']>, string> = {
-    primary: 'bg-brand text-white hover:bg-brand-strong active:bg-brand-strong',
-    secondary: 'bg-surface text-ink border border-line-strong hover:bg-canvas',
-    tertiary: 'bg-transparent text-brand hover:bg-brand-soft',
-    destructive: 'bg-loss text-white hover:bg-loss-strong',
-    danger: 'bg-surface text-loss border border-loss-line hover:bg-loss-soft',
+    primary: 'bg-[#15803D] text-white hover:bg-[#14532D] shadow-xs',
+    secondary: 'bg-white text-[#17211B] border border-[#E2E8F0] hover:bg-[#F7F8FA]',
+    tertiary: 'bg-transparent text-[#15803D] hover:bg-[#DCFCE7]/50',
+    destructive: 'bg-[#DC2626] text-white hover:bg-[#B91C1C]',
   };
 
   return (
@@ -59,31 +57,27 @@ interface TopHeaderProps {
   rightSlot?: React.ReactNode;
 }
 
-export const TopHeader: React.FC<TopHeaderProps> = ({ title, subtitle, onBack, rightSlot }) => {
-  // Inside Telegram the native BackButton (useMiniAppChrome) is the back control; avoid a second one.
-  const showBack = Boolean(onBack) && !getMiniApp();
-  return (
-    <header className="sticky top-0 z-20 bg-canvas/95 backdrop-blur-sm px-4 pt-3 pb-2 min-h-[60px] flex items-center justify-between gap-2">
-      <div className="flex items-center gap-1 min-w-0">
-        {showBack && (
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label="Back"
-            className="pressable w-11 h-11 -ml-2 rounded-xl flex items-center justify-center text-ink hover:bg-surface"
-          >
-            <CaretLeft size={22} weight="bold" />
-          </button>
-        )}
-        <div className="min-w-0">
-          <h1 className="text-[20px] font-bold text-ink leading-[1.5] truncate">{title}</h1>
-          {subtitle && <p className="text-[13px] text-ink-muted leading-[1.5] truncate">{subtitle}</p>}
-        </div>
+export const TopHeader: React.FC<TopHeaderProps> = ({ title, subtitle, onBack, rightSlot }) => (
+  <header className="sticky top-0 z-20 bg-[#F7F8FA]/95 backdrop-blur-sm border-b border-[#E2E8F0]/80 px-4 py-3 flex items-center justify-between gap-2">
+    <div className="flex items-center gap-2 min-w-0">
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Back"
+          className="pressable w-11 h-11 -ml-2 rounded-xl flex items-center justify-center text-[#17211B] hover:bg-white"
+        >
+          <CaretLeft size={22} weight="bold" />
+        </button>
+      )}
+      <div className="min-w-0">
+        <h1 className="text-[18px] font-bold text-[#17211B] leading-tight truncate">{title}</h1>
+        {subtitle && <p className="text-[12px] text-[#64748B] truncate">{subtitle}</p>}
       </div>
-      {rightSlot && <div className="shrink-0 flex items-center gap-1">{rightSlot}</div>}
-    </header>
-  );
-};
+    </div>
+    {rightSlot && <div className="shrink-0 flex items-center gap-1">{rightSlot}</div>}
+  </header>
+);
 
 /* ---------------- FORM FIELDS ---------------- */
 interface TextFieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
@@ -109,30 +103,30 @@ export const FormField: React.FC<TextFieldProps> = ({
   const descriptionId = `${inputId}-description`;
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={inputId} className="text-[14px] font-semibold text-ink leading-[1.6]">
+      <label htmlFor={inputId} className="text-[14px] font-semibold text-[#17211B]">
         {label}
       </label>
       <div
         className={`flex items-center bg-white rounded-xl border transition-colors min-h-[48px] px-3.5 ${
           error
-            ? 'border-loss ring-1 ring-loss'
-            : 'border-line focus-within:border-brand focus-within:ring-1 focus-within:ring-brand'
+            ? 'border-[#DC2626] ring-1 ring-[#DC2626]'
+            : 'border-[#E2E8F0] focus-within:border-[#15803D] focus-within:ring-1 focus-within:ring-[#15803D]'
         }`}
       >
-        {prefix && <span className="text-[15px] font-semibold text-ink-muted mr-2 select-none">{prefix}</span>}
+        {prefix && <span className="text-[15px] font-semibold text-[#64748B] mr-2 select-none">{prefix}</span>}
         <input
           id={inputId}
           aria-invalid={Boolean(error)}
           aria-describedby={error || helper ? descriptionId : undefined}
-          className={`w-full bg-transparent text-[16px] text-ink placeholder:text-ink-faint focus:outline-none py-2.5 ${className}`}
+          className={`w-full bg-transparent text-[15px] text-[#17211B] placeholder:text-[#94A3B8] focus:outline-none py-2.5 ${className}`}
           {...rest}
         />
-        {suffix && <span className="text-[14px] font-medium text-ink-muted ml-2 select-none">{suffix}</span>}
+        {suffix && <span className="text-[14px] font-medium text-[#64748B] ml-2 select-none">{suffix}</span>}
       </div>
       {error ? (
-        <p id={descriptionId} className="text-[13px] text-loss font-medium">{error}</p>
+        <p id={descriptionId} className="text-[12px] text-[#DC2626] font-medium">{error}</p>
       ) : helper ? (
-        <p id={descriptionId} className="text-[13px] text-ink-muted leading-[1.6]">{helper}</p>
+        <p id={descriptionId} className="text-[12px] text-[#64748B] leading-snug">{helper}</p>
       ) : null}
     </div>
   );
@@ -154,7 +148,7 @@ export function SegmentedControl<T extends string>({
   onChange: (val: T) => void;
 }) {
   return (
-    <div className="bg-canvas-alt p-1 rounded-xl flex items-center gap-1" role="tablist">
+    <div className="bg-[#EEF1F4] p-1 rounded-xl flex items-center gap-1" role="tablist">
       {options.map((opt) => {
         const active = opt.value === value;
         return (
@@ -164,10 +158,10 @@ export function SegmentedControl<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(opt.value)}
-            className={`pressable flex-1 min-h-[44px] px-2.5 py-1.5 rounded-lg text-[14px] font-semibold transition-colors ${
+            className={`pressable flex-1 min-h-[40px] px-2.5 py-1.5 rounded-lg text-[13px] font-semibold transition-colors ${
               active
-                ? 'bg-white text-ink shadow-xs'
-                : 'text-ink-muted hover:text-ink'
+                ? 'bg-white text-[#17211B] shadow-xs'
+                : 'text-[#64748B] hover:text-[#17211B]'
             }`}
           >
             {opt.label}
@@ -197,10 +191,10 @@ export function FilterChips<T extends string>({
             key={opt.value}
             type="button"
             onClick={() => onChange(opt.value)}
-            className={`pressable shrink-0 min-h-[44px] px-4 py-1.5 rounded-full text-[14px] font-semibold border transition-colors ${
+            className={`pressable shrink-0 min-h-[38px] px-3.5 py-1.5 rounded-lg text-[13px] font-semibold border transition-colors ${
               active
-                ? 'bg-brand text-white border-brand'
-                : 'bg-white text-ink border-line hover:bg-canvas'
+                ? 'bg-[#15803D] text-white border-[#15803D]'
+                : 'bg-white text-[#17211B] border-[#E2E8F0] hover:bg-[#F7F8FA]'
             }`}
           >
             {opt.label}
@@ -218,25 +212,25 @@ export const QuantityStepper: React.FC<{
   onIncrease: () => void;
   compact?: boolean;
 }> = ({ quantity, onDecrease, onIncrease, compact = false }) => {
-  const btnSize = compact ? 'w-11 h-11' : 'w-12 h-12';
+  const btnSize = compact ? 'w-10 h-10' : 'w-12 h-12';
   return (
-    <div className="inline-flex items-center bg-canvas border border-line rounded-xl p-0.5">
+    <div className="inline-flex items-center bg-[#F7F8FA] border border-[#E2E8F0] rounded-xl p-0.5">
       <button
         type="button"
         onClick={onDecrease}
         aria-label="Decrease quantity"
-        className={`pressable ${btnSize} rounded-lg flex items-center justify-center text-ink hover:bg-white`}
+        className={`pressable ${btnSize} rounded-lg flex items-center justify-center text-[#17211B] hover:bg-white`}
       >
         <Minus size={16} weight="bold" />
       </button>
-      <span className="w-8 text-center text-[15px] font-bold tabular-nums text-ink">
+      <span className="w-8 text-center text-[15px] font-bold tabular-nums text-[#17211B]">
         {quantity}
       </span>
       <button
         type="button"
         onClick={onIncrease}
         aria-label="Increase quantity"
-        className={`pressable ${btnSize} rounded-lg flex items-center justify-center text-brand hover:bg-brand-soft`}
+        className={`pressable ${btnSize} rounded-lg flex items-center justify-center text-[#15803D] hover:bg-[#DCFCE7]`}
       >
         <Plus size={16} weight="bold" />
       </button>
@@ -250,14 +244,14 @@ export const StatusBadge: React.FC<{
   children: React.ReactNode;
 }> = ({ tone, children }) => {
   const styles = {
-    success: 'bg-brand-soft text-brand-strong',
-    warning: 'bg-warn-soft text-warn',
-    error: 'bg-loss-soft text-loss-strong',
-    neutral: 'bg-canvas-alt text-ink-muted',
-    khqr: 'bg-loss-soft text-loss-strong',
+    success: 'bg-[#DCFCE7] text-[#14532D]',
+    warning: 'bg-[#FEF3C7] text-[#92400E]',
+    error: 'bg-[#FEE2E2] text-[#991B1B]',
+    neutral: 'bg-[#F1F5F9] text-[#475569]',
+    khqr: 'bg-[#FEF2F2] text-[#B91C1C]',
   };
   return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[12px] font-semibold ${styles[tone]}`}>
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold ${styles[tone]}`}>
       {tone === 'khqr' ? (
         <>
           <KhqrLogo className="h-2.5 w-auto" decorative />
@@ -288,23 +282,23 @@ export const BottomSheet: React.FC<{
   if (!open) return null;
 
   return (
-    <div className="absolute inset-0 z-50 flex flex-col justify-end bg-ink/45 backdrop-blur-[1px]">
+    <div className="absolute inset-0 z-50 flex flex-col justify-end bg-[#17211B]/45 backdrop-blur-[1px]">
       <div className="flex-1" onClick={onClose} />
       <div
         role="dialog"
         aria-labelledby={title ? titleId : undefined}
         aria-modal="true"
-        className="animate-sheet-enter bg-white rounded-t-2xl border-t border-line px-4 pt-3 pb-6 safe-bottom max-h-[85%] overflow-y-auto shadow-xl"
+        className="animate-sheet-enter bg-white rounded-t-2xl border-t border-[#E2E8F0] px-4 pt-3 pb-6 safe-bottom max-h-[85%] overflow-y-auto shadow-xl"
       >
-        <div className="w-10 h-1 bg-line-strong rounded-full mx-auto mb-3" />
+        <div className="w-10 h-1 bg-[#CBD5E1] rounded-full mx-auto mb-3" />
         {title && (
           <div className="flex items-center justify-between mb-3">
-            <h2 id={titleId} className="text-[17px] font-bold text-ink">{title}</h2>
+            <h2 id={titleId} className="text-[17px] font-bold text-[#17211B]">{title}</h2>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="pressable w-11 h-11 -mr-2 rounded-xl flex items-center justify-center text-ink-muted hover:bg-canvas"
+              className="pressable w-10 h-10 -mr-2 rounded-xl flex items-center justify-center text-[#64748B] hover:bg-[#F7F8FA]"
             >
               <X size={20} weight="bold" />
             </button>
@@ -316,14 +310,7 @@ export const BottomSheet: React.FC<{
   );
 };
 
-/* ---------------- APPROVAL SHEET (confirm dialog) ---------------- */
-export interface ApprovalChange { label: string; before?: string; after: string }
-export type ApprovalScope = 'future' | 'past' | 'record';
-
-/**
- * Every change to real business records goes through this sheet: what changes (before → after),
- * how far it reaches (scope), then an explicit confirm. Kept as role="alertdialog" with a focus trap.
- */
+/* ---------------- CONFIRM DIALOG ---------------- */
 export const ConfirmDialog: React.FC<{
   open: boolean;
   title: string;
@@ -332,9 +319,6 @@ export const ConfirmDialog: React.FC<{
   cancelLabel: string;
   destructive?: boolean;
   busy?: boolean;
-  changes?: ApprovalChange[];
-  changeHeaders?: { before: string; after: string };
-  scope?: { kind: ApprovalScope; label: string };
   onConfirm: () => void;
   onCancel: () => void;
 }> = ({
@@ -345,9 +329,6 @@ export const ConfirmDialog: React.FC<{
   cancelLabel,
   destructive = false,
   busy = false,
-  changes,
-  changeHeaders,
-  scope,
   onConfirm,
   onCancel,
 }) => {
@@ -375,10 +356,8 @@ export const ConfirmDialog: React.FC<{
     return () => { node?.removeEventListener('keydown', onKey); previous?.focus(); };
   }, [open]);
   if (!open) return null;
-  const scopeTone = scope?.kind === 'future' ? 'bg-brand-soft text-brand-strong' : scope?.kind === 'past' ? 'bg-warn-soft text-warn' : 'bg-canvas-alt text-ink';
   return (
-    <div className="absolute inset-0 z-50 flex flex-col justify-end bg-ink/45 backdrop-blur-[1px]">
-      <div className="flex-1" onClick={() => { if (!isBusy.current) cancel.current(); }} />
+    <div className="absolute inset-0 z-50 flex items-center justify-center p-5 bg-[#17211B]/45 backdrop-blur-[1px]">
       <div
         ref={dialog}
         role="alertdialog"
@@ -386,29 +365,11 @@ export const ConfirmDialog: React.FC<{
         aria-describedby={bodyId}
         aria-busy={busy}
         aria-modal="true"
-        className="animate-sheet-enter bg-surface rounded-t-[20px] px-4 pt-3 safe-bottom max-h-[90%] overflow-y-auto shadow-xl"
+        className="animate-pop-in bg-white rounded-2xl border border-[#E2E8F0] p-5 w-full max-w-[340px] shadow-xl"
       >
-        <div className="w-10 h-1 bg-line-strong rounded-full mx-auto mb-3" aria-hidden />
-        <h2 id={titleId} className="text-[18px] font-bold text-ink leading-[1.5]">{title}</h2>
-        {scope && <span className={`mt-2 inline-flex rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${scopeTone}`}>{scope.label}</span>}
-        {changes && changes.length > 0 && (
-          <dl className="mt-3 rounded-xl border border-line divide-y divide-line text-[14px]">
-            {changeHeaders && changes.some(c => c.before !== undefined) && (
-              <div className="grid grid-cols-[1fr_auto_auto] gap-3 px-3 py-1.5 text-[12px] text-ink-muted" aria-hidden>
-                <span /><span className="text-right">{changeHeaders.before}</span><span className="text-right">{changeHeaders.after}</span>
-              </div>
-            )}
-            {changes.map((change) => (
-              <div key={change.label} className="grid grid-cols-[1fr_auto_auto] items-baseline gap-3 px-3 py-2.5">
-                <dt className="text-ink-muted break-words">{change.label}</dt>
-                <dd className="text-right tabular-nums text-ink-muted line-through decoration-ink-faint">{change.before ?? ''}</dd>
-                <dd className="text-right tabular-nums font-bold text-ink">{change.after}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-        <p id={bodyId} className="mt-3 text-[14px] text-ink-muted leading-[1.6] whitespace-pre-line break-words">{body}</p>
-        <div className="flex flex-col gap-2 pt-4 pb-3">
+        <h2 id={titleId} className="text-[17px] font-bold text-[#17211B] mb-2">{title}</h2>
+        <p id={bodyId} className="text-[14px] text-[#64748B] leading-relaxed mb-5">{body}</p>
+        <div className="flex flex-col gap-2">
           <Button disabled={busy} variant={destructive ? 'destructive' : 'primary'} onClick={onConfirm}>
             {confirmLabel}
           </Button>
@@ -420,7 +381,6 @@ export const ConfirmDialog: React.FC<{
     </div>
   );
 };
-export const ApprovalSheet = ConfirmDialog;
 
 /* ---------------- EMPTY STATE ---------------- */
 export const EmptyState: React.FC<{
@@ -430,11 +390,11 @@ export const EmptyState: React.FC<{
   action?: React.ReactNode;
 }> = ({ icon, title, description, action }) => (
   <div className="card-elevated rounded-2xl p-6 text-center flex flex-col items-center">
-    <div className="w-12 h-12 rounded-xl bg-canvas border border-line flex items-center justify-center text-ink-muted mb-3">
+    <div className="w-12 h-12 rounded-xl bg-[#F7F8FA] border border-[#E2E8F0] flex items-center justify-center text-[#64748B] mb-3">
       {icon}
     </div>
-    <h3 className="text-[15px] font-bold text-ink mb-1">{title}</h3>
-    <p className="text-[13px] text-ink-muted leading-relaxed mb-4 max-w-[260px]">{description}</p>
+    <h3 className="text-[15px] font-bold text-[#17211B] mb-1">{title}</h3>
+    <p className="text-[13px] text-[#64748B] leading-relaxed mb-4 max-w-[260px]">{description}</p>
     {action}
   </div>
 );
@@ -442,11 +402,11 @@ export const EmptyState: React.FC<{
 /* ---------------- SKELETON LOADING ---------------- */
 export const SkeletonCard: React.FC = () => (
   <div className="card-elevated rounded-2xl p-4 animate-pulse space-y-3">
-    <div className="h-3.5 w-28 bg-line rounded" />
-    <div className="h-8 w-40 bg-line rounded" />
+    <div className="h-3.5 w-28 bg-[#E2E8F0] rounded" />
+    <div className="h-8 w-40 bg-[#E2E8F0] rounded" />
     <div className="grid grid-cols-2 gap-2 pt-2">
-      <div className="h-10 bg-canvas-alt rounded-xl" />
-      <div className="h-10 bg-canvas-alt rounded-xl" />
+      <div className="h-10 bg-[#F1F5F9] rounded-xl" />
+      <div className="h-10 bg-[#F1F5F9] rounded-xl" />
     </div>
   </div>
 );
@@ -488,7 +448,7 @@ export const NumericKeypad: React.FC<{
           key={k}
           type="button"
           onClick={() => handlePress(k)}
-          className="pressable min-h-[48px] rounded-xl bg-white border border-line text-[18px] font-bold tabular-nums text-ink flex items-center justify-center hover:bg-canvas"
+          className="pressable min-h-[48px] rounded-xl bg-white border border-[#E2E8F0] text-[18px] font-bold tabular-nums text-[#17211B] flex items-center justify-center hover:bg-[#F7F8FA]"
         >
           {k === 'del' ? <Backspace size={22} weight="regular" /> : k}
         </button>
@@ -513,10 +473,10 @@ export const ToastHost: React.FC<{
             : CheckCircle;
         const bg =
           toast.tone === 'error'
-            ? 'bg-loss text-white'
+            ? 'bg-[#DC2626] text-white'
             : toast.tone === 'info'
-            ? 'bg-ink text-white'
-            : 'bg-brand-strong text-white';
+            ? 'bg-[#17211B] text-white'
+            : 'bg-[#14532D] text-white';
         return (
           <div
             key={toast.id}

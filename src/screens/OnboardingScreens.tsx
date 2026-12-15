@@ -35,14 +35,14 @@ export const WelcomeScreen: React.FC = () => {
       {/* Top bar with Brand + Language Switcher */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <div className="w-9 h-9 rounded-xl bg-brand flex items-center justify-center text-white font-extrabold text-[17px]">
+          <div className="w-9 h-9 rounded-xl bg-[#15803D] flex items-center justify-center text-white font-extrabold text-[17px]">
             ក
           </div>
           <div>
-            <span className="text-[17px] font-extrabold text-ink tracking-tight">
+            <span className="text-[17px] font-extrabold text-[#17211B] tracking-tight">
               {labels.appName}
             </span>
-            <span className="ml-1.5 text-[13px] font-semibold text-ink-muted">
+            <span className="ml-1.5 text-[13px] font-semibold text-[#64748B]">
               {labels.appKhmer}
             </span>
           </div>
@@ -51,16 +51,16 @@ export const WelcomeScreen: React.FC = () => {
         <button
           type="button"
           onClick={() => setLanguage(shop.language === 'en' ? 'km' : 'en')}
-          className="pressable min-h-[40px] px-3 rounded-xl border border-line bg-canvas text-[13px] font-semibold text-ink flex items-center gap-1.5"
+          className="pressable min-h-[40px] px-3 rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] text-[13px] font-semibold text-[#17211B] flex items-center gap-1.5"
         >
-          <Translate size={16} weight="bold" className="text-brand" />
+          <Translate size={16} weight="bold" className="text-[#15803D]" />
           <span>{shop.language === 'en' ? 'ខ្មែរ' : 'English'}</span>
         </button>
       </div>
 
       {/* Notebook -> Digital App Illustration */}
       <div className="my-5 flex flex-col items-center">
-        <div className="w-full max-w-[310px] rounded-2xl bg-canvas border border-line p-5 flex items-center justify-center">
+        <div className="w-full max-w-[310px] rounded-2xl bg-[#F7F8FA] border border-[#E2E8F0] p-5 flex items-center justify-center">
           <svg
             viewBox="0 0 280 156"
             className="w-full h-auto"
@@ -124,10 +124,10 @@ export const WelcomeScreen: React.FC = () => {
         </div>
 
         <div className="mt-6 text-center px-1">
-          <h1 className="text-[26px] font-extrabold text-ink tracking-tight leading-[1.2]">
+          <h1 className="text-[26px] font-extrabold text-[#17211B] tracking-tight leading-[1.2]">
             {labels.welcomeHeading}
           </h1>
-          <p className="mt-3 text-[15px] text-ink-muted leading-relaxed">
+          <p className="mt-3 text-[15px] text-[#64748B] leading-relaxed">
             {labels.welcomeDesc}
           </p>
         </div>
@@ -172,7 +172,7 @@ export const CreateShopScreen: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-canvas animate-screen-enter overflow-hidden">
+    <div className="flex-1 flex flex-col bg-[#F7F8FA] animate-screen-enter overflow-hidden">
       <TopHeader
         title={labels.createShopTitle}
         subtitle={fmtTemplate(labels.stepOf, { current: 1, total: 2 })}
@@ -180,12 +180,12 @@ export const CreateShopScreen: React.FC = () => {
       />
 
       {/* Progress bar */}
-      <div className="h-1 bg-line">
-        <div className="h-full w-1/2 bg-brand transition-all duration-200" />
+      <div className="h-1 bg-[#E2E8F0]">
+        <div className="h-full w-1/2 bg-[#15803D] transition-all duration-200" />
       </div>
 
       <form onSubmit={handleNext} className="flex-1 overflow-y-auto no-scrollbar px-4 py-5 space-y-6">
-        <p className="text-[14px] text-ink-muted">{labels.createShopSubtitle}</p>
+        <p className="text-[14px] text-[#64748B]">{labels.createShopSubtitle}</p>
 
         <FormField
           label={labels.shopNameLabel}
@@ -200,7 +200,7 @@ export const CreateShopScreen: React.FC = () => {
         />
 
         <div className="space-y-2">
-          <p className="text-[14px] font-semibold text-ink">{labels.businessTypeLabel}</p>
+          <p className="text-[14px] font-semibold text-[#17211B]">{labels.businessTypeLabel}</p>
           <div className="grid grid-cols-2 gap-2.5">
             {businessOptions.map(({ id, Icon }) => {
               const selected = onboardingDraft.businessType === id;
@@ -211,13 +211,13 @@ export const CreateShopScreen: React.FC = () => {
                   onClick={() => setOnboardingDraft((d) => ({ ...d, businessType: id }))}
                   className={`pressable min-h-[68px] p-3 rounded-xl border text-left flex items-center gap-3 transition-colors ${
                     selected
-                      ? 'bg-brand-soft/60 border-brand text-brand-strong'
-                      : 'bg-white border-line text-ink hover:bg-canvas'
+                      ? 'bg-[#DCFCE7]/60 border-[#15803D] text-[#14532D]'
+                      : 'bg-white border-[#E2E8F0] text-[#17211B] hover:bg-[#F7F8FA]'
                   }`}
                 >
                   <div
                     className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
-                      selected ? 'bg-brand text-white' : 'bg-canvas text-ink-muted'
+                      selected ? 'bg-[#15803D] text-white' : 'bg-[#F7F8FA] text-[#64748B]'
                     }`}
                   >
                     <Icon size={20} weight={selected ? 'fill' : 'regular'} />
@@ -232,7 +232,7 @@ export const CreateShopScreen: React.FC = () => {
         </div>
 
         <div className="space-y-2">
-          <p className="text-[14px] font-semibold text-ink">{labels.currencyLabel}</p>
+          <p className="text-[14px] font-semibold text-[#17211B]">{labels.currencyLabel}</p>
           <div className="flex flex-col gap-2">
             {(['USD', 'KHR'] as Currency[]).map((curr) => {
               const selected = onboardingDraft.currency === curr;
@@ -243,19 +243,19 @@ export const CreateShopScreen: React.FC = () => {
                   onClick={() => setOnboardingDraft((d) => ({ ...d, currency: curr }))}
                   className={`pressable min-h-[52px] px-3.5 py-2.5 rounded-xl border flex items-center justify-between text-left ${
                     selected
-                      ? 'bg-brand-soft/50 border-brand'
-                      : 'bg-white border-line'
+                      ? 'bg-[#DCFCE7]/50 border-[#15803D]'
+                      : 'bg-white border-[#E2E8F0]'
                   }`}
                 >
                   <div>
-                    <p className="text-[14px] font-bold text-ink">{curr}</p>
-                    <p className="text-[12px] text-ink-muted">
+                    <p className="text-[14px] font-bold text-[#17211B]">{curr}</p>
+                    <p className="text-[12px] text-[#64748B]">
                       {curr === 'USD' ? labels.currencyUsdNote : labels.currencyKhrNote}
                     </p>
                   </div>
                   <div
                     className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                      selected ? 'border-brand bg-brand' : 'border-line-strong'
+                      selected ? 'border-[#15803D] bg-[#15803D]' : 'border-[#CBD5E1]'
                     }`}
                   >
                     {selected && <Check size={12} weight="bold" className="text-white" />}
@@ -326,41 +326,41 @@ export const ChooseStartScreen: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-canvas animate-screen-enter overflow-hidden">
+    <div className="flex-1 flex flex-col bg-[#F7F8FA] animate-screen-enter overflow-hidden">
       <TopHeader
         title={labels.chooseStartTitle}
         subtitle={fmtTemplate(labels.stepOf, { current: 2, total: 2 })}
         onBack={() => (mode === 'template' ? setMode('select') : goBack())}
       />
 
-      <div className="h-1 bg-line">
-        <div className="h-full w-full bg-brand transition-all duration-200" />
+      <div className="h-1 bg-[#E2E8F0]">
+        <div className="h-full w-full bg-[#15803D] transition-all duration-200" />
       </div>
 
       <div className="flex-1 overflow-y-auto no-scrollbar px-4 py-5 space-y-4">
         {mode === 'select' ? (
           <>
-            <p className="text-[14px] text-ink-muted">{labels.chooseStartSubtitle}</p>
+            <p className="text-[14px] text-[#64748B]">{labels.chooseStartSubtitle}</p>
 
             <button
               type="button"
               onClick={() => setMode('template')}
-              className="pressable w-full card-elevated rounded-2xl p-4 text-left flex items-start gap-3.5 hover:border-brand"
+              className="pressable w-full card-elevated rounded-2xl p-4 text-left flex items-start gap-3.5 hover:border-[#15803D]"
             >
-              <div className="w-11 h-11 rounded-xl bg-brand-soft text-brand flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-xl bg-[#DCFCE7] text-[#15803D] flex items-center justify-center shrink-0">
                 <ShoppingCart size={22} weight="duotone" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-[15px] font-bold text-ink">
+                  <h2 className="text-[15px] font-bold text-[#17211B]">
                     {labels.optionTemplateTitle}
                   </h2>
-                  <ArrowRight size={18} className="text-brand shrink-0" />
+                  <ArrowRight size={18} className="text-[#15803D] shrink-0" />
                 </div>
-                <p className="text-[13px] text-ink-muted mt-1 leading-snug">
+                <p className="text-[13px] text-[#64748B] mt-1 leading-snug">
                   {labels.optionTemplateDesc}
                 </p>
-                <span className="inline-block mt-2.5 text-[12px] font-semibold text-brand bg-brand-soft/70 px-2.5 py-0.5 rounded-md">
+                <span className="inline-block mt-2.5 text-[12px] font-semibold text-[#15803D] bg-[#DCFCE7]/70 px-2.5 py-0.5 rounded-md">
                   {labels.businessTypes[onboardingDraft.businessType]} ({templateItems.length})
                 </span>
               </div>
@@ -369,19 +369,19 @@ export const ChooseStartScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => finishOnboarding([], 'setup-complete')}
-              className="pressable w-full card-elevated rounded-2xl p-4 text-left flex items-start gap-3.5 hover:border-ink"
+              className="pressable w-full card-elevated rounded-2xl p-4 text-left flex items-start gap-3.5 hover:border-[#17211B]"
             >
-              <div className="w-11 h-11 rounded-xl bg-canvas-alt text-ink-muted flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-xl bg-[#F1F5F9] text-[#475569] flex items-center justify-center shrink-0">
                 <Package size={22} weight="duotone" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-[15px] font-bold text-ink">
+                  <h2 className="text-[15px] font-bold text-[#17211B]">
                     {labels.optionOwnTitle}
                   </h2>
-                  <ArrowRight size={18} className="text-ink-muted shrink-0" />
+                  <ArrowRight size={18} className="text-[#64748B] shrink-0" />
                 </div>
-                <p className="text-[13px] text-ink-muted mt-1 leading-snug">
+                <p className="text-[13px] text-[#64748B] mt-1 leading-snug">
                   {labels.optionOwnDesc}
                 </p>
               </div>
@@ -390,15 +390,15 @@ export const ChooseStartScreen: React.FC = () => {
         ) : (
           <>
             {/* Verification notice */}
-            <div className="rounded-xl bg-warn-soft border border-warn-line p-3.5 flex items-start gap-2.5">
-              <WarningCircle size={20} weight="fill" className="text-warn-accent shrink-0 mt-0.5" />
-              <p className="text-[13px] text-warn leading-snug font-medium">
+            <div className="rounded-xl bg-[#FEF3C7] border border-[#FDE68A] p-3.5 flex items-start gap-2.5">
+              <WarningCircle size={20} weight="fill" className="text-[#D97706] shrink-0 mt-0.5" />
+              <p className="text-[13px] text-[#92400E] leading-snug font-medium">
                 {labels.verifyTemplateBanner}
               </p>
             </div>
 
             {showUnverifiedError && (
-              <div className="rounded-xl bg-loss-soft border border-loss-line p-3 text-[13px] text-loss-strong font-semibold">
+              <div className="rounded-xl bg-[#FEE2E2] border border-[#FECACA] p-3 text-[13px] text-[#991B1B] font-semibold">
                 {labels.confirmPromptWarning} ({unconfirmedCount})
               </div>
             )}
@@ -412,17 +412,17 @@ export const ChooseStartScreen: React.FC = () => {
                   <div
                     key={item.id}
                     className={`card-elevated rounded-2xl p-3.5 transition-colors ${
-                      item.verified ? 'border-gain/50 bg-brand-soft/15' : 'border-line'
+                      item.verified ? 'border-[#16A34A]/50 bg-[#DCFCE7]/15' : 'border-[#E2E8F0]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 mb-3">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <ProductVisual visual={item.visual} size="sm" />
                         <div className="min-w-0">
-                          <p className="text-[14px] font-bold text-ink truncate">
+                          <p className="text-[14px] font-bold text-[#17211B] truncate">
                             {getDisplayProductName(item, shop.language)}
                           </p>
-                          <p className="text-[12px] font-medium text-brand tabular-nums">
+                          <p className="text-[12px] font-medium text-[#15803D] tabular-nums">
                             {fmtTemplate(labels.profitPerItem, {
                               amount: formatMoney(profit, currency, rate),
                             })}
@@ -433,7 +433,7 @@ export const ChooseStartScreen: React.FC = () => {
                         type="button"
                         onClick={() => removeItem(item.id)}
                         aria-label={labels.removeItem}
-                        className="pressable w-10 h-10 rounded-lg flex items-center justify-center text-ink-muted hover:text-loss hover:bg-loss-soft/50"
+                        className="pressable w-10 h-10 rounded-lg flex items-center justify-center text-[#64748B] hover:text-[#DC2626] hover:bg-[#FEE2E2]/50"
                       >
                         <Trash size={18} />
                       </button>
@@ -441,7 +441,7 @@ export const ChooseStartScreen: React.FC = () => {
 
                     <div className="grid grid-cols-2 gap-2.5 mb-3">
                       <div>
-                        <label className="block text-[12px] font-semibold text-ink-muted mb-1">
+                        <label className="block text-[11px] font-semibold text-[#64748B] mb-1">
                           {labels.costLabel} ({currency === 'USD' ? '$' : '៛'})
                         </label>
                         <input
@@ -450,11 +450,11 @@ export const ChooseStartScreen: React.FC = () => {
                           min="0"
                           defaultValue={usdToInputValue(item.cost, currency, rate)}
                           onChange={(e) => updateItemField(item.id, 'cost', e.target.value)}
-                          className="w-full min-h-[42px] px-3 rounded-lg border border-line bg-white text-[14px] font-semibold tabular-nums focus:outline-none focus:border-brand"
+                          className="w-full min-h-[42px] px-3 rounded-lg border border-[#E2E8F0] bg-white text-[14px] font-semibold tabular-nums focus:outline-none focus:border-[#15803D]"
                         />
                       </div>
                       <div>
-                        <label className="block text-[12px] font-semibold text-ink-muted mb-1">
+                        <label className="block text-[11px] font-semibold text-[#64748B] mb-1">
                           {labels.priceLabel} ({currency === 'USD' ? '$' : '៛'})
                         </label>
                         <input
@@ -463,7 +463,7 @@ export const ChooseStartScreen: React.FC = () => {
                           min="0"
                           defaultValue={usdToInputValue(item.price, currency, rate)}
                           onChange={(e) => updateItemField(item.id, 'price', e.target.value)}
-                          className="w-full min-h-[42px] px-3 rounded-lg border border-line bg-white text-[14px] font-semibold tabular-nums focus:outline-none focus:border-brand"
+                          className="w-full min-h-[42px] px-3 rounded-lg border border-[#E2E8F0] bg-white text-[14px] font-semibold tabular-nums focus:outline-none focus:border-[#15803D]"
                         />
                       </div>
                     </div>
@@ -473,8 +473,8 @@ export const ChooseStartScreen: React.FC = () => {
                       onClick={() => toggleConfirmItem(item.id)}
                       className={`pressable w-full min-h-[42px] rounded-xl text-[13px] font-semibold flex items-center justify-center gap-1.5 border transition-colors ${
                         item.verified
-                          ? 'bg-brand-soft border-gain/40 text-brand-strong'
-                          : 'bg-white border-brand text-brand hover:bg-brand-soft/30'
+                          ? 'bg-[#DCFCE7] border-[#16A34A]/40 text-[#14532D]'
+                          : 'bg-white border-[#15803D] text-[#15803D] hover:bg-[#DCFCE7]/30'
                       }`}
                     >
                       <CheckCircle size={17} weight={item.verified ? 'fill' : 'regular'} />
@@ -486,7 +486,7 @@ export const ChooseStartScreen: React.FC = () => {
             </div>
 
             {templateItems.length === 0 && (
-              <div className="text-center py-6 text-[13px] text-ink-muted">
+              <div className="text-center py-6 text-[13px] text-[#64748B]">
                 <Button variant="secondary" onClick={() => finishOnboarding([], 'setup-complete')}>
                   {labels.skipWithOwn}
                 </Button>
@@ -497,7 +497,7 @@ export const ChooseStartScreen: React.FC = () => {
       </div>
 
       {mode === 'template' && templateItems.length > 0 && (
-        <div className="bg-white border-t border-line px-4 pt-3 pb-4 safe-bottom space-y-2">
+        <div className="bg-white border-t border-[#E2E8F0] px-4 pt-3 pb-4 safe-bottom space-y-2">
           <Button onClick={handleCompleteWithTemplate}>
             <span>
               {unconfirmedCount === 0
@@ -521,16 +521,16 @@ export const SetupCompleteScreen: React.FC = () => {
     <div className="flex-1 flex flex-col justify-between bg-white px-5 py-8 safe-bottom animate-screen-enter">
       <div />
       <div className="flex flex-col items-center text-center">
-        <div className="animate-pop-in w-20 h-20 rounded-2xl bg-brand-soft text-brand flex items-center justify-center mb-6">
+        <div className="animate-pop-in w-20 h-20 rounded-2xl bg-[#DCFCE7] text-[#15803D] flex items-center justify-center mb-6">
           <CheckCircle size={48} weight="fill" />
         </div>
-        <span className="text-[12px] font-bold uppercase tracking-wider text-brand bg-brand-soft/70 px-3 py-1 rounded-full mb-3">
+        <span className="text-[12px] font-bold uppercase tracking-wider text-[#15803D] bg-[#DCFCE7]/70 px-3 py-1 rounded-full mb-3">
           {shop.name}
         </span>
-        <h1 className="text-[24px] font-extrabold text-ink tracking-tight">
+        <h1 className="text-[24px] font-extrabold text-[#17211B] tracking-tight">
           {labels.setupCompleteTitle}
         </h1>
-        <p className="mt-2.5 text-[15px] text-ink-muted leading-relaxed max-w-[290px]">
+        <p className="mt-2.5 text-[15px] text-[#64748B] leading-relaxed max-w-[290px]">
           {labels.setupCompleteDesc}
         </p>
       </div>

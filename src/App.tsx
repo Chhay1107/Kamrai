@@ -114,9 +114,9 @@ export const ScreenRouter: React.FC = () => {
   };
 
   return (
-    <div className={isMiniApp ? 'miniapp-root w-full bg-canvas flex flex-col' : 'min-h-dvh w-full bg-canvas-alt flex items-center justify-center sm:p-4'}>
+    <div className={isMiniApp ? 'miniapp-root w-full bg-[#F7F8FA] flex flex-col' : 'min-h-dvh w-full bg-[#E6EAEF] flex items-center justify-center sm:p-4'}>
       <div
-        className={isMiniApp ? 'relative w-full flex-1 min-h-0 bg-canvas flex flex-col overflow-hidden' : 'relative w-full h-dvh sm:w-[390px] sm:h-[844px] sm:max-h-[94dvh] min-w-[320px] bg-canvas sm:rounded-[32px] sm:border sm:border-line-strong sm:shadow-[0_20px_50px_rgba(23,33,27,0.12)] flex flex-col overflow-hidden'}
+        className={isMiniApp ? 'relative w-full flex-1 min-h-0 bg-[#F7F8FA] flex flex-col overflow-hidden' : 'relative w-full h-dvh sm:w-[390px] sm:h-[844px] sm:max-h-[94dvh] min-w-[320px] bg-[#F7F8FA] sm:rounded-[32px] sm:border sm:border-[#CBD5E1] sm:shadow-[0_20px_50px_rgba(23,33,27,0.12)] flex flex-col overflow-hidden'}
       >
         <ToastHost toasts={toasts} />
         <MiniAppSyncBar />

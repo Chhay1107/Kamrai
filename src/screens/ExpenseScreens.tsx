@@ -82,7 +82,7 @@ export const AddExpenseScreen: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-canvas animate-screen-enter overflow-hidden">
+    <div className="flex-1 flex flex-col bg-[#F7F8FA] animate-screen-enter overflow-hidden">
       <TopHeader
         title={labels.addExpenseTitle}
         onBack={goBack}
@@ -90,7 +90,7 @@ export const AddExpenseScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('expense-history')}
-            className="pressable px-2.5 py-1.5 rounded-lg text-[13px] font-semibold text-brand"
+            className="pressable px-2.5 py-1.5 rounded-lg text-[13px] font-semibold text-[#15803D]"
           >
             {labels.expenseHistoryTitle}
           </button>
@@ -117,7 +117,7 @@ export const AddExpenseScreen: React.FC = () => {
         />
 
         <div className="space-y-2">
-          <p className="text-[14px] font-semibold text-ink">{labels.expenseCategoryLabel}</p>
+          <p className="text-[14px] font-semibold text-[#17211B]">{labels.expenseCategoryLabel}</p>
           <div className="grid grid-cols-2 gap-2">
             {[...EXPENSE_CATEGORIES, ...(repositoryMode ? [{ id: 'owner_withdrawal' as const, Icon: Receipt }] : [])].map(({ id, Icon }) => {
               const selected = category === id;
@@ -129,14 +129,14 @@ export const AddExpenseScreen: React.FC = () => {
                   aria-pressed={selected}
                   className={`pressable min-h-[52px] px-3 py-2 rounded-xl border flex items-center gap-2.5 text-left ${
                     selected
-                      ? 'bg-brand-soft/60 border-brand text-brand-strong'
-                      : 'bg-white border-line text-ink'
+                      ? 'bg-[#DCFCE7]/60 border-[#15803D] text-[#14532D]'
+                      : 'bg-white border-[#E2E8F0] text-[#17211B]'
                   }`}
                 >
                   <Icon
                     size={20}
                     weight={selected ? 'fill' : 'regular'}
-                    className={selected ? 'text-brand' : 'text-ink-muted'}
+                    className={selected ? 'text-[#15803D]' : 'text-[#64748B]'}
                   />
                   <span className="text-[13px] font-semibold">{labels.expenseCategories[id]}</span>
                 </button>
@@ -162,9 +162,9 @@ export const AddExpenseScreen: React.FC = () => {
         />
 
         {/* Distinct from product costs tip */}
-        <div className="rounded-xl bg-info-soft/60 border border-info-line p-3.5 flex items-start gap-2.5">
-          <Info size={18} weight="fill" className="text-info shrink-0 mt-0.5" />
-          <p className="text-[12px] text-info leading-relaxed font-medium">
+        <div className="rounded-xl bg-[#E0F2FE]/60 border border-[#BAE6FD] p-3.5 flex items-start gap-2.5">
+          <Info size={18} weight="fill" className="text-[#0369A1] shrink-0 mt-0.5" />
+          <p className="text-[12px] text-[#075985] leading-relaxed font-medium">
             {labels.expenseDistinctTip}
           </p>
         </div>
@@ -231,7 +231,7 @@ export const ExpenseHistoryScreen: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-canvas animate-screen-enter overflow-hidden relative">
+    <div className="flex-1 flex flex-col bg-[#F7F8FA] animate-screen-enter overflow-hidden relative">
       <TopHeader
         title={labels.expenseHistoryTitle}
         onBack={goBack}
@@ -246,8 +246,8 @@ export const ExpenseHistoryScreen: React.FC = () => {
       <main className="flex-1 overflow-y-auto no-scrollbar px-4 py-4 space-y-4">
         {voidError && <p role="alert" className="text-sm text-red-800">{voidError}</p>}
         <section className="card-elevated rounded-2xl p-4 flex items-center justify-between">
-          <span className="text-[14px] font-semibold text-ink-muted">{labels.totalExpensesLabel}</span>
-          <span className="text-[22px] font-extrabold text-ink tabular-nums">
+          <span className="text-[14px] font-semibold text-[#64748B]">{labels.totalExpensesLabel}</span>
+          <span className="text-[22px] font-extrabold text-[#17211B] tabular-nums">
             {formatMoney(totalAll, shop.currency, shop.exchangeRate)}
           </span>
         </section>
@@ -267,15 +267,15 @@ export const ExpenseHistoryScreen: React.FC = () => {
           grouped.map(([dateKey, group]) => (
             <section key={dateKey} className="space-y-2">
               <div className="flex items-center justify-between px-1">
-                <h2 className="text-[13px] font-bold text-ink-muted">
+                <h2 className="text-[13px] font-bold text-[#64748B]">
                   {formatDateHeading(dateKey, shop.language)}
                 </h2>
-                <span className="text-[13px] font-bold text-ink tabular-nums">
+                <span className="text-[13px] font-bold text-[#17211B] tabular-nums">
                   {formatMoney(group.dailyTotal, shop.currency, shop.exchangeRate)}
                 </span>
               </div>
 
-              <div className="card-elevated rounded-2xl divide-y divide-line overflow-hidden">
+              <div className="card-elevated rounded-2xl divide-y divide-[#E2E8F0] overflow-hidden">
                 {group.items.map((exp) => {
                   const CatEntry =
                     EXPENSE_CATEGORIES.find((c) => c.id === exp.category) || EXPENSE_CATEGORIES[4];
@@ -283,29 +283,29 @@ export const ExpenseHistoryScreen: React.FC = () => {
                   return (
                     <div key={exp.id} className="p-3.5 flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-warn-soft text-warn-accent flex items-center justify-center shrink-0">
+                        <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] text-[#D97706] flex items-center justify-center shrink-0">
                           <Icon size={20} weight="fill" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-[14px] font-bold text-ink">
+                          <p className="text-[14px] font-bold text-[#17211B]">
                             {labels.expenseCategories[exp.category]}
                           </p>
-                          {exp.category === 'owner_withdrawal' && <p className="text-[13px] text-blue-800">{copy.withdrawalNote}</p>}
+                          {exp.category === 'owner_withdrawal' && <p className="text-xs text-blue-800">{copy.withdrawalNote}</p>}
                           {exp.note && (
-                            <p className="text-[12px] text-ink-muted truncate">{exp.note}</p>
+                            <p className="text-[12px] text-[#64748B] truncate">{exp.note}</p>
                           )}
                         </div>
                       </div>
 
                       <div className="flex items-center gap-1 shrink-0">
-                        <span className="text-[15px] font-bold text-ink tabular-nums mr-1">
+                        <span className="text-[15px] font-bold text-[#17211B] tabular-nums mr-1">
                           {formatMoney(exp.amount, shop.currency, shop.exchangeRate)}
                         </span>
                         {!repositoryMode && <button
                           type="button"
                           onClick={() => startEdit(exp)}
                           aria-label="Edit"
-                          className="pressable w-9 h-9 rounded-lg flex items-center justify-center text-ink-muted hover:bg-canvas"
+                          className="pressable w-9 h-9 rounded-lg flex items-center justify-center text-[#64748B] hover:bg-[#F7F8FA]"
                         >
                           <PencilSimple size={17} />
                         </button>}
@@ -314,7 +314,7 @@ export const ExpenseHistoryScreen: React.FC = () => {
                           onClick={() => setDeleteTarget(exp)}
                           aria-label={repositoryMode ? `${copy.voidExpense} · ${formatMoney(exp.amount, shop.currency, shop.exchangeRate)}` : 'Delete'}
                           disabled={busy}
-                          className="pressable w-9 h-9 rounded-lg flex items-center justify-center text-loss hover:bg-loss-soft/50"
+                          className="pressable w-9 h-9 rounded-lg flex items-center justify-center text-[#DC2626] hover:bg-[#FEE2E2]/50"
                         >
                           <Trash size={17} />
                         </button>
@@ -349,8 +349,8 @@ export const ExpenseHistoryScreen: React.FC = () => {
                 onClick={() => setEditCategory(id)}
                 className={`pressable min-h-[38px] px-3 rounded-lg text-[13px] font-semibold border ${
                   editCategory === id
-                    ? 'bg-brand text-white border-brand'
-                    : 'bg-white text-ink border-line'
+                    ? 'bg-[#15803D] text-white border-[#15803D]'
+                    : 'bg-white text-[#17211B] border-[#E2E8F0]'
                 }`}
               >
                 {labels.expenseCategories[id]}

@@ -25,7 +25,7 @@ export function InvoicePanel({ sale, expanded = false }: { sale: Sale; expanded?
   return (
     <section className="space-y-3 text-left">
       <details open={expanded || undefined} className="group">
-        <summary className="pressable min-h-[44px] py-3 text-[14px] font-bold text-ink cursor-pointer">{labels.invoicePreview}</summary>
+        <summary className="pressable min-h-[44px] py-3 text-[14px] font-bold text-[#17211B] cursor-pointer">{labels.invoicePreview}</summary>
         <PaperPreview document={model} />
       </details>
       <div className="grid grid-cols-2 gap-2">
@@ -34,7 +34,7 @@ export function InvoicePanel({ sale, expanded = false }: { sale: Sale; expanded?
           onClick={send}>{labels.sendInvoice}</Button>
       </div>
       <button type="button" onClick={() => navigate('invoice-template')}
-        className="pressable min-h-[44px] text-[12px] font-semibold text-brand underline">{labels.editInvoiceTemplate}</button>
+        className="pressable min-h-[44px] text-[12px] font-semibold text-[#15803D] underline">{labels.editInvoiceTemplate}</button>
     </section>
   );
 }

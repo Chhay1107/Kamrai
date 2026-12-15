@@ -43,12 +43,12 @@ export const TelegramScreen: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-canvas animate-screen-enter overflow-hidden">
+    <div className="flex-1 flex flex-col bg-[#F7F8FA] animate-screen-enter overflow-hidden">
       <TopHeader title={labels.telegramTitle} onBack={goBack} />
 
       <main className="flex-1 overflow-y-auto no-scrollbar px-4 py-4 space-y-4">
         {problemMessage && (
-          <p role="status" className="rounded-xl bg-warn-soft border border-warn-line p-3 text-[13px] text-warn">
+          <p role="status" className="rounded-xl bg-[#FEF3C7] border border-[#FDE68A] p-3 text-[13px] text-[#92400E]">
             {problemMessage}
           </p>
         )}
@@ -59,19 +59,19 @@ export const TelegramScreen: React.FC = () => {
         )}
         {/* Hero Card */}
         <section className="card-elevated rounded-2xl p-4 space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-info-soft text-info flex items-center justify-center">
+          <div className="w-12 h-12 rounded-2xl bg-[#E0F2FE] text-[#0284C7] flex items-center justify-center">
             <PaperPlaneTilt size={24} weight="fill" />
           </div>
           <div>
-            <h2 className="text-[18px] font-extrabold text-ink leading-snug">
+            <h2 className="text-[18px] font-extrabold text-[#17211B] leading-snug">
               {labels.telegramHeading}
             </h2>
-            <p className="text-[13px] text-ink-muted mt-1 leading-relaxed">
+            <p className="text-[13px] text-[#64748B] mt-1 leading-relaxed">
               {labels.telegramDesc}
             </p>
           </div>
 
-          <div className="pt-2 border-t border-line flex items-center justify-between gap-2">
+          <div className="pt-2 border-t border-[#E2E8F0] flex items-center justify-between gap-2">
             <div>
               {telegram.connected ? (
                 <StatusBadge tone="success">
@@ -82,7 +82,7 @@ export const TelegramScreen: React.FC = () => {
                 <StatusBadge tone="neutral">{labels.telegramNotConnected}</StatusBadge>
               )}
               {telegram.connected && (
-                <p className="text-[12px] text-ink-muted mt-1 font-medium">
+                <p className="text-[12px] text-[#64748B] mt-1 font-medium">
                   {telegram.accountName}
                 </p>
               )}
@@ -93,7 +93,7 @@ export const TelegramScreen: React.FC = () => {
                 type="button"
                 disabled={busy}
                 onClick={handleDisconnect}
-                className="pressable px-3 py-2 rounded-xl border border-line text-[12px] font-semibold text-loss"
+                className="pressable px-3 py-2 rounded-xl border border-[#E2E8F0] text-[12px] font-semibold text-[#DC2626]"
               >
                 {labels.disconnectTelegramBtn}
               </button>
@@ -104,14 +104,14 @@ export const TelegramScreen: React.FC = () => {
             )}
           </div>
           {connectionUrl && (
-            <div className="rounded-xl bg-info-soft border border-info-line p-3 space-y-3">
-              <p className="text-[13px] text-info">{labels.telegramLinkInstructions}</p>
+            <div className="rounded-xl bg-[#F0F9FF] border border-[#BAE6FD] p-3 space-y-3">
+              <p className="text-[13px] text-[#075985]">{labels.telegramLinkInstructions}</p>
               <a href={connectionUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
-                className="pressable flex min-h-[44px] items-center justify-center rounded-xl bg-info px-3 text-[14px] font-bold text-white">
+                className="pressable flex min-h-[44px] items-center justify-center rounded-xl bg-[#0284C7] px-3 text-[14px] font-bold text-white">
                 {labels.telegramOpenBot}
               </a>
               <button type="button" disabled={busy} onClick={handleConnect}
-                className="pressable min-h-[44px] text-[12px] font-semibold text-info underline">
+                className="pressable min-h-[44px] text-[12px] font-semibold text-[#075985] underline">
                 {labels.telegramNewLink}
               </button>
             </div>
@@ -129,12 +129,12 @@ export const TelegramScreen: React.FC = () => {
         {/* Preferences */}
         <section className="card-elevated rounded-2xl p-4 space-y-4">
           <label className="min-h-[44px] flex items-center gap-3 text-[14px] font-semibold">
-            <input type="checkbox" className="w-5 h-5 accent-brand" checked={telegram.dailyPdfEnabled !== false}
+            <input type="checkbox" className="w-5 h-5 accent-[#15803D]" checked={telegram.dailyPdfEnabled !== false}
               onChange={e => updateTelegram({ dailyPdfEnabled: e.target.checked })} />
             {labels.attachDailyPdf}
           </label>
           <div className="flex items-center justify-between gap-3">
-            <span id="telegram-daily-label" className="text-[14px] font-bold text-ink">{labels.dailyReportToggle}</span>
+            <span id="telegram-daily-label" className="text-[14px] font-bold text-[#17211B]">{labels.dailyReportToggle}</span>
             <button
               type="button"
               role="switch"
@@ -144,16 +144,16 @@ export const TelegramScreen: React.FC = () => {
                 updateTelegram({ dailyReportEnabled: !telegram.dailyReportEnabled })
               }
               className={`pressable w-12 h-7 rounded-full p-0.5 transition-colors flex items-center ${
-                telegram.dailyReportEnabled ? 'bg-brand justify-end' : 'bg-line-strong justify-start'
+                telegram.dailyReportEnabled ? 'bg-[#15803D] justify-end' : 'bg-[#CBD5E1] justify-start'
               }`}
             >
               <span className="w-6 h-6 rounded-full bg-white shadow-xs" />
             </button>
           </div>
 
-          <div className="space-y-2 pt-2 border-t border-line">
-            <p className="text-[13px] font-semibold text-ink flex items-center gap-1.5">
-              <Clock size={16} className="text-ink-muted" />
+          <div className="space-y-2 pt-2 border-t border-[#E2E8F0]">
+            <p className="text-[13px] font-semibold text-[#17211B] flex items-center gap-1.5">
+              <Clock size={16} className="text-[#64748B]" />
               <span>{labels.deliveryTimeLabel}</span>
             </p>
             <div className="grid grid-cols-4 gap-2">
@@ -165,8 +165,8 @@ export const TelegramScreen: React.FC = () => {
                   aria-pressed={telegram.deliveryTime === tm}
                   className={`pressable min-h-[40px] rounded-xl text-[13px] font-bold tabular-nums border ${
                     telegram.deliveryTime === tm
-                      ? 'bg-brand text-white border-brand'
-                      : 'bg-white text-ink border-line'
+                      ? 'bg-[#15803D] text-white border-[#15803D]'
+                      : 'bg-white text-[#17211B] border-[#E2E8F0]'
                   }`}
                 >
                   {tm}
@@ -174,11 +174,11 @@ export const TelegramScreen: React.FC = () => {
               ))}
             </div>
           </div>
-          <p className="text-[12px] text-ink-muted">{status?.timeZone || 'Asia/Phnom_Penh'}</p>
+          <p className="text-[12px] text-[#64748B]">{status?.timeZone || 'Asia/Phnom_Penh'}</p>
 
-          <div className="space-y-2 pt-2 border-t border-line">
-            <p className="text-[13px] font-semibold text-ink flex items-center gap-1.5">
-              <Translate size={16} className="text-ink-muted" />
+          <div className="space-y-2 pt-2 border-t border-[#E2E8F0]">
+            <p className="text-[13px] font-semibold text-[#17211B] flex items-center gap-1.5">
+              <Translate size={16} className="text-[#64748B]" />
               <span>{labels.reportLanguageLabel}</span>
             </p>
             <SegmentedControl
@@ -195,7 +195,7 @@ export const TelegramScreen: React.FC = () => {
         <Button onClick={() => navigate('telegram-preview')}>
           {labels.previewReportBtn}
         </Button>
-        <div className="space-y-1 text-[12px] text-ink-muted">
+        <div className="space-y-1 text-[12px] text-[#64748B]">
           <p>{labels.botCommandsNote}</p>
           <p>{labels.telegramLocalNote}</p>
           {status?.lastSyncedAt && <p>{labels.telegramLastSynced}: {new Date(status.lastSyncedAt).toLocaleString(
@@ -226,7 +226,7 @@ export const TelegramPreviewScreen: React.FC = () => {
   const isKm = previewLang === 'km';
 
   return (
-    <div className="flex-1 flex flex-col bg-info-soft animate-screen-enter overflow-hidden">
+    <div className="flex-1 flex flex-col bg-[#E5EEF5] animate-screen-enter overflow-hidden">
       <TopHeader
         title={labels.telegramPreviewTitle}
         onBack={goBack}
@@ -234,7 +234,7 @@ export const TelegramPreviewScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => updateTelegram({ reportLanguage: isKm ? 'en' : 'km' })}
-            className="pressable min-h-[36px] px-2.5 rounded-lg bg-white border border-line text-[12px] font-bold text-ink"
+            className="pressable min-h-[36px] px-2.5 rounded-lg bg-white border border-[#E2E8F0] text-[12px] font-bold text-[#17211B]"
           >
             {isKm ? 'EN' : 'ខ្មែរ'}
           </button>
@@ -244,26 +244,26 @@ export const TelegramPreviewScreen: React.FC = () => {
       <main className="flex-1 overflow-y-auto no-scrollbar px-4 py-4 space-y-3">
         {/* Telegram report preview */}
         <div className="flex justify-center">
-          <span className="px-3 py-1 rounded-full bg-ink/20 text-white text-[12px] font-semibold">
+          <span className="px-3 py-1 rounded-full bg-[#17211B]/20 text-white text-[11px] font-semibold">
             {isKm ? 'ថ្ងៃនេះ' : 'Today'} · {telegram.deliveryTime}
           </span>
         </div>
 
         {/* Telegram Chat Bubble */}
         <div className="max-w-[330px] space-y-1.5">
-          <div className="bg-white rounded-2xl rounded-tl-sm p-4 shadow-sm border border-line-strong/60 space-y-2.5">
-            <div className="flex items-center gap-2 pb-2 border-b border-line">
-              <div className="w-7 h-7 rounded-full bg-brand text-white text-[12px] font-extrabold flex items-center justify-center">
+          <div className="bg-white rounded-2xl rounded-tl-sm p-4 shadow-sm border border-[#CBD5E1]/60 space-y-2.5">
+            <div className="flex items-center gap-2 pb-2 border-b border-[#E2E8F0]">
+              <div className="w-7 h-7 rounded-full bg-[#15803D] text-white text-[12px] font-extrabold flex items-center justify-center">
                 ក
               </div>
-              <span className="text-[13px] font-bold text-info">{labels.telegramBotName}</span>
+              <span className="text-[13px] font-bold text-[#0284C7]">{labels.telegramBotName}</span>
             </div>
 
-            <div className="text-[13.5px] leading-relaxed text-ink space-y-1">
+            <div className="text-[13.5px] leading-relaxed text-[#17211B] space-y-1">
               <p className="font-extrabold text-[14px]">
                 {isKm ? 'របាយការណ៍ហាងប្រចាំថ្ងៃ កម្រៃ' : 'Kamrai Daily Shop Report'}
               </p>
-              <p className="text-ink-muted font-semibold">
+              <p className="text-[#64748B] font-semibold">
                 {isKm ? 'ហាង៖' : 'Shop:'} {shop.name}
               </p>
 
@@ -284,13 +284,13 @@ export const TelegramPreviewScreen: React.FC = () => {
                   {isKm ? 'ចំណាយហាង៖' : 'Business expenses:'}{' '}
                   <strong>{fmt(todaySummary.businessExpenses)}</strong>
                 </p>
-                <p className="text-brand">
+                <p className="text-[#15803D]">
                   {isKm ? 'ចំណេញសុទ្ធប៉ាន់ស្មាន៖' : 'Estimated net profit:'}{' '}
                   <strong>{fmt(todaySummary.estimatedNetProfit)}</strong>
                 </p>
               </div>
 
-              <div className="pt-1.5 border-t border-canvas-alt space-y-0.5 tabular-nums text-[13px]">
+              <div className="pt-1.5 border-t border-[#F1F5F9] space-y-0.5 tabular-nums text-[13px]">
                 <p>
                   {isKm ? 'ចំនួនវិក្កយបត្រ៖' : 'Transactions:'} {todaySummary.transactionCount}
                 </p>
@@ -302,13 +302,13 @@ export const TelegramPreviewScreen: React.FC = () => {
                 </p>
               </div>
 
-              <p className="pt-2 font-semibold text-brand-strong">
+              <p className="pt-2 font-semibold text-[#14532D]">
                 {isKm
                   ? `ថ្ងៃនេះហាងរបស់អ្នកចំណេញប៉ាន់ស្មានបាន ${fmt(todaySummary.estimatedNetProfit)}។`
                   : `Your business earned an estimated ${fmt(todaySummary.estimatedNetProfit)} today.`}
               </p>
               {todaySummary.hasMissingCosts && (
-                <p className="text-warn">{labels.telegramMissingCosts}</p>
+                <p className="text-[#92400E]">{labels.telegramMissingCosts}</p>
               )}
             </div>
           </div>
@@ -317,13 +317,13 @@ export const TelegramPreviewScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('reports')}
-            className="pressable w-full min-h-[44px] rounded-xl bg-white/95 border border-line-strong text-info text-[13px] font-bold shadow-xs flex items-center justify-center"
+            className="pressable w-full min-h-[44px] rounded-xl bg-white/95 border border-[#CBD5E1] text-[#0284C7] text-[13px] font-bold shadow-xs flex items-center justify-center"
           >
             {isKm ? 'មើលរបាយការណ៍ពេញលេញ' : 'View full report'}
           </button>
         </div>
 
-        <p className="text-[12px] text-ink-muted text-center pt-2">
+        <p className="text-[11px] text-[#475569] text-center pt-2">
           {labels.telegramSimulatedNote}
         </p>
       </main>
