@@ -147,7 +147,7 @@ export const TelegramScreen: React.FC = () => {
                 telegram.dailyReportEnabled ? 'bg-brand justify-end' : 'bg-line-strong justify-start'
               }`}
             >
-              <span className="w-6 h-6 rounded-full bg-white shadow-xs" />
+              <span className="w-6 h-6 rounded-full bg-surface shadow-xs" />
             </button>
           </div>
 
@@ -166,7 +166,7 @@ export const TelegramScreen: React.FC = () => {
                   className={`pressable min-h-[40px] rounded-xl text-[13px] font-bold tabular-nums border ${
                     telegram.deliveryTime === tm
                       ? 'bg-brand text-white border-brand'
-                      : 'bg-white text-ink border-line'
+                      : 'bg-surface text-ink border-line'
                   }`}
                 >
                   {tm}
@@ -234,7 +234,7 @@ export const TelegramPreviewScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => updateTelegram({ reportLanguage: isKm ? 'en' : 'km' })}
-            className="pressable min-h-[36px] px-2.5 rounded-lg bg-white border border-line text-[12px] font-bold text-ink"
+            className="pressable min-h-[36px] px-2.5 rounded-lg bg-surface border border-line text-[12px] font-bold text-ink"
           >
             {isKm ? 'EN' : 'ខ្មែរ'}
           </button>
@@ -244,14 +244,14 @@ export const TelegramPreviewScreen: React.FC = () => {
       <main className="flex-1 overflow-y-auto no-scrollbar px-4 py-4 space-y-3">
         {/* Telegram report preview */}
         <div className="flex justify-center">
-          <span className="px-3 py-1 rounded-full bg-ink/20 text-white text-[12px] font-semibold">
+          <span className="px-3 py-1 rounded-full bg-scrim/20 text-white text-[12px] font-semibold">
             {isKm ? 'ថ្ងៃនេះ' : 'Today'} · {telegram.deliveryTime}
           </span>
         </div>
 
         {/* Telegram Chat Bubble */}
         <div className="max-w-[330px] space-y-1.5">
-          <div className="bg-white rounded-2xl rounded-tl-sm p-4 shadow-sm border border-line-strong/60 space-y-2.5">
+          <div className="bg-surface rounded-2xl rounded-tl-sm p-4 shadow-sm border border-line-strong/60 space-y-2.5">
             <div className="flex items-center gap-2 pb-2 border-b border-line">
               <div className="w-7 h-7 rounded-full bg-brand text-white text-[12px] font-extrabold flex items-center justify-center">
                 ក
@@ -317,7 +317,7 @@ export const TelegramPreviewScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('reports')}
-            className="pressable w-full min-h-[44px] rounded-xl bg-white/95 border border-line-strong text-info text-[13px] font-bold shadow-xs flex items-center justify-center"
+            className="pressable w-full min-h-[44px] rounded-xl bg-surface/95 border border-line-strong text-info text-[13px] font-bold shadow-xs flex items-center justify-center"
           >
             {isKm ? 'មើលរបាយការណ៍ពេញលេញ' : 'View full report'}
           </button>

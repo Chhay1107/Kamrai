@@ -1,6 +1,6 @@
 # Kamrai — UX Redesign (Phase 1: review and direction)
 
-Status: **approved 2026-12-13.** P0 and P1 implemented (tasks 1–9 below); P2 not started.
+Status: **approved 2026-12-13.** P0, P1 and P2 implemented (tasks 1–12 below).
 
 Scope reviewed: the live Telegram (connected) app — `src/components/ConnectedApp.tsx` →
 `src/screens/ConnectedScreens.tsx` for Home, Guardian actions, Products, Reports, Records, Receipt, Settings,

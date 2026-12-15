@@ -33,6 +33,7 @@ import { cartAmounts, fromMinor, toMinor } from '../data/repositoryMoney';
 import { writeError } from '../i18n/profitExperience';
 import { useConnected } from './ConnectedContext';
 import { openSellOnce } from '../onboarding/handoff';
+import { haptic } from '../onboarding/telegram';
 
 const STORAGE_KEY = 'kamrai_prototype_v1';
 
@@ -217,6 +218,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
   }, [persisted, account, repository]);
 
   const showToast = useCallback((message: string, tone: 'success' | 'error' | 'info' = 'success') => {
+    if (tone === 'error') haptic('error');
     const id = Date.now() + Math.floor(Math.random() * 1000);
     setToasts((prev) => [...prev, { id, message, tone }]);
     setTimeout(() => {
@@ -307,6 +309,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
 
   // Cart actions
   const addToCart = useCallback((product: Product) => {
+    haptic('tap');
     setCart((prev) => {
       const idx = prev.findIndex((i) => i.productId === product.id);
       if (idx >= 0) {

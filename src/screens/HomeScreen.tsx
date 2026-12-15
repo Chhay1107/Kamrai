@@ -74,7 +74,7 @@ export const HomeScreen: React.FC = () => {
   return (
     <div className="flex-1 flex flex-col bg-canvas overflow-hidden">
       {/* Header */}
-      <header className="shrink-0 bg-white border-b border-line px-4 py-3 flex items-center justify-between gap-2">
+      <header className="shrink-0 bg-surface border-b border-line px-4 py-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-brand-soft text-brand flex items-center justify-center font-extrabold text-[16px] shrink-0">
             {shop.name.trim().charAt(0).toUpperCase() || 'K'}
@@ -91,7 +91,7 @@ export const HomeScreen: React.FC = () => {
           type="button"
           onClick={() => navigate('settings')}
           aria-label={labels.settingsTitle}
-          className="pressable w-11 h-11 rounded-xl border border-line bg-canvas flex items-center justify-center text-ink hover:bg-white"
+          className="pressable w-11 h-11 rounded-xl border border-line bg-canvas flex items-center justify-center text-ink hover:bg-surface"
         >
           <GearSix size={21} weight="regular" />
         </button>
@@ -191,7 +191,7 @@ export const HomeScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('add-product')}
-            className="pressable min-h-[76px] rounded-xl bg-white border border-line text-ink p-2 flex flex-col items-center justify-center gap-1.5 hover:bg-canvas"
+            className="pressable min-h-[76px] rounded-xl bg-surface border border-line text-ink p-2 flex flex-col items-center justify-center gap-1.5 hover:bg-canvas"
           >
             <Package size={21} weight="regular" className="text-brand" />
             <span className="text-[12px] font-semibold text-center leading-tight">{labels.addProduct}</span>
@@ -200,7 +200,7 @@ export const HomeScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('add-expense')}
-            className="pressable min-h-[76px] rounded-xl bg-white border border-line text-ink p-2 flex flex-col items-center justify-center gap-1.5 hover:bg-canvas"
+            className="pressable min-h-[76px] rounded-xl bg-surface border border-line text-ink p-2 flex flex-col items-center justify-center gap-1.5 hover:bg-canvas"
           >
             <Receipt size={21} weight="regular" className="text-warn-accent" />
             <span className="text-[12px] font-semibold text-center leading-tight">{labels.addExpense}</span>
@@ -212,7 +212,7 @@ export const HomeScreen: React.FC = () => {
               setReportRange(period);
               navigate('reports');
             }}
-            className="pressable min-h-[76px] rounded-xl bg-white border border-line text-ink p-2 flex flex-col items-center justify-center gap-1.5 hover:bg-canvas"
+            className="pressable min-h-[76px] rounded-xl bg-surface border border-line text-ink p-2 flex flex-col items-center justify-center gap-1.5 hover:bg-canvas"
           >
             <ChartBar size={21} weight="regular" className="text-info" />
             <span className="text-[12px] font-semibold text-center leading-tight">{labels.viewReport}</span>
