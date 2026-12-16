@@ -16,6 +16,10 @@ Bot main menu on top of notebook capture. See [BOT_MENU.md](BOT_MENU.md); phone 
   No variable changed. Production unchanged (`31544f2f…`); its variable names hold no service role or Anthropic key.
 - **Checks:** health 200; notify 401 without a session; bundle has no `zdge`, `service_role` or `sk-ant` and has the `sell`
   launch target; `staging-hosted-verify.mjs` **33/33** (run twice: test shops `B6 TEST A/B mxptjbwm` and a second pair).
+- **Fix (14:55 +07, founder report "only says already saved"):** backup `kamrai-staging-public-20261216T075440Z.dump`
+  (22 tables); migration `20260101000018_capture_saved_duplicate.sql` applied (capture_begin still `service_role` only);
+  deployment `af491aa9…` SUCCESS from `637ed08`. Re-sending the saved sample page now returns its stored result
+  (3 sales, $16.00), checked in a rolled-back call; no import created. Health 200; production unchanged (`31544f2f…`).
 
 ## Earlier staging (redeployed 2026-12-16 from branch `feat/capture-to-entries` `95df6c9`, founder-approved)
 
