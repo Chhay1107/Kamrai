@@ -243,3 +243,21 @@ test('customization: shop name and receipt appearance are confirmed, saved on th
   await page.reload();   // close and reopen: values come back from the server
   await expect(page.getByText('Founder Mart', { exact: true })).toBeVisible();
 });
+
+test('bot main menu buttons open the matching Mini App screens', async ({ page }) => {
+  const C2 = connectedText('en');
+  const screens: [string, () => Promise<void>][] = [
+    ['sell', () => expect(page.getByRole('heading', { name: L.newSale, exact: true })).toBeVisible()],
+    ['products', () => expect(page.getByRole('heading', { name: L.productsTitle, exact: true })).toBeVisible()],
+    ['settings', () => expect(page.getByRole('heading', { name: L.settingsTitle, exact: true })).toBeVisible()],
+    ['telegram', () => expect(page.getByRole('heading', { name: L.telegramTitle, exact: true })).toBeVisible()],
+    ['sales', () => expect(page.getByRole('heading', { name: L.salesHistoryTitle, exact: true })).toBeVisible()],
+    ['reports', () => expect(page.getByRole('heading', { name: L.reportsTitle, exact: true })).toBeVisible()],
+    // Stock "➕ product" button: the product's own screen, where restocking happens.
+    [`item:${ITEM}`, () => expect(page.getByRole('heading', { name: C2.restock, exact: true })).toBeVisible()],
+  ];
+  for (const [go, check] of screens) {
+    await shop(page, { go });
+    await check();
+  }
+});

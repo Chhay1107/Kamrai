@@ -22,6 +22,12 @@ test('repeated history rows fail visibly rather than loop or silently drop recor
 test('only approved Telegram destinations are accepted', () => {
   assert.deepEqual(parseLaunchTarget('review'), { screen: 'daily-review' });
   assert.deepEqual(parseLaunchTarget('reports'), { screen: 'reports' });
+  // bot main menu buttons
+  assert.deepEqual(parseLaunchTarget('sell'), { screen: 'pos' });
+  assert.deepEqual(parseLaunchTarget('products'), { screen: 'products' });
+  assert.deepEqual(parseLaunchTarget('settings'), { screen: 'settings' });
+  assert.deepEqual(parseLaunchTarget('sales'), { screen: 'sales-history' });
+  assert.deepEqual(parseLaunchTarget('telegram'), { screen: 'telegram' });
   assert.deepEqual(parseLaunchTarget('sales'), { screen: 'sales-history' });
   assert.deepEqual(parseLaunchTarget('telegram'), { screen: 'telegram' });
   assert.deepEqual(parseLaunchTarget('item:00000000-0000-4000-8000-000000000001'), { screen: 'product-detail', itemId: '00000000-0000-4000-8000-000000000001' });

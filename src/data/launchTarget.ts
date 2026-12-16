@@ -7,6 +7,10 @@ export function parseLaunchTarget(target: string | null): { screen?: ScreenId; i
   if (target === 'reports') return { screen: 'reports' };
   if (target === 'sales') return { screen: 'sales-history' };
   if (target === 'telegram') return { screen: 'telegram' };
+  // Bot main menu buttons
+  if (target === 'sell') return { screen: 'pos' };
+  if (target === 'products') return { screen: 'products' };
+  if (target === 'settings') return { screen: 'settings' };
   const capture = /^capture:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(target);
   if (capture) return { screen: 'capture-review', captureId: capture[1].toLowerCase() };
   const match = /^item:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(target);
