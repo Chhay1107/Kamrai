@@ -14,7 +14,8 @@ const READY = { status: 'ready', model: 'claude-opus-5-5', usage: { input_tokens
   extracted: { page: {}, entries: [entry(), entry({ amount_minor: 150, needs_review: ['qty'] }), entry({ type: 'expense', currency: 'KHR', amount_minor: 5000 })] } };
 
 function harness({ ctx = CTX, begin = { import_id: IMPORT, status: 'processing', retry: false }, extract = async () => READY,
-  finish = (a) => a.status, upload = async () => {}, download = async () => new Uint8Array([1, 2, 3]), appLink = go => `https://app.test/?go=${go}` } = {}) {
+  finish = (a) => a.status, upload = async () => {}, download = async () => new Uint8Array([1, 2, 3]), appLink = go => `https://app.test/?go=${go}`,
+  menuButton = null } = {}) {
   const sent = [], calls = [];
   const api = async (method, params) => { sent.push(params); return { message_id: sent.length }; };
   const store = {
@@ -25,7 +26,7 @@ function harness({ ctx = CTX, begin = { import_id: IMPORT, status: 'processing',
     finish: async a => { calls.push(['finish', a]); return finish(a); },
   };
   const bytesSeen = [];
-  const capture = createCapture({ api, store, appLink,
+  const capture = createCapture({ api, store, appLink, menuButton,
     download: async id => { calls.push(['download', id]); const b = await download(id); bytesSeen.push(b); return b; },
     extract: async a => { calls.push(['extract', a]); return extract(a); } });
   return { capture, sent, calls, bytesSeen };
@@ -192,4 +193,20 @@ test('the cloud bot hands photos to capture without waiting; legacy bots ignore 
   const legacy = createBot({ store, api, cloud: false, createCapture: fake });
   await legacy.handleUpdate({ update_id: 2, message: photo() });
   assert.deepEqual(seen, ['small']);
+});
+
+test('with the bot menu: final replies carry a Main Menu button, "reading" does not; the menu language is used first', async () => {
+  const menuButton = lang => ({ text: `home-${lang}`, callback_data: 'menu:home' });
+  const h = harness({ menuButton });
+  await h.capture.handle(photo()).job;
+  assert.equal(h.sent[0].reply_markup, undefined, 'reading… has no buttons');
+  assert.deepEqual(h.sent[1].reply_markup.inline_keyboard.map(r => r.map(b => b.callback_data ?? 'review')), [['review'], ['menu:home']]);
+  assert.equal(h.sent[1].reply_markup.inline_keyboard[1][0].text, 'home-en', 'shop language (en) once known');
+  const k = harness({ menuButton });
+  await k.capture.handle(photo({ document: { mime_type: 'image/jpeg' }, photo: undefined }), 'km').job;
+  assert.match(k.sent[0].text, /សូមផ្ញើទំព័រជារូបថត/, 'menu language (km) before the shop is read, not Telegram\'s (en)');
+  assert.deepEqual(k.sent[0].reply_markup.inline_keyboard, [[{ text: 'home-km', callback_data: 'menu:home' }]]);
+  const f = harness({ menuButton, extract: async () => { throw new CaptureError('ai_unavailable'); } });
+  await f.capture.handle(photo()).job;
+  assert.deepEqual(f.sent.at(-1).reply_markup.inline_keyboard, [[{ text: 'home-en', callback_data: 'menu:home' }]], 'failure reply too');
 });

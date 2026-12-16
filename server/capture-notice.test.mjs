@@ -39,9 +39,9 @@ test('capture_notice is called with the owner session and fixed error codes come
   assert.throws(() => createCaptureNotice({ url: 'http://evil.example', anonKey: 'a' }), /HTTPS/);
 });
 
-async function serve(t, captureNotice, botApi) {
+async function serve(t, captureNotice, botApi, bot = null) {
   const store = createStore(':memory:');
-  const bot = createBot({ store, api: null });
+  bot ??= createBot({ store, api: null });
   const server = createApp({ store, bot, captureNotice, botApi, publicAppUrl: 'https://app.test' });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   t.after(() => { server.close(); store.close(); });
@@ -91,4 +91,18 @@ test('notify errors: SQL refusal, Telegram failure, no bot', async t => {
 
   const noBot = await serve(t, async () => ({ already: true }), null);
   assert.equal((await noBot(`/api/capture/${ID}/notify`)).status, 503);
+});
+
+test('with the bot menu, the saved message adds today\'s refreshed figures and a Main Menu button', async t => {
+  const sent = [];
+  const botApi = async (method, params) => { sent.push([method, params]); return { message_id: 1 }; };
+  const menuStore = { menu: async (id, view) => ({ account: true, language: 'km', shop: { name: 'S', currency: 'USD' },
+    summary: { sales_count: 5, sales_minor: 1200, profit_minor: 300 }, _seen: [id, view] }), setLanguage: async () => 'km' };
+  const bot = createBot({ store: { forChat: () => [] }, api: botApi, cloud: true, publicAppUrl: 'https://app.test', menuStore });
+  const post = await serve(t, async (credential, id) => ({ already: false, recipient_telegram_id: 1001, language: 'km', import_id: id, result: RESULT }),
+    botApi, bot);
+  const res = await post(`/api/capture/${ID}/notify`);
+  assert.equal(res.status, 200);
+  assert.match(sent[0][1].text, /\n\nថ្ងៃនេះ: លក់ 5 ដង · \$12\.00 · ចំណេញ \$3\.00$/);
+  assert.deepEqual(sent[0][1].reply_markup.inline_keyboard[0].map(b => b.callback_data ?? b.web_app.url), ['menu:home', 'https://app.test/?go=home']);
 });

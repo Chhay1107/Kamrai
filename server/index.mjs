@@ -14,6 +14,7 @@ import { createCapture } from './capture-bot.mjs';
 import { createSupabaseCaptureStore, telegramPhotoDownloader } from './capture-store.mjs';
 import { createExtractor } from './capture-extract.mjs';
 import { createCaptureNotice, CAPTURE_NOTIFY_PATH } from './capture-notice.mjs';
+import { createSupabaseMenuStore } from './menu-store.mjs';
 import { savedText, openAppLabel } from './capture-bot.mjs';
 
 const error = (message, status) => Object.assign(new Error(message), { status });
@@ -102,9 +103,15 @@ export function createApp({ store, bot, now = () => new Date(), distDir = resolv
           const notice = await captureNotice(credential, noticeMatch[1].toLowerCase());
           if (notice.already) return json(response, 200, { sent: false, already: true });
           const lang = notice.language === 'en' ? 'en' : 'km';
+          // With the bot menu: today's refreshed figures and a Main Menu button. The message is sent without them
+          // if the figures cannot be read.
+          let extras = null;
+          try { extras = await bot.savedExtras(notice.recipient_telegram_id, lang); } catch { extras = null; }
+          const appButton = publicAppUrl ? [[{ text: openAppLabel(lang), web_app: { url: `${publicAppUrl.replace(/\/$/, '')}/?go=home` } }]] : [];
+          const rows = extras ? extras.rows : appButton;
           try {
-            await botApi('sendMessage', { chat_id: notice.recipient_telegram_id, text: savedText(notice.result, lang),
-              ...(publicAppUrl ? { reply_markup: { inline_keyboard: [[{ text: openAppLabel(lang), web_app: { url: `${publicAppUrl.replace(/\/$/, '')}/?go=home` } }]] } } : {}) });
+            await botApi('sendMessage', { chat_id: notice.recipient_telegram_id, text: savedText(notice.result, lang) + (extras?.text ?? ''),
+              ...(rows.length ? { reply_markup: { inline_keyboard: rows } } : {}) });
           } catch { throw error('Could not send to Telegram.', 502); }
           return json(response, 200, { sent: true });
         }
@@ -277,19 +284,22 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   // Capture to Entries needs the service role (bot-only capture_* functions and the private photo bucket)
   // plus Claude credentials (ANTHROPIC_API_KEY on Railway). The PDF gateway above keeps using the owner's JWT.
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  const captureFactory = postgresDocuments && token && serviceKey ? ({ api, appLink }) => createCapture({
-    api, appLink,
+  const captureFactory = postgresDocuments && token && serviceKey ? ({ api, appLink, menuButton }) => createCapture({
+    api, appLink, menuButton,
     store: createSupabaseCaptureStore({ url: process.env.SUPABASE_URL, serviceKey }),
     download: telegramPhotoDownloader(token, api),
     extract: createExtractor({ model: process.env.CAPTURE_MODEL || undefined, effort: process.env.CAPTURE_EFFORT || undefined }),
   }) : null;
-  const bot = createBot({ store, api: botApi, publicAppUrl, cloud: Boolean(postgresDocuments), createCapture: captureFactory });
+  // Main menu: read-only figures through the bot-only bot_menu function (same service role as capture).
+  const menuStore = postgresDocuments && token && serviceKey ? createSupabaseMenuStore({ url: process.env.SUPABASE_URL, serviceKey }) : null;
+  const bot = createBot({ store, api: botApi, publicAppUrl, cloud: Boolean(postgresDocuments), createCapture: captureFactory, menuStore });
   const captureNotice = createCaptureNotice({ url: process.env.SUPABASE_URL, anonKey: process.env.SUPABASE_ANON_KEY });
   const server = createApp({ store, bot, botToken: token, pilotInviteCode, miniAppOnly, publicAppUrl, postgresDocuments, botApi, captureNotice });
   server.listen(Number(process.env.PORT || 3001), process.env.HOST || '127.0.0.1', () => {
     console.log('Kamrai report server started.');
     if (!token) console.log('Telegram is not configured. Add TELEGRAM_BOT_TOKEN to .env and restart.');
     console.log(captureFactory ? 'Notebook capture is on.' : 'Notebook capture is off (needs Supabase cloud settings and SUPABASE_SERVICE_ROLE_KEY).');
+    console.log(menuStore ? 'Bot main menu is on.' : 'Bot main menu is off (needs Supabase cloud settings and SUPABASE_SERVICE_ROLE_KEY).');
     bot.start();
   });
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => {

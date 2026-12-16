@@ -117,45 +117,54 @@ const languageOf = (ctx, from) => ctx?.language === 'en' || ctx?.language === 'k
  * @param extract   createExtractor() result
  * @param download  (fileId) -> Uint8Array, in memory only
  * @param appLink   (go) -> Mini App URL, or null when no public app URL is set
+ * @param menuButton (lang) -> "Main Menu" inline button added under every final reply, or null (no bot menu)
  */
-export function createCapture({ api, store, extract, download, appLink }) {
+export function createCapture({ api, store, extract, download, appLink, menuButton = null }) {
   const running = new Set();          // chats with a page being read (one at a time per chat)
   const albums = new Map();           // media_group_id -> time first seen (answer an album once)
-  const button = (text, go) => appLink ? { reply_markup: { inline_keyboard: [[{ text, web_app: { url: appLink(go) } }]] } } : {};
-  const say = (chatId, text, extra = {}) => api('sendMessage', { chat_id: chatId, text, ...extra });
+  const languages = new Map();        // chat -> language the bot menu is in, while a page is read
+  const button = (text, go) => appLink ? [{ text, web_app: { url: appLink(go) } }] : null;
+  /** Sends a reply. Final replies (all but "reading…") get the Main Menu button when the bot has a menu. */
+  const say = (chatId, text, row = null, final = true, lang = languages.get(chatId) ?? 'km') => {
+    const rows = [row, final && menuButton ? [menuButton(lang)] : null].filter(Boolean);
+    return api('sendMessage', { chat_id: chatId, text, ...(rows.length ? { reply_markup: { inline_keyboard: rows } } : {}) });
+  };
 
-  /** True when the message is for Capture to Entries (a photo or an image file). `job` resolves when done. */
-  function handle(message) {
+  /** True when the message is for Capture to Entries (a photo or an image file). `job` resolves when done.
+   *  `hint` is the bot menu's language, used until the shop's own language is known. */
+  function handle(message, hint = null) {
     const chatId = message.chat.id;
     const photo = Array.isArray(message.photo) && message.photo.length ? message.photo : null;
     const imageFile = message.document && /^image\//.test(message.document.mime_type ?? '');
     if (!photo && !imageFile) return { handled: false };
-    const lang = languageOf(null, message.from);
+    const lang = hint === 'en' || hint === 'km' ? hint : languageOf(null, message.from);
     if (message.media_group_id) {
       const now = Date.now();
       for (const [id, at] of albums) if (now - at > 10 * 60000) albums.delete(id);
       if (albums.has(message.media_group_id)) return { handled: true, job: Promise.resolve() };
       albums.set(message.media_group_id, now);
-      return { handled: true, job: say(chatId, TEXT[lang].album) };
+      return { handled: true, job: say(chatId, TEXT[lang].album, null, true, lang) };
     }
-    if (imageFile) return { handled: true, job: say(chatId, TEXT[lang].document) };
-    if (running.has(chatId)) return { handled: true, job: say(chatId, TEXT[lang].busy) };
-    if (running.size >= MAX_JOBS) return { handled: true, job: say(chatId, TEXT[lang].crowded) };
+    if (imageFile) return { handled: true, job: say(chatId, TEXT[lang].document, null, true, lang) };
+    if (running.has(chatId)) return { handled: true, job: say(chatId, TEXT[lang].busy, null, true, lang) };
+    if (running.size >= MAX_JOBS) return { handled: true, job: say(chatId, TEXT[lang].crowded, null, true, lang) };
     running.add(chatId);
+    languages.set(chatId, lang);
     const job = read(message, photo.reduce((a, b) => (b.width * b.height > a.width * a.height ? b : a)))
       .catch(error => {
         // Database or Telegram trouble: tell the owner to resend (a stuck import can be retried after 5 minutes).
         console.error(`Notebook capture failed (${error.code || 'unavailable'}).`);
-        return say(chatId, TEXT[lang].failed).catch(() => {});
+        return say(chatId, TEXT[languages.get(chatId) ?? lang].failed).catch(() => {});
       })
-      .finally(() => running.delete(chatId));
+      .finally(() => { running.delete(chatId); languages.delete(chatId); });
     return { handled: true, job };
   }
 
   async function read(message, size) {
     const chatId = message.chat.id;
     const ctx = await store.context(message.from.id);
-    const lang = languageOf(ctx, message.from);
+    const lang = ctx?.language === 'en' || ctx?.language === 'km' ? ctx.language : languages.get(chatId) ?? languageOf(null, message.from);
+    languages.set(chatId, lang);
     const t = TEXT[lang];
     if (!ctx?.shop_id) return say(chatId, t.setup, button(t.open, 'home'));
     if (size.file_size > MAX_PHOTO_BYTES) return say(chatId, t.unreadable);
@@ -174,7 +183,7 @@ export function createCapture({ api, store, extract, download, appLink }) {
         return say(chatId, t.closed);
       }
       const importId = begun.import_id;
-      await say(chatId, t.reading);
+      await say(chatId, t.reading, null, false);
       // Private copy for the review screen. Reading continues without it if storage fails.
       try {
         const path = `${ctx.shop_id}/${importId}.jpg`;

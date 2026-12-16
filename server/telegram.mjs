@@ -2,12 +2,14 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { formatDailyReport, localClock, REPORT_TIME_ZONE } from './report.mjs';
 import { invoiceDocument, reportDocument } from '../src/utils/documents.ts';
 import { renderPdf } from './pdf.mjs';
+import { createMenu, menuButton } from './bot-menu.mjs';
 
 export class TelegramError extends Error {
-  constructor(code, retryAfter = 0) {
+  constructor(code, retryAfter = 0, notModified = false) {
     super(`Telegram request failed (${code}).`);
     this.code = code;
     this.retryAfter = retryAfter;
+    this.notModified = notModified;   // editMessageText with the same text and buttons: nothing to do
     this.status = 502;
   }
 }
@@ -37,7 +39,8 @@ export function telegramApi(token, fetchImpl = fetch) {
       // Never propagate fetch errors or URLs: Telegram URLs contain the bot token.
       throw new TelegramError('network');
     }
-    if (!result.ok) throw new TelegramError(result.error_code || 'invalid_response', result.parameters?.retry_after);
+    if (!result.ok) throw new TelegramError(result.error_code || 'invalid_response', result.parameters?.retry_after,
+      /message is not modified/i.test(String(result.description ?? '')));
     return result.result;
   };
 }
@@ -55,7 +58,7 @@ const CLOUD_HELP = 'សូមស្វាគមន៍មកកាន់ កម�
 const CAPTURE_HELP = '\nផ្ញើរូបថតទំព័រសៀវភៅកត់ត្រាមួយ ដើម្បីបញ្ចូលការលក់ និងការចំណាយ។ អ្នកនឹងពិនិត្យមុនពេលរក្សាទុក។';
 
 export function createBot({ store, api, now = () => new Date(), timeZone = REPORT_TIME_ZONE, publicAppUrl = '', cloud = false,
-  createCapture = null }) {
+  createCapture = null, menuStore = null }) {
   let stopping = false;
   let schedulerRunning = false;
   let pollingTask;
@@ -71,7 +74,11 @@ export function createBot({ store, api, now = () => new Date(), timeZone = REPOR
   const cloudReply = (chatId, go, text) => api('sendMessage', { chat_id: chatId, text,
     ...(publicAppUrl ? { reply_markup: { inline_keyboard: [[{ text: 'បើក កម្រៃ', web_app: { url: appLink(go) } }]] } } : {}) });
   // Capture to Entries (cloud shops only): notebook photos are read in the background, one per chat.
-  const capture = cloud && api && createCapture ? createCapture({ api, appLink: publicAppUrl ? appLink : null }) : null;
+  const hasMenu = Boolean(cloud && api && menuStore);
+  const capture = cloud && api && createCapture
+    ? createCapture({ api, appLink: publicAppUrl ? appLink : null, menuButton: hasMenu ? menuButton : null }) : null;
+  // Main menu (cloud shops): today's figures and inline navigation, read through the bot-only bot_menu function.
+  const menu = hasMenu ? createMenu({ api, store: menuStore, appLink: publicAppUrl ? appLink : null, capture }) : null;
 
   async function connectOwner(shop) {
     if (!shop.owner_id) throw Object.assign(new Error('Sign in with Telegram first.'), { status: 401 });
@@ -120,15 +127,29 @@ export function createBot({ store, api, now = () => new Date(), timeZone = REPOR
   }
 
   async function handleUpdate(update) {
+    if (update.callback_query) {
+      if (menu) await menu.callback(update.callback_query);
+      else await api('answerCallbackQuery', { callback_query_id: update.callback_query.id }).catch(() => {});
+      return;
+    }
     const message = update.message;
     if (!message || message.chat?.type !== 'private') return;
     if (!message.text) {
-      // Not awaited: reading a page takes up to a minute and must not hold up other chats.
-      if (capture && message.from) capture.handle(message);
+      // With the menu, a photo is read after "📸 Capture" or "Read this page". The reading itself is never
+      // awaited: it takes up to a minute and must not hold up other chats.
+      if (menu && message.from && !store.forChat(message.chat.id).length) await menu.photo(message);
+      else if (capture && message.from) capture.handle(message).job?.catch?.(() => {});
       return;
     }
     const [command, token] = message.text.trim().split(/\s+/);
     const cmd = command.split('@')[0].toLowerCase();
+    // Cloud owners: /start, /menu, /help and plain text open the main menu. Chats linked to a legacy shop and
+    // /start with a pairing code keep the commands below.
+    if (menu && message.from && !store.forChat(message.chat.id).length
+      && ((cmd === '/start' && !token) || cmd === '/menu' || cmd === '/help' || !cmd.startsWith('/'))) {
+      await menu.command(message);
+      return;
+    }
     // A chat with a linked legacy shop keeps the legacy commands below.
     const opensOrPairs = cmd === '/app' || (cmd === '/start' && (token || publicAppUrl));
     if (cloud && !opensOrPairs && !store.forChat(message.chat.id).length) {
@@ -200,6 +221,7 @@ export function createBot({ store, api, now = () => new Date(), timeZone = REPOR
           store.bindBot(me.id);
           username = me.username;
           await api('setMyCommands', { commands: cloud ? [
+            ...(menu ? [{ command: 'menu', description: 'ម៉ឺនុយដើម / Main menu' }] : []),
             ...(publicAppUrl ? [{ command: 'app', description: 'បើក កម្រៃ Mini App' }] : []),
             { command: 'help', description: 'ជំនួយ' },
           ] : [
@@ -215,7 +237,7 @@ export function createBot({ store, api, now = () => new Date(), timeZone = REPOR
           issue = null;
           console.log(`Telegram bot @${username} is ready.`);
         }
-        const updates = await api('getUpdates', { offset: store.offset(), timeout: 25, allowed_updates: ['message'] });
+        const updates = await api('getUpdates', { offset: store.offset(), timeout: 25, allowed_updates: menu ? ['message', 'callback_query'] : ['message'] });
         issue = null;
         for (const update of updates) {
           try { await handleUpdate(update); }
@@ -237,6 +259,8 @@ export function createBot({ store, api, now = () => new Date(), timeZone = REPOR
   return {
     status: () => ({ configured: Boolean(api), ready: Boolean(username) && !issue, botUsername: username, issue, timeZone }),
     handleUpdate, sendReport, sendInvoice, connectOwner, tick,
+    /** Snapshot line and Main Menu button for the notebook "saved" message; null without the menu. */
+    savedExtras: (telegramId, lang) => menu ? menu.savedExtras(telegramId, lang) : Promise.resolve(null),
     start() {
       if (!api) return;
       pollingTask = poll();
