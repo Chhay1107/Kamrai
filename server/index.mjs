@@ -57,6 +57,8 @@ export function createApp({ store, bot, now = () => new Date(), distDir = resolv
         if (!download || download.expires < Date.now()) throw error('Download expired. Create the PDF again.', 404);
         response.writeHead(200, { 'Content-Type': 'application/pdf', 'Cache-Control': 'no-store',
           'Content-Disposition': `attachment; filename="${download.filename}"`, 'Referrer-Policy': 'no-referrer',
+          // Telegram Web's downloadFile fetches the file from web.telegram.org (Mini Apps docs, DownloadFileParams).
+          'Access-Control-Allow-Origin': 'https://web.telegram.org',
           'X-Content-Type-Options': 'nosniff', 'Content-Length': download.buffer.length });
         return response.end(request.method === 'HEAD' ? undefined : download.buffer);
       }
