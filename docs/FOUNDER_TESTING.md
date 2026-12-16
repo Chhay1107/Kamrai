@@ -53,6 +53,29 @@ Run these after the branch is deployed to staging. Each one fixes a defect found
 | R-9 | Leave Kamrai open (minimised) across midnight Phnom Penh time, then return to it | Reports' PDF panel shows the new date | It still shows yesterday |
 | R-10 | Choose report hour 18 in onboarding (test account), then open Settings → Telegram | **18:00** shows selected | No hour selected |
 
+## Notebook capture checks (2026-12-16, branch `feat/capture-to-entries`)
+
+Staging deployment `6b969c60` (commit `95df6c9`). **C-3 onward need `ANTHROPIC_API_KEY` on Railway staging and API
+credits**; until then a photo gets "Reading notebook photos is not available right now" (that is C-2).
+Use the staging bot with your owner test shop. Before C-3, note Home's **Today** sales and expenses.
+
+| # | Do this on the phone | Pass | Fail |
+|---|---|---|---|
+| C-1 | Send `/help` | The help text mentions sending a photo of a notebook page | No mention |
+| C-2 | (Before the API key is set) send any notebook photo | "Not available right now"; nothing else happens | Crash, silence, or entries appear |
+| C-3 | Send one clear photo of a notebook page **written in your shop's currency, dated today** | "Reading your page…", then within about a minute a summary (counts, totals) with **Review entries** | No reply after 2 minutes, or a summary of things not on the page |
+| C-4 | Tap **Review entries** | The review screen opens with the photo, each row, and "Check" marks on unsure rows; **Save X entries** is disabled until they are checked | Screen fails to open, another shop's page, or Save enabled with unchecked rows |
+| C-5 | Tap the photo | It opens large and can be zoomed | Photo missing or broken |
+| C-6 | Correct one row (price or name), confirm each "Check" row, delete one row, add one missing expense | Totals update after each change; Save shows the new count | Totals wrong or the count does not change |
+| C-7 | Tap **Save X entries**, then confirm | "X entries saved" with counts and totals; a Telegram message "Saved X entries…" with **Open Kamrai** arrives | Error, double counts, or no Telegram message |
+| C-8 | Tap **Go to Home** | Today's sales and expenses rose by exactly the saved totals; the sales appear under Recent sales | Figures unchanged or different |
+| C-9 | Open Products: the stock of any matched product | Unchanged (imports never change stock) | Stock went down |
+| C-10 | Send the **same photo** again | "This page is already saved. It will not be added twice." | It is read again or entries double |
+| C-11 | Open the old **Review entries** button from C-3 again | The saved view is shown; nothing can be saved twice | Review screen with a Save button |
+| C-12 | Send a very blurry photo, then a photo of a blank page | "Too hard to read" with how to retake; then "No sales or expenses found" | Entries invented from either photo |
+| C-13 | Send two photos at once (album) | One reply: "one page at a time"; nothing read | Both read, or several replies |
+| C-14 | Send a page with a riel row (dollar shop) and open it | That row is marked Incomplete: "This shop records in dollars…" | It saves in riel |
+
 ## Native Khmer review
 
 Give [KHMER_REVIEW.md](KHMER_REVIEW.md) to a native Khmer retailer/reviewer. Review the exact on-screen wording and generated digest samples; supply corrections by source key. No native approval has been received. The samples are generated locally and are not live Telegram messages.
@@ -67,6 +90,7 @@ Offline: count before / queued / after reconnect / after reopen:
 PDF and customization results:
 Light/dark, keyboard or Back problems:
 Khmer reviewer / approved keys / exact corrections:
+C-1–C-14: PASS / FAIL / BLOCKED / NOT RUN (each), with screenshots of any FAIL:
 ```
 
 Omit tokens, Telegram sign-in codes and real merchant information. Final pilot GO requires the failed/blocked gates to clear; an unperformed test remains unperformed.

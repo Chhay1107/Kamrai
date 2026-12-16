@@ -2,7 +2,26 @@
 
 Isolated Telegram Mini App staging for the founder. **Not a merchant pilot.** No production service, bot, database or Supabase project is changed.
 
-## Current staging (redeployed 2026-12-16 from branch `fix/mvp-audit-repairs` `8ef6f38`, founder-approved)
+## Current staging (redeployed 2026-12-16 from branch `feat/capture-to-entries` `95df6c9`, founder-approved)
+
+Notebook capture (photo -> reviewed sales/expenses) on top of the audit repairs. See [CAPTURE_TO_ENTRIES.md](CAPTURE_TO_ENTRIES.md).
+- **Backup before migration:** `kamrai-staging-public-20261216T035031Z.dump` in `~/kamrai-staging-backups`; restore OK,
+  110 reconciliation lines identical (30 auth users; the only extra line in the restore is the new empty `capture_imports`).
+- **Migration** `20260101000016_capture_imports.sql` applied with `psql -1` through the session pooler. RLS on every public
+  table; bucket `capture-photos` private (10 MB); bot-only functions executable by `service_role` only; 30 shops unchanged;
+  PostgREST schema reloaded.
+- **Railway variable** `SUPABASE_SERVICE_ROLE_KEY` set from `.env.staging` (staging `service_role`, bot-side capture only).
+  `ANTHROPIC_API_KEY` **not set yet** (founder: API credits + key), so photos get "not available right now".
+- **Railway** `kamrai-staging` deployment `6b969c60…` SUCCESS, from a clean worktree of `95df6c9`; log "Notebook capture is on.";
+  production deployment unchanged (`8358eb4f…`, 2026-12-11).
+- **Checks:** health 200, page `no-cache`, bundle has the staging ref and no `zdge`, `service_role` or `sk-ant`;
+  `POST /api/capture/<id>/notify` answers 401 without a session and with a forged one. `staging-hosted-verify.mjs` **33/33**.
+- **Deploy note:** run `railway up <worktree> --path-as-root …` **from the repo folder**. Run inside an unlinked folder,
+  the CLI created a new empty project (`merry-enchantment`) and deployed there; that deployment was taken down at once
+  (no variables, no domain). The empty project is still listed in Railway.
+- **Next:** phone checks C-1 to C-14 in [FOUNDER_TESTING.md](FOUNDER_TESTING.md) (C-3 onward after the API key).
+
+## Previous staging (redeployed 2026-12-16 from branch `fix/mvp-audit-repairs` `8ef6f38`, founder-approved)
 
 The 2026-12-16 audit repairs on top of `main` (old 4-tab UI on cloud data): bot commands for cloud owners open the app,
 `/stop` no longer claims to stop reports, Void only for today's sales, no staff invite, Telegram Web PDF download header,

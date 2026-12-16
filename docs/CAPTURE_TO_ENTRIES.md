@@ -105,4 +105,5 @@ Optional: `CAPTURE_MODEL`, `CAPTURE_EFFORT`.
 - [x] Step 5: success screen, saved message (`server/capture-notice.mjs`, `POST /api/capture/:id/notify`),
   shop-currency rule; 4 server tests, 4 e2e tests (incl. Home figures and recent sales after saving)
 - [x] Step 6a: error states reviewed; review screen handles refused rows, stale pages, discard errors (6 e2e tests)
-- [ ] Step 6b: staging deploy (approval), Telegram verification, accuracy report
+- [x] Step 6b: staging backup, migration 0016, service key, deploy `6b969c60` (see STAGING.md)
+- [ ] Step 6c: API key + credits, phone checks C-1..C-14 (FOUNDER_TESTING.md), accuracy report on 5–10 pages
