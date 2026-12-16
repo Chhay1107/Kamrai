@@ -36,6 +36,23 @@ P6/P11 also have locally tested fixes awaiting staging release; obtain the updat
 
 Do not clear or delete test data to “fix” a mismatch. Record the sale/time and stop the affected workflow.
 
+## Repair checks (2026-12-16, branch `fix/mvp-audit-repairs`)
+
+Run these after the branch is deployed to staging. Each one fixes a defect found in the 2026-12-16 audit.
+
+| # | Do this on the phone | Pass | Fail |
+|---|---|---|---|
+| R-1 | In the bot chat, open the **/** command menu | Only **/app** and **/help** are listed | /profit, /daily, /weekly, /invoice or /stop still listed (the server did not restart with Supabase set) |
+| R-2 | Type `/profit`, `/daily`, `/weekly`, `/invoice 1`, `/stop`, `/help`, one at a time | Each reply has a **បើក កម្រៃ** button; it opens Home, Reports, Reports, Sales history, Telegram settings and Home | Any reply asks you to "connect your shop", or `/stop` says reports were stopped |
+| R-3 | Open a sale from an earlier day in Sales history | No **Void** button | Void shown (or it fails with a generic error) |
+| R-4 | Open one of today's sales, tap **Void**, confirm | Sale shows as voided; totals drop | Error, or the sale stays completed |
+| R-5 | Finish onboarding with a new test account | Done screen has no **Invite staff** button | Invite button shown |
+| R-6 | Airplane mode, sell one item, open it from Sales history | Invoice **Download PDF** is greyed out with "waiting to sync" | Button active, or tapping shows "PDF failed" |
+| R-7 | Turn airplane mode off, wait for "All queued entries synced", tap Download PDF | The PDF downloads | Button stays grey, or download fails |
+| R-8 | Telegram Desktop or web.telegram.org: download an invoice PDF | The file downloads | Nothing happens, or an error appears |
+| R-9 | Leave Kamrai open (minimised) across midnight Phnom Penh time, then return to it | Reports' PDF panel shows the new date | It still shows yesterday |
+| R-10 | Choose report hour 18 in onboarding (test account), then open Settings → Telegram | **18:00** shows selected | No hour selected |
+
 ## Native Khmer review
 
 Give [KHMER_REVIEW.md](KHMER_REVIEW.md) to a native Khmer retailer/reviewer. Review the exact on-screen wording and generated digest samples; supply corrections by source key. No native approval has been received. The samples are generated locally and are not live Telegram messages.

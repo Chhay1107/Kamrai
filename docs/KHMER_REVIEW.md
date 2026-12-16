@@ -127,6 +127,17 @@ Other actionable lines (actual formatter):
 
 Button: **បើក កម្រៃ**. Also approve the on-screen PDF/receipt labels and consent flow during the founder session. Sources: `src/i18n/connected.ts`, `src/i18n/profitExperience.ts`, `supabase/functions/_shared/report.ts`; surrounding checkout text is in `src/i18n/translations.ts`.
 
+## Bot replies for cloud owners (added 2026-12-16, unreviewed)
+
+Source: `server/telegram.mjs` (`CLOUD_REPLIES`, `CLOUD_HELP`). Each reply comes with the button **បើក កម្រៃ**.
+- `/profit`: ចំណេញថ្ងៃនេះ មាននៅទំព័រដើមក្នុង កម្រៃ។
+- `/daily`, `/weekly`: របាយការណ៍ PDF ប្រចាំថ្ងៃ និងប្រចាំសប្តាហ៍ មាននៅទំព័ររបាយការណ៍ក្នុង កម្រៃ។ របាយការណ៍ប្រចាំថ្ងៃក៏ផ្ញើមកទីនេះដោយស្វ័យប្រវត្តិ តាមម៉ោងដែលអ្នកបានជ្រើស។
+- `/invoice`: វិក្កយបត្រ PDF មាននៅក្នុងប្រវត្តិការលក់ក្នុង កម្រៃ៖ ចុចលើការលក់ ហើយទាញយក PDF។
+- `/stop`: ដើម្បីបញ្ឈប់របាយការណ៍ប្រចាំថ្ងៃ សូមបើក កម្រៃ → របាយការណ៍ Telegram ហើយបិទ «ផ្ញើរបាយការណ៍ប្រចាំថ្ងៃ»។
+- `/help` and any other text: សូមស្វាគមន៍មកកាន់ កម្រៃ។ ចុច «បើក កម្រៃ» ដើម្បីលក់ មើលចំណេញ និងទាញយករបាយការណ៍។ របាយការណ៍ប្រចាំថ្ងៃផ្ញើមកទីនេះដោយស្វ័យប្រវត្តិ តាមម៉ោងដែលអ្នកបានជ្រើស។
+
+New app messages (`src/i18n/profitExperience.ts`): `voidSameDay` អាចលុបចោលបានតែការលក់ថ្ងៃនេះប៉ុណ្ណោះ។ · `saleNotSynced` ការលក់នេះកំពុងរង់ចាំផ្ញើ។ សូមសាកម្ដងទៀត បន្ទាប់ពីរក្សាទុករួច។
+
 ## Approval record
 
 - Reviewer name and role: ___
