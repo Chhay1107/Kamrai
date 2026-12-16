@@ -8,7 +8,9 @@ export const FONT = "'Kamrai Document','Inter',system-ui,sans-serif";   // embed
 const BTN = 'w-full min-h-[48px] rounded-xl px-4 font-semibold text-[16px] leading-[1.6] active:opacity-80 disabled:opacity-50';
 const PRIMARY = `${BTN} bg-[var(--tg-theme-button-color,#3B7CB9)] text-[var(--tg-theme-button-text-color,#fff)]`;
 const SECONDARY = `${BTN} bg-transparent text-[var(--tg-theme-link-color,#3B7CB9)] border border-[var(--tg-theme-hint-color,#94a3b8)]/40`;
-const INPUT = 'w-full min-h-[48px] rounded-xl px-3 text-[16px] leading-[1.6] bg-[var(--tg-theme-secondary-bg-color,#f1f5f9)] text-[var(--tg-theme-text-color,#0f172a)] border border-transparent focus:border-[var(--tg-theme-button-color,#3B7CB9)] outline-none';
+const INPUT_BOX = 'min-h-[48px] rounded-xl px-3 text-[16px] leading-[1.6] bg-[var(--tg-theme-secondary-bg-color,#f1f5f9)] text-[var(--tg-theme-text-color,#0f172a)] border border-transparent focus:border-[var(--tg-theme-button-color,#3B7CB9)] outline-none';
+// Width is set apart: an item row sizes its name and price boxes itself, and `w-full` would override `w-[96px]`.
+const INPUT = `w-full ${INPUT_BOX}`;
 
 export type T = ReturnType<typeof textFor>;
 export const tr = (lang: Lang) => textFor(lang);
@@ -150,9 +152,9 @@ export function Items(p: {
         return (
           <li key={r.id} className="space-y-1">
             <div className="flex gap-2 items-start">
-              <input aria-label={`${t.itemName} ${i + 1}`} className={`${INPUT} flex-1 min-w-0`} value={r.name} maxLength={80}
+              <input aria-label={`${t.itemName} ${i + 1}`} className={`${INPUT_BOX} flex-1 min-w-0`} value={r.name} maxLength={80}
                 onChange={(e) => p.onChange(r.id, { name: e.target.value })} />
-              <input aria-label={`${t.itemPrice} ${i + 1}`} className={`${INPUT} w-[96px] text-right`} inputMode="decimal" value={r.price}
+              <input aria-label={`${t.itemPrice} ${i + 1}`} className={`${INPUT_BOX} w-[96px] shrink-0 text-right`} inputMode="decimal" value={r.price}
                 aria-invalid={bad} onChange={(e) => p.onChange(r.id, { price: e.target.value })} />
               <button type="button" aria-label={`${t.deleteItem} ${i + 1}`} onClick={() => p.onDelete(r.id)}
                 className="min-w-[48px] min-h-[48px] rounded-xl border border-[var(--tg-theme-hint-color,#94a3b8)]/40 text-[20px]">✕</button>

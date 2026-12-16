@@ -43,12 +43,13 @@ for (const lang of ['en', 'km'] as const) {
   test(`full onboarding flow in ${lang === 'en' ? 'English' : 'Khmer'}`, async ({ page }) => {
     const T = onboardingText[lang];
     const b = await setup(page, lang);
-    await page.goto('/');
+    await page.goto('/?go=home');   // the bot menu's "Open Kamrai" button opens this link
 
     // 1 welcome
     await expect(page.getByRole('heading', { name: T.welcomeTitle })).toBeVisible();
     await expect(page.getByText(stepLabel(lang, 1), { exact: true })).toBeVisible();
     await checkLayout(page, 'welcome');
+    expect(await page.evaluate(() => [(window as any).__ready > 0, (window as any).__expand > 0]), 'ready() and expand() during onboarding').toEqual([true, true]);
     await tap(page, T.start);
 
     // 2 consent: nothing exists before Agree
@@ -67,7 +68,10 @@ for (const lang of ['en', 'km'] as const) {
     await expect(main(page)).toBeDisabled();
     await page.getByLabel(T.shopNameLabel).fill('Dara Mart');
     await expect(main(page)).toBeDisabled();
+    // a disabled MainButton is greyed out (some Telegram apps would keep it blue and ignore the tap)
+    await expect(main(page)).toHaveAttribute('data-color', '#E2E8F0');
     await page.getByRole('radio', { name: T.typeDrinksFood }).click();
+    await expect(main(page)).toHaveAttribute('data-color', '#3B7CB9');
     await checkLayout(page, 'shop');
     await tap(page, T.next);
 
@@ -81,6 +85,15 @@ for (const lang of ['en', 'km'] as const) {
     await page.getByLabel(`${T.deleteItem} 8`, { exact: true }).click();
     await expect(names).toHaveCount(7);
     await checkLayout(page, 'items');
+    // the item name gets the room in its row; the price box stays narrow (both at 390px and at 360px)
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 844 });
+      const nameBox = (await page.getByLabel(`${T.itemName} 1`, { exact: true }).boundingBox())!;
+      const priceBox = (await page.getByLabel(`${T.itemPrice} 1`, { exact: true }).boundingBox())!;
+      expect(nameBox.width, `item name width at ${width}px`).toBeGreaterThan(150);
+      expect(priceBox.width, `item price width at ${width}px`).toBeLessThanOrEqual(96);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
     await tap(page, T.next);
 
     // 5 practice sale
@@ -113,6 +126,7 @@ for (const lang of ['en', 'km'] as const) {
     await tap(page, T.openSell);
 
     // the Mini App opens on the Sell screen with the new items
+    await expect(page.getByPlaceholder(lang === 'km' ? 'ស្វែងរកទំនិញ...' : 'Search products...'), '"Start selling" opens Sell').toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(drinks[1][lang]).first()).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText('$3.00').first()).toBeVisible();
 
@@ -162,6 +176,62 @@ test('closing at step 4 and reopening returns to step 4 with the typed items', a
   await expect(page.getByRole('heading', { name: T.shopTitle })).toBeVisible();
   await expect(page.getByLabel(T.shopNameLabel)).toHaveValue('Sokha Mart');
   await expect(page.locator(BACK)).toBeHidden();
+});
+
+test('closing before the shop is saved keeps the chosen language and what was typed', async ({ page }) => {
+  const K = onboardingText.km;
+  const b = await setup(page, 'en');                                   // Telegram itself is in English
+  await page.goto('/');
+  await page.getByRole('button', { name: onboardingText.en.langKm }).click();
+  await tap(page, K.start); await tap(page, K.agree);
+  await page.getByLabel(K.shopNameLabel).fill('ហាងសុខា');
+  await page.getByRole('radio', { name: K.typeGeneral }).click();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: K.shopTitle })).toBeVisible();
+  await expect(page.getByLabel(K.shopNameLabel)).toHaveValue('ហាងសុខា');
+  await tap(page, K.next);
+  await expect(page.getByRole('heading', { name: K.itemsTitle })).toBeVisible();
+  expect(b.state.shops[0]).toMatchObject({ name: 'ហាងសុខា', type: 'general', language: 'km' });
+});
+
+test('a double tap on Pay makes one practice sale', async ({ page }) => {
+  const T = onboardingText.en;
+  const b = await setup(page, 'en');
+  await page.goto('/');
+  await tap(page, T.start); await tap(page, T.agree);
+  await page.getByLabel(T.shopNameLabel).fill('Twice Shop');
+  await page.getByRole('radio', { name: T.typeDrinksFood }).click();
+  await tap(page, T.next); await tap(page, T.next);
+  await page.getByRole('button', { name: new RegExp(drinks[0].en) }).first().click();
+  await expect(main(page)).toHaveText(T.practicePay);
+  await main(page).evaluate((el: HTMLButtonElement) => { el.click(); el.click(); });   // two taps before the screen updates
+  await expect(page.getByRole('heading', { name: T.practiceDoneTitle })).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(b.state.calls.filter((c) => c === 'create_sale').length).toBeGreaterThanOrEqual(1);
+  expect(b.state.sales).toHaveLength(1);
+});
+
+test('a returning owner who finished goes straight to the shop, with no new onboarding_started', async ({ page }) => {
+  const T = onboardingText.en;
+  const b = await setup(page, 'en');
+  await page.goto('/?go=home');
+  await tap(page, T.start); await tap(page, T.agree);
+  await page.getByLabel(T.shopNameLabel).fill('Back Again');
+  await page.getByRole('radio', { name: T.typeDrinksFood }).click();
+  await tap(page, T.next); await tap(page, T.next);
+  await page.getByRole('button', { name: T.skip }).click();
+  await tap(page, T.next);
+  await tap(page, T.openSell);
+  await expect(page.getByPlaceholder('Search products...')).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => b.state.events.filter((e) => e.name === 'onboarding_started').length).toBe(1);
+
+  await page.reload();                                                  // reopen from the bot
+  await expect(page.getByText(drinks[0].en).first().or(page.getByText('Today', { exact: true }).first())).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('heading', { name: T.welcomeTitle })).toHaveCount(0);
+  await expect(page.locator(MAIN)).toBeHidden();
+  await page.waitForTimeout(500);
+  expect(b.state.events.filter((e) => e.name === 'onboarding_started')).toHaveLength(1);
+  expect(b.state.shops).toHaveLength(1);
 });
 
 test('Not now keeps nothing', async ({ page }) => {

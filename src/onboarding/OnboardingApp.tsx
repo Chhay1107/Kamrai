@@ -13,7 +13,8 @@ interface Props { cfg: SupabaseConfig; initData: string; onFinished: (openSell?:
 
 type Template = { key: string; en: string; km: string; price: Record<Currency, number>; visual: string };
 const TEMPLATES = templates as unknown as Record<ShopType, Template[]>;
-const DRAFT_KEY = 'kamrai_onboarding_draft_v1';
+// one draft per Telegram account, so two owners sharing a phone never see each other's shop
+const draftKey = () => `kamrai_onboarding_draft_v1:${webApp()?.initDataUnsafe.user?.id ?? ''}`;
 const STARTED_KEY = 'kamrai_onboarding_started';
 const BOT = (import.meta.env.VITE_TELEGRAM_BOT_USERNAME as string | undefined) || 'kamrAibot';
 // Owner-only pilot: a staff member who joins cannot open the shop yet (the app requires the owner role), and
@@ -24,7 +25,7 @@ const uuid = () => crypto.randomUUID();
 interface Draft { lang?: Lang; name: string; type: ShopType | null; currency: Currency; rows: ItemRow[]; rowsKey: string; hour: number }
 const emptyDraft = (): Draft => ({ name: '', type: null, currency: 'USD', rows: [], rowsKey: '', hour: 21 });
 function loadDraft(): Draft {
-  try { return { ...emptyDraft(), ...JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}') }; } catch { return emptyDraft(); }
+  try { return { ...emptyDraft(), ...JSON.parse(localStorage.getItem(draftKey()) || '{}') }; } catch { return emptyDraft(); }
 }
 
 export function templateRows(type: ShopType, currency: Currency, lang: Lang): ItemRow[] {
@@ -39,7 +40,7 @@ export default function OnboardingApp({ cfg, initData, onFinished, fetchImpl, cl
   const client: Client = useMemo(() => providedClient ?? createClient(cfg, initData, fetchImpl), [providedClient, cfg.url, cfg.anonKey, initData, fetchImpl]);
   const events = useMemo(() => createEventLog(), []);
   const staffToken = useMemo(() => STAFF_PARAM.exec(startParam())?.[1] ?? null, []);
-  const draft0 = useMemo(() => providedClient ? emptyDraft() : loadDraft(), [providedClient]);
+  const draft0 = useMemo(loadDraft, []);
 
   const [phase, setPhase] = useState<'boot' | 'run' | 'declined' | 'fatal'>('boot');
   const [flow, setFlow] = useState<Flow>(staffToken ? 'staff' : 'owner');
@@ -61,12 +62,12 @@ export default function OnboardingApp({ cfg, initData, onFinished, fetchImpl, cl
   const t = textFor(lang);
   const booted = useRef(false);
   const consented = useRef(false);
+  const practiceSaleId = useRef<string | null>(null);   // one id per practice cart: a double tap or a retry cannot add a second sale
 
   // what the owner typed survives a closed app or a lost connection
   useEffect(() => {
-    if (providedClient) return;
-    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ lang, name, type, currency, rows, rowsKey, hour })); } catch { /* storage full or blocked */ }
-  }, [lang, name, type, currency, rows, rowsKey, hour, providedClient]);
+    try { localStorage.setItem(draftKey(), JSON.stringify({ lang, name, type, currency, rows, rowsKey, hour })); } catch { /* storage full or blocked */ }
+  }, [lang, name, type, currency, rows, rowsKey, hour]);
 
   const check = useMemo(() => checkItems(rows, currency), [rows, currency]);
   const [showBad, setShowBad] = useState(false);
@@ -89,7 +90,7 @@ export default function OnboardingApp({ cfg, initData, onFinished, fetchImpl, cl
 
   const finish = useCallback(() => {
     // Business records already exist in Postgres; do not copy them into the legacy store.
-    localStorage.removeItem(DRAFT_KEY);
+    localStorage.removeItem(draftKey());
     localStorage.removeItem(STARTED_KEY);
     localStorage.removeItem('kamrai_onboarding_handoff');
     haptic('success');
@@ -100,10 +101,14 @@ export default function OnboardingApp({ cfg, initData, onFinished, fetchImpl, cl
   const boot = useCallback(async () => {
     setPhase('boot'); setError(null);
     try {
-      if (!localStorage.getItem(STARTED_KEY)) localStorage.setItem(STARTED_KEY, String(Date.now()));
-      events.log('onboarding_started');
+      // only when onboarding is actually shown: an owner who finished it opens the shop without a new 'started'
+      const started = () => {
+        if (!localStorage.getItem(STARTED_KEY)) localStorage.setItem(STARTED_KEY, String(Date.now()));
+        events.log('onboarding_started');
+      };
       const auth = await client.login();
       if (auth.kind === 'consent_required') {
+        started();
         if (!draft0.lang) setLang(auth.language);
         setStep('welcome'); setPhase('run'); return;
       }
@@ -112,7 +117,8 @@ export default function OnboardingApp({ cfg, initData, onFinished, fetchImpl, cl
       const prog: Progress | null = await client.getProgress();
       const s = resume({ consented: Boolean(prog?.consented), flow: staffToken ? 'staff' : (prog?.flow ?? 'owner'),
         step: prog?.step ?? null, shopCompleted: Boolean(prog?.shop?.completed) && !staffToken });
-      if (prog?.shop?.completed && !staffToken) { onFinished(); return; }
+      if (prog?.shop?.completed && !staffToken) { localStorage.removeItem(draftKey()); onFinished(); return; }
+      started();
       if (prog?.consented) {
         const d = prog.data as Partial<Draft>;
         const sh = prog.shop;
@@ -126,6 +132,8 @@ export default function OnboardingApp({ cfg, initData, onFinished, fetchImpl, cl
     }
   }, [client, events, draft0.lang, staffToken, onFinished]);
 
+  // tell Telegram the app is ready and open it full height (otherwise onboarding sits in a half-height sheet that a swipe closes)
+  useEffect(() => { const app = webApp(); app?.ready(); app?.expand(); }, []);
   useEffect(() => { if (booted.current) return; booted.current = true; void boot(); }, [boot]);
 
   useEffect(() => { if (phase === 'run') events.log('screen_shown', { step }, shopId ?? undefined); }, [phase, step, shopId, events]);
@@ -185,7 +193,7 @@ export default function OnboardingApp({ cfg, initData, onFinished, fetchImpl, cl
   const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
 
   const payPractice = () => run(async () => {
-    const saleId = practice?.saleId ?? uuid();
+    const saleId = practice?.saleId ?? (practiceSaleId.current ??= uuid());
     const lines = Object.entries(cart).filter(([, q]) => q > 0).map(([itemId, qty]) => ({ itemId, qty }));
     await client.practiceSale(saleId, shopId!, currency, lines);
     setPractice({ saleId, total: cartTotal, count: cartCount });

@@ -39,6 +39,11 @@ export function usePrimaryButton(p: Primary | null): boolean {
     if (!active) { mb.hide(); return; }
     mb.setText(text!);
     if (enabled && !busy) mb.enable(); else mb.disable();
+    // Some Telegram apps keep a disabled MainButton blue, so a tap on it looks ignored: grey it out while it cannot be used.
+    const theme = webApp()?.themeParams ?? {};
+    mb.setParams?.(enabled || busy
+      ? { color: theme.button_color ?? '#3B7CB9', text_color: theme.button_text_color ?? '#ffffff' }
+      : { color: theme.secondary_bg_color ?? '#E2E8F0', text_color: theme.hint_color ?? '#64748B' });
     if (busy) mb.showProgress(false); else mb.hideProgress();
     mb.show();
   }, [mb, active, text, enabled, busy]);

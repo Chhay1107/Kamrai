@@ -330,6 +330,7 @@ export async function installTelegram(page: Page, o: { lang: 'km' | 'en'; startP
           setText: (t: string) => { get().textContent = t; }, show: () => { get().style.display = 'block'; }, hide: () => { get().style.display = 'none'; },
           enable: () => { get().disabled = false; }, disable: () => { get().disabled = true; },
           showProgress: () => { get().dataset.progress = '1'; }, hideProgress: () => { delete get().dataset.progress; },
+          setParams: (p: { color?: string }) => { if (p.color) get().dataset.color = p.color; },
           onClick: (cb: () => void) => { hs.push(cb); get(); }, offClick: (cb: () => void) => { const i = hs.indexOf(cb); if (i >= 0) hs.splice(i, 1); },
         },
       };
@@ -342,7 +343,7 @@ export async function installTelegram(page: Page, o: { lang: 'km' | 'en'; startP
       initData: 'mock-init-data', version: '8.0',
       initDataUnsafe: { user: { language_code: opt.lang, allows_write_to_pm: true }, start_param: opt.startParam },
       themeParams: {}, colorScheme: 'light',
-      ready() {}, expand() {}, setHeaderColor() {}, setBackgroundColor() {}, enableClosingConfirmation() {}, disableClosingConfirmation() {},
+      ready() { (window as any).__ready = ((window as any).__ready ?? 0) + 1; }, expand() { (window as any).__expand = ((window as any).__expand ?? 0) + 1; }, setHeaderColor() {}, setBackgroundColor() {}, enableClosingConfirmation() {}, disableClosingConfirmation() {},
       isVersionAtLeast: () => true, openTelegramLink() {}, openLink() {}, close() { (window as any).__closed = true; },
       onEvent() {}, offEvent() {},
       HapticFeedback: { impactOccurred: (s: string) => (window as any).__haptics.push(`impact:${s}`), notificationOccurred: (t: string) => (window as any).__haptics.push(`notify:${t}`), selectionChanged() {} },

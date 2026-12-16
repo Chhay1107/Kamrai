@@ -30,7 +30,7 @@ export default function ConnectedApp() {
     const launch = parseLaunchTarget(new URLSearchParams(location.search).get('go'));
     return <ConnectedProvider bootstrap={boot.bootstrap} client={session.client}>
       <AppProvider key={`${boot.bootstrap.user_id}:${boot.bootstrap.shop_id}`} repository={boot.repository} initialState={boot.state}
-        initialScreen={launch.screen ?? (session.openSell ? 'pos' : 'home')}><ScreenRouter /></AppProvider>
+        initialScreen={session.openSell ? 'pos' : launch.screen ?? 'home'}><ScreenRouter /></AppProvider>
     </ConnectedProvider>;
   }
   return <main className="miniapp-root flex items-center justify-center p-5 bg-[#F7F8FA]" lang={lang}><div className="w-full max-w-sm space-y-4">
