@@ -754,6 +754,17 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      capture_imports: {
+        Row: {
+          id: string; shop_id: string; user_id: string; file_unique_id: string | null; photo_sha256: string; photo_path: string | null;
+          status: string; extracted: Json | null; entry_count: number; review_count: number; model: string | null; usage: Json | null;
+          error_code: string | null; attempts: number; result: Json | null; notified_at: string | null;
+          created_at: string; updated_at: string; completed_at: string | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       voice_entries: {
         Row: {
           audio_ms: number | null;
@@ -1156,6 +1167,9 @@ export type Database = {
         Args: { p_corrected: boolean; p_entry_id: string; p_sale_id?: string };
         Returns: string;
       };
+      capture_save: { Args: { p_entries: Json; p_import_id: string }; Returns: Json };
+      capture_cancel: { Args: { p_import_id: string }; Returns: string };
+      capture_notice: { Args: { p_import_id: string }; Returns: Json };
       add_expense: {
         Args: { p_amount_minor: number; p_category: string; p_currency: string; p_expense_date?: string; p_id: string; p_note?: string; p_shop_id: string };
         Returns: {

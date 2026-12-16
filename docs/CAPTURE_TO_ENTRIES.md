@@ -47,6 +47,15 @@ Plan approved by the founder on 2026-12-16. Branch: `feat/capture-to-entries`. S
 - Photo storage failing does not stop the reading (the review screen then has no photo).
 - Messages in the shop's language (en/km); unknown users get the Khmer "open Kamrai and set up" reply.
 
+## Review screen
+- Opened by `?go=capture:<id>` (owner Mini App only). Shows the photo (signed link, zoom), each row, totals per
+  type and currency, and a hint when the page total differs from the rows.
+- Rows the reader was unsure about are marked "Check"; the owner opens each and confirms. Rows with missing or
+  invalid values are marked "Incomplete". MainButton "Save X entries" stays disabled until all are done.
+- The owner can change type, date, currency, name, quantity, price, amount, category; link a sale to one of
+  their products (same currency); add rows (page date by default) and delete rows; or discard the whole page.
+- Save asks for confirmation, then `capture_save`. Edits are kept only while the screen is open.
+
 ## Known limits (pitch)
 - The old Home shows the shop's main currency and the chosen dates only. Demo with a page dated this week,
   in the shop's currency. Older dates and the other currency are saved and appear in their own periods/reports.
@@ -63,6 +72,8 @@ Optional: `CAPTURE_MODEL`, `CAPTURE_EFFORT`.
   has no API credits yet (the run stops with `ai_unavailable (no_api_credits)`).
 - [x] Step 3: bot photo handler and result message (`server/capture-bot.mjs`, `server/capture-store.mjs`),
   13 tests. Not yet run against real Supabase storage or real Telegram (needs staging migration + env).
-- [ ] Step 4: review screen
+- [x] Step 4: review screen (`src/screens/CaptureScreens.tsx`, `src/data/captureDraft.ts`), 9 unit tests,
+  3 Playwright tests on the mocked backend (`e2e/capture-review.spec.ts`). The Save button already calls
+  `capture_save`; step 5 adds the success screen and the bot's "saved" message.
 - [ ] Step 5: save, notice, success screen
 - [ ] Step 6: error states, staging deploy (approval), Telegram verification, accuracy report

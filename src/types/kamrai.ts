@@ -117,6 +117,7 @@ export type ScreenId =
   | 'choose-start'      // Screen 03
   | 'setup-complete'    // Screen 04
   | 'daily-review'
+  | 'capture-review'    // Capture to Entries: review a notebook page read by the bot
   | 'actions'
   | 'home'              // Screen 05
   | 'pos'               // Screen 06

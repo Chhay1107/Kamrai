@@ -10,7 +10,7 @@
 // API contract: docs/IMPLEMENTATION_PLAN.md §4. Money is integer minor units; unknown cost is null, never 0.
 import Dexie, { type Table } from 'dexie';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Database, Tables, TablesInsert } from './database.types.ts';
+import type { Database, Json, Tables, TablesInsert } from './database.types.ts';
 
 export type Currency = 'USD' | 'KHR';
 export type PaymentMethod = 'cash' | 'khqr' | 'other';
@@ -360,6 +360,37 @@ export interface ShopBootstrap {
 /** The signed-in user's shop (owned first). null = no shop yet (send them to onboarding). */
 export async function getShopBootstrap(): Promise<ShopBootstrap | null> {
   return check(await sb().rpc('shop_bootstrap')) as unknown as ShopBootstrap | null;
+}
+
+// ------------------------------------------------------------------ Capture to Entries (notebook photo drafts)
+// Read by shop members under RLS; saving and closing are owner-only (checked in SQL). Online only.
+
+export type CaptureStatus = 'processing' | 'ready' | 'empty' | 'unreadable' | 'failed' | 'completed' | 'cancelled';
+export interface CaptureImport {
+  id: string; shop_id: string; status: CaptureStatus; photo_path: string | null; extracted: Json | null;
+  entry_count: number; review_count: number; result: Json | null; created_at: string;
+}
+export async function getCaptureImport(importId: string): Promise<CaptureImport | null> {
+  return check(await sb().from('capture_imports')
+    .select('id, shop_id, status, photo_path, extracted, entry_count, review_count, result, created_at')
+    .eq('id', importId).maybeSingle()) as CaptureImport | null;
+}
+/** Short-lived link to the private notebook photo (storage RLS: members of the photo's shop only). */
+export async function captureSignedPhotoUrl(path: string): Promise<string> {
+  const { data, error } = await sb().storage.from('capture-photos').createSignedUrl(path, 600);
+  if (error || !data?.signedUrl) throw new DbError(error?.message ?? 'photo_unavailable', 'photo_unavailable');
+  return data.signedUrl;
+}
+export interface CaptureSaveResult {
+  saved: number; sales: number; expenses: number; sale_ids: string[]; expense_ids: string[];
+  totals: Partial<Record<Currency, { sales_minor: number; expenses_minor: number }>>; already_saved?: boolean;
+}
+/** Saves the owner-confirmed rows. Safe to repeat: a saved page returns its stored result and writes nothing. */
+export async function saveCaptureImport(importId: string, entries: unknown[]): Promise<CaptureSaveResult> {
+  return check(await sb().rpc('capture_save', { p_import_id: importId, p_entries: entries as Json })) as unknown as CaptureSaveResult;
+}
+export async function cancelCaptureImport(importId: string): Promise<string> {
+  return check(await sb().rpc('capture_cancel', { p_import_id: importId })) as string;
 }
 
 export type ProfitSummaryRow = Database['public']['Functions']['profit_summary']['Returns'][number];

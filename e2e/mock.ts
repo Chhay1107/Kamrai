@@ -2,6 +2,7 @@
 // plus a fake Telegram WebApp. It mirrors the rules the real SQL enforces (see supabase/tests/10_onboarding.test.sql),
 // so this test checks the UI flow; the SQL tests check the real database rules.
 import type { Page, Route } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { allocateDiscount, summarize, weightedAverageCost } from '../src/lib/profit';
 
 type Json = Record<string, any>;
@@ -30,6 +31,7 @@ export function createBackend(opts: BackendOptions) {
     members: [] as Json[],
     calls: [] as string[],
     failNext: null as null | { fn: string; times: number },
+    captures: [] as Json[],
   };
   let seq = 0;
   const fail = (code: string, status = 400) => ({ status, body: { message: code, code: '22023' } });
@@ -190,6 +192,46 @@ export function createBackend(opts: BackendOptions) {
         return ok({ shop_id: p.id, name: p.name, shop_type: p.type, base_currency: p.currency, default_exchange_rate: p.default_exchange_rate ?? 4000, language: p.language, invoice_template: p.invoice_template });
       }
       case 'set_item_metadata': { const row = s.items.find(i => i.id === a.p_item_id)!; Object.assign(row, a.p_patch); return ok(normalizedItem(row)); }
+      // Capture to Entries: mirrors capture_save / capture_cancel (supabase/tests/16_capture.test.sql checks the real rules).
+      case 'capture_save': {
+        const c = s.captures.find(x => x.id === a.p_import_id);
+        if (!c) return fail('import_not_found');
+        if (s.role !== 'owner') return { status: 403, body: { message: 'not_the_owner', code: '42501' } };
+        if (c.status === 'completed') return ok({ ...c.result, already_saved: true });
+        if (c.status !== 'ready') return fail('import_not_ready');
+        const rows = a.p_entries as Json[];
+        for (const [i, e] of rows.entries()) {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) return fail(`bad_date:${i + 1}`);
+          if (e.date > s.businessDate) return fail(`future_date:${i + 1}`);
+          if (e.type === 'sale' && (!e.name?.trim() || !Number.isInteger(e.qty) || e.qty < 1 || !Number.isInteger(e.unit_price_minor) || e.unit_price_minor < 1)) return fail(`bad_amount:${i + 1}`);
+          if (e.type === 'expense' && (!Number.isInteger(e.amount_minor) || e.amount_minor < 1)) return fail(`bad_amount:${i + 1}`);
+        }
+        const result = { saved: rows.length, sales: 0, expenses: 0, sale_ids: [] as string[], expense_ids: [] as string[], totals: {} as Json };
+        for (const e of rows) {
+          const id = `${c.id}-${result.sale_ids.length + result.expense_ids.length}`;
+          const t = (result.totals[e.currency] ??= { sales_minor: 0, expenses_minor: 0 });
+          if (e.type === 'sale') {
+            const item = s.items.find(x => x.id === e.item_id);
+            const unitCost = item ? item.cost_minor ?? null : null, gross = e.qty * e.unit_price_minor;
+            s.sales.push({ id, shop_id: c.shop_id, currency: e.currency, status: 'completed', business_date: e.date, created_at: `${e.date}T05:00:00Z`, note: 'Notebook import',
+              payment: 'cash', payment_method: 'cash', total: gross, total_minor: gross, exchange_rate: 4000, currency_paid: e.currency, paid_minor: gross,
+              lines: [{ id: `${id}-line-0`, item_id: e.item_id ?? null, name: item?.name ?? e.name, qty: e.qty, unit_price_minor: e.unit_price_minor, discount_minor: 0,
+                line_net_minor: gross, unit_cost_minor: unitCost, line_cost_minor: unitCost === null ? null : unitCost * e.qty }] });
+            result.sales++; result.sale_ids.push(id); t.sales_minor += gross;
+          } else {
+            s.expenses.push({ id, shop_id: c.shop_id, amount_minor: e.amount_minor, currency: e.currency, category: e.category ?? 'other', expense_date: e.date,
+              note: `Notebook import: ${e.name}`, created_at: new Date().toISOString(), voided_at: null });
+            result.expenses++; result.expense_ids.push(id); t.expenses_minor += e.amount_minor;
+          }
+        }
+        c.status = 'completed'; c.result = result; return ok(result);
+      }
+      case 'capture_cancel': {
+        const c = s.captures.find(x => x.id === a.p_import_id);
+        if (!c) return fail('import_not_found');
+        if (['ready', 'empty', 'unreadable', 'failed'].includes(c.status)) c.status = 'cancelled';
+        return ok(c.status);
+      }
       case 'log_events':
         for (const e of a.p_events) if (ALLOWED.includes(e.name)) s.events.push({ name: e.name, props: e.props ?? {} });
         return ok(a.p_events.length);
@@ -228,6 +270,19 @@ export function createBackend(opts: BackendOptions) {
       s.calls.push('update_item'); Object.assign(row, body); return reply(route, 200, normalizedItem(row));
     });
     await page.route('**/rest/v1/expenses**', route => reply(route, 200, s.expenses));
+    await page.route('**/rest/v1/capture_imports**', route => {
+      const req = route.request(); if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+      const id = new URL(req.url()).searchParams.get('id')?.replace('eq.', '');
+      s.calls.push('read_capture');
+      return reply(route, 200, s.captures.filter(c => c.id === id).map(({ result, ...c }) => ({ ...c, result: result ?? null })));
+    });
+    // Private photo: a signed link, then the image itself (the sample page in samples/capture).
+    await page.route('**/storage/v1/object/sign/capture-photos/**', route => {
+      const req = route.request(); if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+      if (req.method() === 'POST') { s.calls.push('sign_photo'); return reply(route, 200, { signedURL: `${new URL(req.url()).pathname.replace('/storage/v1', '')}?token=mock` }); }
+      return route.fulfill({ status: 200, headers: { ...CORS, 'content-type': 'image/jpeg' },
+        body: readFileSync(new URL('../samples/capture/01-restaurant-invoice-usd.jpg', import.meta.url)) });
+    });
     // Legacy status requests must also stay isolated; never proxy into a running local bot server.
     await page.route('**/api/telegram/**', route => reply(route, 200, { configured: false, ready: false, connected: false }));
     // the existing Mini App store, reached after onboarding

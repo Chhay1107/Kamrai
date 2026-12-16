@@ -3,6 +3,7 @@ import { getMiniApp } from './services/miniapp';
 import { useConnected } from './context/ConnectedContext';
 const ConnectedApp = lazy(() => import('./components/ConnectedApp'));
 const ConnectedScreens = lazy(() => import('./screens/ConnectedScreens'));
+const CaptureReviewScreen = lazy(() => import('./screens/CaptureScreens').then(m => ({ default: m.CaptureReviewScreen })));
 import { experience } from './i18n/profitExperience';
 import { BottomNav } from './components/BottomNav';
 import { Button } from './components/ui';
@@ -52,6 +53,8 @@ export const ScreenRouter: React.FC = () => {
   const renderScreen = () => {
     // Cloud shop: the old 4-tab screens, fed by server figures. Guardian review and the receipt
     // template keep their server-backed screens.
+    // Capture to Entries review (opened from the bot's "Review entries" button). Cloud shops only.
+    if (repositoryMode && connected && screen === 'capture-review') return <Suspense fallback={<p role="status" className="p-4">{experience(shop.language).loading}</p>}><CaptureReviewScreen /></Suspense>;
     if (repositoryMode && connected && ['actions', 'daily-review', 'invoice-template'].includes(screen)) return <Suspense fallback={<p role="status" className="p-4">{experience(shop.language).loading}</p>}><ConnectedScreens /></Suspense>;
     // Isolated repository fixtures have no owner-session read context. Keep those
     // fixtures from falling through to legacy financial calculations.
