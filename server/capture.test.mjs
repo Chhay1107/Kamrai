@@ -180,3 +180,15 @@ test('extractor failures map to fixed codes; no mock result is ever returned', a
   await assert.rejects(run(() => { throw new Anthropic.BadRequestError(400, { message: 'Your credit balance is too low' }, undefined, new Headers()); }), e => e.code === 'ai_unavailable' && e.detail === 'no_api_credits');
   await assert.rejects(createExtractor({ client: fakeClient(ok({})) })({ image: Buffer.from('%PDF-1.7 hello'), businessDate: TODAY }), e => e.code === 'image_unsupported');
 });
+
+test('the extraction schema stays within the API limit of 16 nullable or union parameters', async () => {
+  const { EXTRACTION_SCHEMA } = await import('./capture-extract.mjs');
+  let unions = 0;
+  const walk = node => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node.anyOf) || Array.isArray(node.type)) unions++;
+    for (const v of Object.values(node)) walk(v);
+  };
+  walk(EXTRACTION_SCHEMA);
+  assert.ok(unions <= 16, `${unions} union parameters`);
+});

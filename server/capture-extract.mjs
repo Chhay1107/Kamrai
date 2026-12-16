@@ -18,13 +18,14 @@ const text = { type: 'string' };
 const object = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 
 /** What the model must return. Numbers use Arabic digits in major units (dollars, riel). */
+// The API compiles at most 16 nullable/union parameters per schema (400 otherwise): copied text uses "" instead of null.
 export const EXTRACTION_SCHEMA = object({
   page: object({
     quality: { type: 'string', enum: ['clear', 'hard_to_read', 'unreadable'] },
     kind: { type: 'string', enum: ['notebook', 'receipt', 'other'] },
-    total: nullable(object({ amount: { type: 'number' }, currency: nullable({ type: 'string', enum: ['KHR', 'USD'] }), written: nullable(text) })),
+    total: nullable(object({ amount: { type: 'number' }, currency: nullable({ type: 'string', enum: ['KHR', 'USD'] }), written: text })),
     skipped: { type: 'array', items: object({
-      reason: { type: 'string', enum: ['crossed_out', 'subtotal', 'running_total', 'header', 'other'] }, text: nullable(text) }) },
+      reason: { type: 'string', enum: ['crossed_out', 'subtotal', 'running_total', 'header', 'other'] }, text }) },
   }),
   entries: { type: 'array', items: object({
     row: { type: 'integer' },
@@ -32,15 +33,15 @@ export const EXTRACTION_SCHEMA = object({
     expense_category: nullable({ type: 'string', enum: ['transportation', 'rent', 'electricity', 'packaging', 'other'] }),
     date: nullable({ type: 'string', format: 'date' }),
     date_source: { type: 'string', enum: ['written', 'inherited', 'page', 'none'] },
-    written_date: nullable(text),
+    written_date: text,
     item: nullable(text),
-    qty: nullable({ type: 'number' }), written_qty: nullable(text),
-    unit_price: nullable({ type: 'number' }), written_unit_price: nullable(text),
-    amount: nullable({ type: 'number' }), written_amount: nullable(text),
+    qty: nullable({ type: 'number' }), written_qty: text,
+    unit_price: nullable({ type: 'number' }), written_unit_price: text,
+    amount: nullable({ type: 'number' }), written_amount: text,
     currency: nullable({ type: 'string', enum: ['KHR', 'USD'] }),
     confidence: object(Object.fromEntries(FIELDS.map(f => [f, CONFIDENCE]))),
     needs_review: { type: 'array', items: { type: 'string', enum: FIELDS } },
-    note: nullable(text),
+    note: text,
   }) },
 });
 
@@ -55,7 +56,7 @@ Pages may be in Khmer, English or both, written by hand, sometimes on a printed 
 - date: YYYY-MM-DD. Cambodian dates are day/month/year. date_source: "written" if on the row, "inherited" if the row is under a date written above it, "page" if from the page header/footer, "none" if no date applies (then date is null). If the year is not written, use the year of the business date given below, unless that puts the date after the business date, then use the previous year, and mark the date confidence "medium".
 
 Rules:
-- Never invent numbers, items or dates. Anything you cannot read is null. A row with only an amount has qty null and unit_price null.
+- Never invent numbers, items or dates. Anything you cannot read is null. Copied text fields (written_*, note, skipped text, total written) are "" when there is nothing to copy. A row with only an amount has qty null and unit_price null.
 - Skip rows that are clearly crossed out, and subtotal, running total, balance or carried-forward lines; list them in page.skipped instead of entries. A page grand total goes in page.total, not entries.
 - confidence per field: high = clearly legible; medium = probably right; low = guessed or partly illegible. Put every field that the owner should check in needs_review, including any row where qty × unit_price does not equal amount.
 - One row on the page = one entry, in page order (row = 1, 2, 3...). Ignore printed form labels, shop name, phone numbers and invoice numbers.
