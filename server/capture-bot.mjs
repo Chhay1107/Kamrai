@@ -20,6 +20,7 @@ const TEXT = {
     review: 'Review entries',
     waiting: n => `You already sent this page. ${n} ${n === 1 ? 'entry is' : 'entries are'} waiting for your review.`,
     saved: 'This page is already saved. It will not be added twice.',
+    viewSaved: 'View saved entries',
     stillReading: 'I am still reading this page. The result will arrive here.',
     closed: 'You already sent this page and closed it. To try again, take a new photo.',
     empty: 'I could not find any sales or expenses on this page. Send a clear photo of one notebook page.',
@@ -47,6 +48,7 @@ const TEXT = {
     review: 'ពិនិត្យកំណត់ត្រា',
     waiting: n => `អ្នកបានផ្ញើទំព័រនេះរួចហើយ។ មាន ${n} កំណត់ត្រា កំពុងរង់ចាំការពិនិត្យរបស់អ្នក។`,
     saved: 'ទំព័រនេះត្រូវបានរក្សាទុករួចហើយ។ វានឹងមិនត្រូវបានបញ្ចូលពីរដងទេ។',
+    viewSaved: 'មើលកំណត់ត្រាដែលបានរក្សាទុក',
     stillReading: 'ខ្ញុំកំពុងអានទំព័រនេះ។ លទ្ធផលនឹងផ្ញើមកទីនេះ។',
     closed: 'អ្នកបានផ្ញើទំព័រនេះរួចហើយ ហើយបានបិទវា។ ដើម្បីសាកល្បងម្តងទៀត សូមថតរូបថ្មី។',
     empty: 'ខ្ញុំរកមិនឃើញការលក់ ឬការចំណាយនៅលើទំព័រនេះទេ។ សូមផ្ញើរូបថតច្បាស់ៗ នៃទំព័រសៀវភៅមួយ។',
@@ -177,7 +179,9 @@ export function createCapture({ api, store, extract, download, appLink, menuButt
       const begun = await store.begin({ userId: ctx.user_id, shopId: ctx.shop_id, fileUniqueId: size.file_unique_id, sha256 });
       if (begun.duplicate) {
         if (begun.status === 'ready') return say(chatId, t.waiting(begun.entry_count), button(t.review, `capture:${begun.import_id}`));
-        if (begun.status === 'completed') return say(chatId, t.saved);
+        // Already saved: say what was saved (from capture_save's stored result) and open the saved page.
+        if (begun.status === 'completed') return say(chatId, begun.result ? `${t.saved}\n\n${savedText(begun.result, lang)}` : t.saved,
+          button(t.viewSaved, `capture:${begun.import_id}`));
         if (begun.status === 'processing') return say(chatId, t.stillReading);
         if (begun.status === 'empty') return say(chatId, t.empty);
         return say(chatId, t.closed);

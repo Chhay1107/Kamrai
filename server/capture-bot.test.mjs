@@ -82,7 +82,7 @@ test('unknown users and shops not set up are sent to the Mini App; nothing is re
 test('the same photo is never read twice', async () => {
   const cases = [
     [{ status: 'ready', duplicate: true, entry_count: 4 }, /4 entries are waiting/, true],
-    [{ status: 'completed', duplicate: true }, /already saved/, false],
+    [{ status: 'completed', duplicate: true }, /already saved/, true],   // View saved entries
     [{ status: 'processing', duplicate: true }, /still reading this page/, false],
     [{ status: 'cancelled', duplicate: true }, /closed it/, false],
     [{ status: 'empty', duplicate: true }, /could not find any/, false],
@@ -209,4 +209,19 @@ test('with the bot menu: final replies carry a Main Menu button, "reading" does 
   const f = harness({ menuButton, extract: async () => { throw new CaptureError('ai_unavailable'); } });
   await f.capture.handle(photo()).job;
   assert.deepEqual(f.sent.at(-1).reply_markup.inline_keyboard, [[{ text: 'home-en', callback_data: 'menu:home' }]], 'failure reply too');
+});
+
+test('an already saved page: what was saved and a button to open it, nothing read again', async () => {
+  const result = { saved: 3, sales: 2, expenses: 1, totals: { USD: { sales_minor: 350, expenses_minor: 125 } } };
+  const h = harness({ begin: { import_id: IMPORT, status: 'completed', duplicate: true, entry_count: 3, result } });
+  await h.capture.handle(photo()).job;
+  assert.ok(!names(h.calls).includes('extract'), 'not read again');
+  assert.equal(h.sent.length, 1);
+  assert.match(h.sent[0].text, /^This page is already saved\. It will not be added twice\.\n\nSaved 3 entries/);
+  assert.match(h.sent[0].text, /2 sales: \$3\.50/);
+  assert.match(h.sent[0].text, /1 expense: \$1\.25/);
+  assert.deepEqual(h.sent[0].reply_markup.inline_keyboard[0][0], { text: 'View saved entries', web_app: { url: `https://app.test/?go=capture:${IMPORT}` } });
+  const old = harness({ begin: { import_id: IMPORT, status: 'completed', duplicate: true, entry_count: 3 } });
+  await old.capture.handle(photo()).job;
+  assert.equal(old.sent[0].text, 'This page is already saved. It will not be added twice.', 'without a stored result: the short reply');
 });

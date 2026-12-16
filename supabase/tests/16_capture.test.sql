@@ -130,6 +130,15 @@ select tap.is((public.capture_save((select id from ids where k = 'imp1'), '[{"ty
   'true', 'second save returns the stored result');
 select tap.is((select count(*)::int from public.sales) * 10 + (select count(*)::int from public.expenses), 21, 'still 2 sales and 1 expense');
 select tap.is(public.capture_cancel((select id from ids where k = 'imp1')), 'completed', 'a saved import cannot be cancelled');
+-- the same page sent again: the bot learns what was saved (0018), still no second import
+reset role;
+set local role service_role;
+insert into r select 'dup', public.capture_begin('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2', 'fu-9', repeat('a', 64));
+reset role;
+select tap.is((select (v->>'duplicate', v->>'status', v->'result'->>'saved', v->'result'->>'sales')::text from r where k = 'dup'),
+  '(true,completed,3,2)', 'saved page again -> duplicate with what was saved');
+select tap.ok((select not (v->'result' ? 'sale_ids') and not (v->'result' ? 'expense_ids') from r where k = 'dup'), 'no internal ids');
+select tap.login('00000000-0000-0000-0000-0000000000a1');
 
 -- a normal sale later in the same transaction still takes stock (the import flag does not leak)
 select public.create_sale('71000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a2', 'USD', null, 'cash',
