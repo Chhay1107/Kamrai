@@ -10,6 +10,9 @@ import { renderPdf } from './pdf.mjs';
 import { validateTelegramInitData, matchesInvite } from './miniapp-auth.mjs';
 import { validateShopState } from './shop-state.mjs';
 import { createPostgresDocuments } from './postgres-documents.mjs';
+import { createCapture } from './capture-bot.mjs';
+import { createSupabaseCaptureStore, telegramPhotoDownloader } from './capture-store.mjs';
+import { createExtractor } from './capture-extract.mjs';
 
 const error = (message, status) => Object.assign(new Error(message), { status });
 const json = (response, status, value) => {
@@ -255,11 +258,21 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   if (miniAppOnly && !postgresDocuments && (!token || pilotInviteCode.length < 12)) throw new Error('Set the bot token and a private pilot invitation code of at least 12 characters.');
   if (publicAppUrl && !/^https:\/\/[^/]+/.test(publicAppUrl)) throw new Error('PUBLIC_APP_URL must use HTTPS.');
   const botApi = token ? telegramApi(token) : null;
-  const bot = createBot({ store, api: botApi, publicAppUrl, cloud: Boolean(postgresDocuments) });
+  // Capture to Entries needs the service role (bot-only capture_* functions and the private photo bucket)
+  // plus Claude credentials (ANTHROPIC_API_KEY on Railway). The PDF gateway above keeps using the owner's JWT.
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const captureFactory = postgresDocuments && token && serviceKey ? ({ api, appLink }) => createCapture({
+    api, appLink,
+    store: createSupabaseCaptureStore({ url: process.env.SUPABASE_URL, serviceKey }),
+    download: telegramPhotoDownloader(token, api),
+    extract: createExtractor({ model: process.env.CAPTURE_MODEL || undefined, effort: process.env.CAPTURE_EFFORT || undefined }),
+  }) : null;
+  const bot = createBot({ store, api: botApi, publicAppUrl, cloud: Boolean(postgresDocuments), createCapture: captureFactory });
   const server = createApp({ store, bot, botToken: token, pilotInviteCode, miniAppOnly, publicAppUrl, postgresDocuments, botApi });
   server.listen(Number(process.env.PORT || 3001), process.env.HOST || '127.0.0.1', () => {
     console.log('Kamrai report server started.');
     if (!token) console.log('Telegram is not configured. Add TELEGRAM_BOT_TOKEN to .env and restart.');
+    console.log(captureFactory ? 'Notebook capture is on.' : 'Notebook capture is off (needs Supabase cloud settings and SUPABASE_SERVICE_ROLE_KEY).');
     bot.start();
   });
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => {

@@ -39,20 +39,30 @@ Plan approved by the founder on 2026-12-16. Branch: `feat/capture-to-entries`. S
 - Errors map to fixed codes (`ai_not_configured`, `ai_unavailable`, `ai_refused`, `ai_bad_output`,
   `image_unsupported`, `image_too_large`); a failed read never produces entries.
 
+## Bot behaviour
+- Cloud bot only, and only when `SUPABASE_SERVICE_ROLE_KEY` is set (start-up log says "Notebook capture is on/off").
+- Photo: largest size, ≤ 5 MB, kept in memory and wiped after use. One page at a time per chat, 3 at once overall.
+- Albums: one "one page at a time" reply, nothing read. Image sent as a file: "send it as a photo".
+- Same photo again: no second reading; the reply depends on the earlier import (waiting, saved, closed…).
+- Photo storage failing does not stop the reading (the review screen then has no photo).
+- Messages in the shop's language (en/km); unknown users get the Khmer "open Kamrai and set up" reply.
+
 ## Known limits (pitch)
 - The old Home shows the shop's main currency and the chosen dates only. Demo with a page dated this week,
   in the shop's currency. Older dates and the other currency are saved and appear in their own periods/reports.
 - One photo at a time; no albums, no import history screen, no fuzzy matching.
 
 ## Environment (Railway staging, set by the founder)
-`ANTHROPIC_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET` (the bot needs the service role for drafts).
+`ANTHROPIC_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (bot-only capture functions and the photo bucket).
+Optional: `CAPTURE_MODEL`, `CAPTURE_EFFORT`.
 
 ## Progress
 - [x] Step 1: migration `20260101000016_capture_imports.sql` + `supabase/tests/16_capture.test.sql` (57 checks)
 - [x] Step 2: extraction service (`server/capture-extract.mjs`), checks (`server/capture-normalize.mjs`),
   18 unit tests, accuracy script `scripts/capture-eval.mjs`. **Accuracy run pending:** the Claude Console org
   has no API credits yet (the run stops with `ai_unavailable (no_api_credits)`).
-- [ ] Step 3: bot photo handler and result message
+- [x] Step 3: bot photo handler and result message (`server/capture-bot.mjs`, `server/capture-store.mjs`),
+  13 tests. Not yet run against real Supabase storage or real Telegram (needs staging migration + env).
 - [ ] Step 4: review screen
 - [ ] Step 5: save, notice, success screen
 - [ ] Step 6: error states, staging deploy (approval), Telegram verification, accuracy report

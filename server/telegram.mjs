@@ -52,8 +52,10 @@ const CLOUD_REPLIES = {
   '/stop': ['telegram', 'ដើម្បីបញ្ឈប់របាយការណ៍ប្រចាំថ្ងៃ សូមបើក កម្រៃ → របាយការណ៍ Telegram ហើយបិទ «ផ្ញើរបាយការណ៍ប្រចាំថ្ងៃ»។'],
 };
 const CLOUD_HELP = 'សូមស្វាគមន៍មកកាន់ កម្រៃ។ ចុច «បើក កម្រៃ» ដើម្បីលក់ មើលចំណេញ និងទាញយករបាយការណ៍។ របាយការណ៍ប្រចាំថ្ងៃផ្ញើមកទីនេះដោយស្វ័យប្រវត្តិ តាមម៉ោងដែលអ្នកបានជ្រើស។';
+const CAPTURE_HELP = '\nផ្ញើរូបថតទំព័រសៀវភៅកត់ត្រាមួយ ដើម្បីបញ្ចូលការលក់ និងការចំណាយ។ អ្នកនឹងពិនិត្យមុនពេលរក្សាទុក។';
 
-export function createBot({ store, api, now = () => new Date(), timeZone = REPORT_TIME_ZONE, publicAppUrl = '', cloud = false }) {
+export function createBot({ store, api, now = () => new Date(), timeZone = REPORT_TIME_ZONE, publicAppUrl = '', cloud = false,
+  createCapture = null }) {
   let stopping = false;
   let schedulerRunning = false;
   let pollingTask;
@@ -68,6 +70,8 @@ export function createBot({ store, api, now = () => new Date(), timeZone = REPOR
   const appLink = go => `${publicAppUrl.replace(/\/$/, '')}/?go=${go}`;
   const cloudReply = (chatId, go, text) => api('sendMessage', { chat_id: chatId, text,
     ...(publicAppUrl ? { reply_markup: { inline_keyboard: [[{ text: 'បើក កម្រៃ', web_app: { url: appLink(go) } }]] } } : {}) });
+  // Capture to Entries (cloud shops only): notebook photos are read in the background, one per chat.
+  const capture = cloud && api && createCapture ? createCapture({ api, appLink: publicAppUrl ? appLink : null }) : null;
 
   async function connectOwner(shop) {
     if (!shop.owner_id) throw Object.assign(new Error('Sign in with Telegram first.'), { status: 401 });
@@ -117,13 +121,18 @@ export function createBot({ store, api, now = () => new Date(), timeZone = REPOR
 
   async function handleUpdate(update) {
     const message = update.message;
-    if (!message || message.chat?.type !== 'private' || !message.text) return;
+    if (!message || message.chat?.type !== 'private') return;
+    if (!message.text) {
+      // Not awaited: reading a page takes up to a minute and must not hold up other chats.
+      if (capture && message.from) capture.handle(message);
+      return;
+    }
     const [command, token] = message.text.trim().split(/\s+/);
     const cmd = command.split('@')[0].toLowerCase();
     // A chat with a linked legacy shop keeps the legacy commands below.
     const opensOrPairs = cmd === '/app' || (cmd === '/start' && (token || publicAppUrl));
     if (cloud && !opensOrPairs && !store.forChat(message.chat.id).length) {
-      const [go, text] = CLOUD_REPLIES[cmd] ?? ['home', CLOUD_HELP];
+      const [go, text] = CLOUD_REPLIES[cmd] ?? ['home', CLOUD_HELP + (capture ? CAPTURE_HELP : '')];
       await cloudReply(message.chat.id, go, text);
       return;
     }
