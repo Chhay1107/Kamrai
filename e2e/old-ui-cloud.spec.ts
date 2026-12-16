@@ -9,10 +9,10 @@ const ITEM = '00000000-0000-4000-8000-000000000001';
 const C = connectedText('en'), L = t('en');
 const SHOTS = process.env.OLD_UI_SHOTS;
 
-async function shop(page: Page, opts: { cost?: number | null; price?: number; lang?: 'km' | 'en' } = {}) {
+async function shop(page: Page, opts: { cost?: number | null; price?: number; lang?: 'km' | 'en'; hour?: number } = {}) {
   const backend = createBackend({ lang: opts.lang ?? 'en' });
   backend.state.user = { id: 'test-owner', consentAt: '2026-12-12T00:00:00Z' };
-  backend.state.shops.push({ id: 'test-shop', name: 'Pilot test shop', type: 'general', currency: 'KHR', default_exchange_rate: 4100, language: opts.lang ?? 'en', report_hour: 20, completedAt: '2026-12-12T00:00:00Z' });
+  backend.state.shops.push({ id: 'test-shop', name: 'Pilot test shop', type: 'general', currency: 'KHR', default_exchange_rate: 4100, language: opts.lang ?? 'en', report_hour: opts.hour ?? 20, completedAt: '2026-12-12T00:00:00Z' });
   backend.state.items.push({ id: ITEM, shop_id: 'test-shop', name: 'Pilot item', currency: 'KHR', price_minor: opts.price ?? 2500, cost_minor: opts.cost === undefined ? 3000 : opts.cost, stock_qty: 20, track_stock: true, active: true });
   await backend.install(page); await installTelegram(page, { lang: opts.lang ?? 'en' });
   const legacy: string[] = [];
@@ -143,4 +143,11 @@ test('a business day that changes while the app is open moves report dates to th
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await tab(page, L.navReports);
   await expect(page.getByText('2026-12-13', { exact: true })).toBeVisible();
+});
+
+test('a report hour chosen in onboarding outside 19:00-22:00 shows as selected', async ({ page }) => {
+  await shop(page, { hour: 18 });
+  await page.getByRole('button', { name: /settings/i }).first().click();
+  await page.getByRole('button', { name: /Telegram daily reports/ }).click();
+  await expect(page.getByRole('button', { name: '18:00' })).toHaveAttribute('aria-pressed', 'true');
 });

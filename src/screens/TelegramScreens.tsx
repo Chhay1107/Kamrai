@@ -32,7 +32,8 @@ export const TelegramScreen: React.FC = () => {
     : problem === 'sync' ? labels.telegramSyncFailed
     : problem ? labels.telegramServiceUnavailable : null;
 
-  const times = ['19:00', '20:00', '21:00', '22:00'];
+  // Onboarding allows any hour: keep the saved one visible (and selected) next to the usual evening choices.
+  const times = [...new Set(['19:00', '20:00', '21:00', '22:00', telegram.deliveryTime])].sort();
 
   const handleConnect = async () => {
     try { await connect(); } catch { /* The connection panel displays the error. */ }
