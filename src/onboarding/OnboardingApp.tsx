@@ -16,6 +16,9 @@ const TEMPLATES = templates as unknown as Record<ShopType, Template[]>;
 const DRAFT_KEY = 'kamrai_onboarding_draft_v1';
 const STARTED_KEY = 'kamrai_onboarding_started';
 const BOT = (import.meta.env.VITE_TELEGRAM_BOT_USERNAME as string | undefined) || 'kamrAibot';
+// Owner-only pilot: a staff member who joins cannot open the shop yet (the app requires the owner role), and
+// t.me/<bot>?startapp= links need a Main Mini App set in @BotFather. Turn on once staff access is built.
+const STAFF_INVITES = false;
 const uuid = () => crypto.randomUUID();
 
 interface Draft { lang?: Lang; name: string; type: ShopType | null; currency: Currency; rows: ItemRow[]; rowsKey: string; hour: number }
@@ -294,7 +297,7 @@ export default function OnboardingApp({ cfg, initData, onFinished, fetchImpl, cl
       {step === 'practice' && <Practice lang={lang} currency={currency} items={practiceItems} cart={cart} total={practice?.total ?? cartTotal}
         done={Boolean(practice)} onTap={(id) => { setCart((c) => ({ ...c, [id]: (c[id] ?? 0) + 1 })); haptic('tap'); }} />}
       {step === 'report' && <ReportPreview lang={lang} currency={currency} sales={reportSales} itemsSold={reportCount} hour={hour} onHour={setHour} />}
-      {step === 'done' && <Done lang={lang} invite={invite} busy={busy} onInvite={() => void makeInvite()} onCopy={() => void copyInvite()} onShare={shareInvite} />}
+      {step === 'done' && <Done lang={lang} invite={invite} busy={busy} onInvite={STAFF_INVITES ? () => void makeInvite() : undefined} onCopy={() => void copyInvite()} onShare={shareInvite} />}
       {step === 'join' && <Join lang={lang} shopName={joinShop} />}
     </Layout>
   );

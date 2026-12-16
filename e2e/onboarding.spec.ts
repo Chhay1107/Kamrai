@@ -105,11 +105,10 @@ for (const lang of ['en', 'km'] as const) {
     await checkLayout(page, 'report');
     await tap(page, T.next);
 
-    // 7 done: trial started, invite link
+    // 7 done: trial started. Owner-only pilot: staff cannot open the shop yet, so no invite is offered.
     await expect(page.getByRole('heading', { name: T.doneTitle })).toBeVisible();
     await expect(page.getByText(T.doneBody)).toBeVisible();
-    await page.getByRole('button', { name: T.inviteStaff }).click();
-    await expect(page.getByTestId('invite-link')).toContainText('https://t.me/kamrai_test_bot?startapp=staff_');
+    await expect(page.getByRole('button', { name: T.inviteStaff })).toHaveCount(0);
     await checkLayout(page, 'done');
     await tap(page, T.openSell);
 
@@ -123,7 +122,7 @@ for (const lang of ['en', 'km'] as const) {
     expect(b.state.items.filter((i) => i.active)).toHaveLength(7);
     expect(b.state.items.find((i) => i.name === drinks[0][lang])!.price_minor).toBe(300);
     const names2 = b.state.events.map((e) => e.name);
-    for (const n of ['onboarding_started', 'consented', 'shop_created', 'items_added', 'practice_sale_done', 'report_hour_set', 'onboarding_completed', 'staff_invited']) {
+    for (const n of ['onboarding_started', 'consented', 'shop_created', 'items_added', 'practice_sale_done', 'report_hour_set', 'onboarding_completed']) {
       expect(names2, `event ${n}`).toContain(n);
     }
     const shown = b.state.events.filter((e) => e.name === 'screen_shown').map((e) => e.props.step);

@@ -226,12 +226,13 @@ export function ReportPreview(p: { lang: Lang; currency: Currency; sales: number
 
 export function Done(p: {
   lang: Lang; invite: { link: string; copied: boolean } | null; busy: boolean;
-  onInvite: () => void; onCopy: () => void; onShare: () => void;
+  /** Omitted: no staff invite is offered. */
+  onInvite?: () => void; onCopy: () => void; onShare: () => void;
 }) {
   const t = tr(p.lang);
   return <>
     <p className="text-[17px] leading-[1.8]">{t.doneBody}</p>
-    {!p.invite
+    {!p.onInvite ? null : !p.invite
       ? <Secondary text={t.inviteStaff} onClick={p.onInvite} disabled={p.busy} />
       : <div className="rounded-xl p-4 space-y-3 bg-[var(--tg-theme-secondary-bg-color,#f1f5f9)]">
           <p className="text-[15px] leading-[1.7]">{t.inviteHint}</p>
