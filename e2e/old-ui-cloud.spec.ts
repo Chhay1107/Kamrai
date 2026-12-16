@@ -87,3 +87,28 @@ test('old 4-tab UI on cloud data: server figures, Guardian alert, confirmed edit
   await expect.poll(() => backend.state.shops[0].digest_enabled ?? true).toBe(!before);
   expect(legacy).toEqual([]);
 });
+
+test('void is offered only for sales of the current business day (server rule)', async ({ page }) => {
+  const { backend } = await shop(page);
+  const line = { id: 'old-line', item_id: ITEM, name: 'Pilot item', qty: 1, unit_price_minor: 2500, discount_minor: 0, line_net_minor: 2500, unit_cost_minor: 3000, line_cost_minor: 3000 };
+  backend.state.sales.push({ id: '00000000-0000-4000-8000-0000000000aa', shop_id: 'test-shop', lines: [line], total: 2500, total_minor: 2500, currency: 'KHR', exchange_rate: 4100,
+    created_at: '2026-12-11T05:00:00Z', business_date: '2026-12-11', currency_paid: 'KHR', paid_minor: 2500, status: 'completed', payment_method: 'cash' });
+  await page.reload();
+  await expect(page.getByRole('navigation').getByRole('button', { name: L.navHome })).toBeVisible();
+  await sell(page, experience('en').sellAnyway);
+  await page.getByRole('button', { name: L.backToHome ?? 'Back to home' }).click();
+  await page.getByRole('button', { name: L.seeAll }).first().click();
+  const rows = page.getByRole('main').getByRole('button').filter({ hasText: '2,500 ៛' });
+  await expect(rows).toHaveCount(2);
+  // Oldest is last: yesterday's sale has no Void button.
+  await rows.last().click();
+  await expect(page.getByText(L.transactionDetailTitle).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: L.voidTransaction })).toHaveCount(0);
+  await page.getByRole('button', { name: /back/i }).first().click();
+  // Today's sale can still be voided on the server.
+  await rows.first().click();
+  await page.getByRole('button', { name: L.voidTransaction }).click();
+  await page.getByRole('button', { name: L.confirmVoid }).click();
+  await expect.poll(() => backend.state.sales.filter((s: { status: string }) => s.status === 'voided').length).toBe(1);
+  expect(backend.state.sales.find((s: { id: string }) => s.id === '00000000-0000-4000-8000-0000000000aa').status).toBe('completed');
+});
