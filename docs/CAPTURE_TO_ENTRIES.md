@@ -1,0 +1,47 @@
+# Capture to Entries (pitch MVP)
+
+A merchant sends one photo of a handwritten bookkeeping page to the bot. AI reads it into **draft** entries.
+The merchant reviews and corrects them in the Mini App, then saves them as real sales and expenses.
+Plan approved by the founder on 2026-12-16. Branch: `feat/capture-to-entries`. Staging only; production is on hold.
+
+## Flow
+1. Bot (`server/telegram.mjs`) receives a photo → finds the owner → downloads → hashes → `capture_begin`
+   (duplicate check) → stores the photo privately → replies "Reading your page…".
+2. Extraction (`server/capture-extract.mjs`, Claude vision, structured JSON) → `capture_finish` stores the draft.
+   The AI never writes sales or expenses.
+3. Bot replies with the count, the number needing review and a "Review" Web App button (`?go=capture:<id>`).
+4. Review screen: photo, editable rows, exact-name product match or manual pick, totals by type and currency,
+   MainButton "Save X entries" → confirmation.
+5. `capture_save` (signed-in owner) writes through `create_sale` / `add_expense` in one transaction → completed.
+6. The Mini App asks the Railway gateway to send the "saved" message (`capture_notice`, once).
+
+## Decisions
+| Topic | Decision |
+|---|---|
+| Model | Claude Opus 5.5 to start; cheaper model only after measured accuracy on `/samples` |
+| Stock | Imports never change current stock (`kamrai.capture_no_stock`, set only inside `capture_save`) |
+| Shape | One notebook row = one sale with one line, or one expense |
+| Sale details | Payment `cash`, note `Notebook import`, time = noon Phnom Penh on the notebook date |
+| Expense details | Category from the row, default `other`; note `Notebook import: <name>` |
+| Product match | Exact name (or Khmer name) only; never creates products; unmatched = custom line (cost unknown) |
+| Duplicates | Same photo bytes per shop = one import (`unique (shop_id, photo_sha256)`); failed imports may retry |
+| Double save | `capture_save` locks the import; a completed import returns its stored result and writes nothing |
+| Auth | Mini App uses the Supabase session minted by `telegram-auth` from verified `initData`; SQL checks the owner |
+| Photo | Private bucket `capture-photos`, path `<shop_id>/<import_id>.<ext>`, members read via signed URL |
+| Notice | At most once (`notified_at`); the Mini App's own success screen always shows the result |
+
+## Known limits (pitch)
+- The old Home shows the shop's main currency and the chosen dates only. Demo with a page dated this week,
+  in the shop's currency. Older dates and the other currency are saved and appear in their own periods/reports.
+- One photo at a time; no albums, no import history screen, no fuzzy matching.
+
+## Environment (Railway staging, set by the founder)
+`ANTHROPIC_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET` (the bot needs the service role for drafts).
+
+## Progress
+- [x] Step 1: migration `20260101000016_capture_imports.sql` + `supabase/tests/16_capture.test.sql` (57 checks)
+- [ ] Step 2: extraction service + accuracy run on `/samples`
+- [ ] Step 3: bot photo handler and result message
+- [ ] Step 4: review screen
+- [ ] Step 5: save, notice, success screen
+- [ ] Step 6: error states, staging deploy (approval), Telegram verification, accuracy report
