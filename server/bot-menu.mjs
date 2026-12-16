@@ -15,6 +15,7 @@ export const TEXT = {
       snapshot: (count, sales, profit) => `ថ្ងៃនេះ: លក់ ${count} ដង · ${sales} · ចំណេញ ${profit}`,
       firstSale: 'មិនទាន់មានការលក់ថ្ងៃនេះទេ។ ចុច «🛒 លក់ថ្មី» ដើម្បីកត់ត្រាការលក់ដំបូងរបស់អ្នក។',
       profitMissing: 'ទំនិញខ្លះមិនទាន់មានថ្លៃដើម ដូច្នេះមិនទាន់គណនាចំណេញបាន។ បញ្ចូលថ្លៃដើមក្នុង «🧾 ទំនិញ»។',
+      captureTip: '📒 មានសៀវភៅកត់ត្រា? ចុច «📸 ថតកត់ត្រា» ហើយផ្ញើរូបថតទំព័រ ដើម្បីបញ្ចូលការលក់ និងការចំណាយ។',
       noShop: 'សួស្តី! 👋\nសូមស្វាគមន៍មកកាន់ កម្រៃ។ ចុច «🏪 បើក Kamrai» ដើម្បីរៀបចំហាងរបស់អ្នក។ បន្ទាប់មកផ្ញើ /menu ដើម្បីមើលអាជីវកម្មរបស់អ្នកនៅទីនេះ។',
       error: 'សូមអភ័យទោស មិនអាចបើកព័ត៌មានបានទេឥឡូវនេះ។ សូមព្យាយាមម្តងទៀតបន្តិចទៀត។',
     },
@@ -29,6 +30,7 @@ export const TEXT = {
       today: 'ថ្ងៃនេះ', week: 'សប្តាហ៍នេះ', month: 'ខែនេះ', revenue: 'ចំណូល', profit: 'ចំណេញ', count: n => `ចំនួនការលក់: ${n} ដង`,
       top: '<b>ទំនិញលក់ដាច់បំផុត</b>', noSales: 'មិនទាន់មានការលក់ក្នុងរយៈពេលនេះទេ។', details: '📈 របាយការណ៍លម្អិត' },
     capture: { title: '📸 <b>ថតកត់ត្រា</b>', prompt: 'សូមផ្ញើរូបថតទំព័រសៀវភៅកត់ត្រារបស់អ្នក 📷',
+      how: 'ចុច 📎 នៅខាងក្រោម រួចថតរូប ឬជ្រើសរូបថតពីអាល់ប៊ុម។',
       hint: 'ម្តងមួយទំព័រ ក្នុងពន្លឺល្អ។ មិនទាន់រក្សាទុកអ្វីទេ រហូតដល់អ្នកពិនិត្យ និងបញ្ជាក់។',
       again: 'រូបថតមុនផុតកំណត់ហើយ។ សូមផ្ញើវាម្តងទៀត។', received: '📷 បានទទួលរូបថតហើយ។',
       unavailable: 'មុខងារអានរូបថតសៀវភៅ មិនអាចប្រើបានទេឥឡូវនេះ។ សូមសាកល្បងម្តងទៀតពេលក្រោយ។',
@@ -45,6 +47,7 @@ export const TEXT = {
       snapshot: (count, sales, profit) => `Today: ${count} ${count === 1 ? 'sale' : 'sales'} · ${sales} · profit ${profit}`,
       firstSale: 'No sales yet today. Tap «🛒 New Sale» to record your first one.',
       profitMissing: 'Some products have no cost yet, so profit cannot be worked out. Add costs in «🧾 Products».',
+      captureTip: '📒 Keep a record book? Tap «📸 Capture Entries» and send a photo of a page to add its sales and expenses.',
       noShop: 'Hello! 👋\nWelcome to Kamrai. Tap «🏪 Open Kamrai» to set up your shop. Then send /menu to see your business here.',
       error: 'Sorry, I cannot load your information right now. Please try again in a moment.',
     },
@@ -59,6 +62,7 @@ export const TEXT = {
       today: 'Today', week: 'This Week', month: 'This Month', revenue: 'Revenue', profit: 'Profit', count: n => `Number of sales: ${n}`,
       top: '<b>Best sellers</b>', noSales: 'No sales in this period yet.', details: '📈 Detailed Reports' },
     capture: { title: '📸 <b>Capture Entries</b>', prompt: 'Send a photo of one page of your record book 📷',
+      how: 'Tap 📎 below, then take a photo or choose one from your gallery.',
       hint: 'One page at a time, in good light. Nothing is saved until you review and confirm.',
       again: 'That photo has expired. Please send it again.', received: '📷 Photo received.',
       unavailable: 'Reading notebook photos is not available right now. Please try again later.',
@@ -119,6 +123,7 @@ export function createMenu({ api, store, appLink = null, capture = null, now = (
     const lines = [t.home.hello, t.home.intro, '', `🏪 <b>${esc(data.shop.name)}</b>`, esc(snapshotLine(data, lang))];
     if (!s.sales_count) lines.push('', esc(t.home.firstSale));
     else if (s.profit_minor === null) lines.push('', esc(t.home.profitMissing));
+    if (capture) lines.push('', esc(t.home.captureTip));
     return { text: lines.join('\n'), rows: [
       [app(t.menu.newSale, 'sell'), cb(t.menu.capture, 'menu:capture')],
       [cb(t.menu.todaySales, 'menu:sales'), cb(t.menu.stock, 'menu:stock')],
@@ -185,7 +190,7 @@ export function createMenu({ api, store, appLink = null, capture = null, now = (
   ] });
   const capturePrompt = (lang, again = false) => {
     const t = textOf(lang);
-    return { text: [t.capture.title, '', ...(again ? [esc(t.capture.again)] : []), esc(t.capture.prompt), '', esc(t.capture.hint)].join('\n'),
+    return { text: [t.capture.title, '', ...(again ? [esc(t.capture.again)] : []), esc(t.capture.prompt), esc(t.capture.how), '', esc(t.capture.hint)].join('\n'),
       rows: [[cb(t.common.cancel, 'capture:cancel')]] };
   };
   const notice = (text, lang, back = false) => ({ text: esc(text), rows: [[cb(back ? textOf(lang).common.back : textOf(lang).common.home, 'menu:home')]] });

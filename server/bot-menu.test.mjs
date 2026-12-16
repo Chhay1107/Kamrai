@@ -54,6 +54,7 @@ test('/start and /menu send the main menu with today\'s real figures and the ful
   assert.match(sent.text, /សួស្តី! 👋/);
   assert.match(sent.text, /🏪 <b>Dara &lt;Shop&gt;<\/b>/, 'shop name escaped');
   assert.match(sent.text, /ថ្ងៃនេះ: លក់ 2 ដង · \$7\.50 · ចំណេញ \$4\.50/);
+  assert.match(sent.text, /ចុច «📸 ថតកត់ត្រា» ហើយផ្ញើរូបថតទំព័រ/, 'the menu says where notebook capture starts');
   assert.deepEqual(s.reads.at(-1), [OWNER, 'main'], 'figures read for the sender\'s own Telegram id');
   const rows = sent.reply_markup.inline_keyboard;
   assert.deepEqual(rows.map(r => r.length), [2, 2, 2, 2, 1]);
@@ -169,6 +170,7 @@ test('capture: the menu waits for a photo, Cancel stops it, an unasked photo is 
   await s.tap('menu:capture');
   const prompt = s.last('editMessageText');
   assert.match(prompt.text, /សូមផ្ញើរូបថតទំព័រសៀវភៅកត់ត្រារបស់អ្នក/);
+  assert.match(prompt.text, /ចុច 📎 នៅខាងក្រោម/, 'says how to send the photo');
   assert.deepEqual(s.buttons(prompt).map(b => b.callback_data), ['capture:cancel']);
   assert.equal(s.bot.status().configured, true);
   await s.photo();
@@ -206,7 +208,9 @@ test('capture: an album or file while waiting gets the capture reply and the bot
 
 test('capture off: a clear message with Back, no waiting state', async () => {
   const s = setup({ capture: false });
-  await s.tap('menu:capture');
+  await s.text('/menu');
+  assert.doesNotMatch(s.last('sendMessage').text, /📒/, 'no capture tip when capture is off');
+  await s.tap('menu:capture', 555);
   const edit = s.last('editMessageText');
   assert.match(edit.text, /មុខងារអានរូបថតសៀវភៅ មិនអាចប្រើបានទេ/);
   assert.deepEqual(s.buttons(edit).map(b => b.callback_data), ['menu:home']);

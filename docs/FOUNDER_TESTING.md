@@ -70,7 +70,7 @@ Use the staging bot with your owner test shop. Before C-3, note Home's **Today**
 | C-7 | Tap **Save X entries**, then confirm | "X entries saved" with counts and totals; a Telegram message "Saved X entries…" with **Open Kamrai** arrives | Error, double counts, or no Telegram message |
 | C-8 | Tap **Go to Home** | Today's sales and expenses rose by exactly the saved totals; the sales appear under Recent sales | Figures unchanged or different |
 | C-9 | Open Products: the stock of any matched product | Unchanged (imports never change stock) | Stock went down |
-| C-10 | Send the **same photo** again | "This page is already saved. It will not be added twice." | It is read again or entries double |
+| C-10 | Send the **same photo** again | "This page is already saved. It will not be added twice." with what was saved (counts, totals) and **View saved entries** | It is read again or entries double |
 | C-11 | Open the old **Review entries** button from C-3 again | The saved view is shown; nothing can be saved twice | Review screen with a Save button |
 | C-12 | Send a very blurry photo, then a photo of a blank page | "Too hard to read" with how to retake; then "No sales or expenses found" | Entries invented from either photo |
 | C-13 | Send two photos at once (album) | One reply: "one page at a time"; nothing read | Both read, or several replies |
