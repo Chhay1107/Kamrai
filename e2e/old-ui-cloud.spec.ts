@@ -9,10 +9,10 @@ const ITEM = '00000000-0000-4000-8000-000000000001';
 const C = connectedText('en'), L = t('en');
 const SHOTS = process.env.OLD_UI_SHOTS;
 
-async function shop(page: Page, opts: { cost?: number | null; price?: number; lang?: 'km' | 'en' } = {}) {
+async function shop(page: Page, opts: { cost?: number | null; price?: number; lang?: 'km' | 'en'; hour?: number } = {}) {
   const backend = createBackend({ lang: opts.lang ?? 'en' });
   backend.state.user = { id: 'test-owner', consentAt: '2026-12-12T00:00:00Z' };
-  backend.state.shops.push({ id: 'test-shop', name: 'Pilot test shop', type: 'general', currency: 'KHR', default_exchange_rate: 4100, language: opts.lang ?? 'en', report_hour: 20, completedAt: '2026-12-12T00:00:00Z' });
+  backend.state.shops.push({ id: 'test-shop', name: 'Pilot test shop', type: 'general', currency: 'KHR', default_exchange_rate: 4100, language: opts.lang ?? 'en', report_hour: opts.hour ?? 20, completedAt: '2026-12-12T00:00:00Z' });
   backend.state.items.push({ id: ITEM, shop_id: 'test-shop', name: 'Pilot item', currency: 'KHR', price_minor: opts.price ?? 2500, cost_minor: opts.cost === undefined ? 3000 : opts.cost, stock_qty: 20, track_stock: true, active: true });
   await backend.install(page); await installTelegram(page, { lang: opts.lang ?? 'en' });
   const legacy: string[] = [];
@@ -86,4 +86,68 @@ test('old 4-tab UI on cloud data: server figures, Guardian alert, confirmed edit
   await page.getByRole('alertdialog').getByRole('button', { name: C.confirm, exact: true }).click();
   await expect.poll(() => backend.state.shops[0].digest_enabled ?? true).toBe(!before);
   expect(legacy).toEqual([]);
+});
+
+test('void is offered only for sales of the current business day (server rule)', async ({ page }) => {
+  const { backend } = await shop(page);
+  const line = { id: 'old-line', item_id: ITEM, name: 'Pilot item', qty: 1, unit_price_minor: 2500, discount_minor: 0, line_net_minor: 2500, unit_cost_minor: 3000, line_cost_minor: 3000 };
+  backend.state.sales.push({ id: '00000000-0000-4000-8000-0000000000aa', shop_id: 'test-shop', lines: [line], total: 2500, total_minor: 2500, currency: 'KHR', exchange_rate: 4100,
+    created_at: '2026-12-11T05:00:00Z', business_date: '2026-12-11', currency_paid: 'KHR', paid_minor: 2500, status: 'completed', payment_method: 'cash' });
+  await page.reload();
+  await expect(page.getByRole('navigation').getByRole('button', { name: L.navHome })).toBeVisible();
+  await sell(page, experience('en').sellAnyway);
+  await page.getByRole('button', { name: L.backToHome ?? 'Back to home' }).click();
+  await page.getByRole('button', { name: L.seeAll }).first().click();
+  const rows = page.getByRole('main').getByRole('button').filter({ hasText: '2,500 ៛' });
+  await expect(rows).toHaveCount(2);
+  // Oldest is last: yesterday's sale has no Void button.
+  await rows.last().click();
+  await expect(page.getByText(L.transactionDetailTitle).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: L.voidTransaction })).toHaveCount(0);
+  await page.getByRole('button', { name: /back/i }).first().click();
+  // Today's sale can still be voided on the server.
+  await rows.first().click();
+  await page.getByRole('button', { name: L.voidTransaction }).click();
+  await page.getByRole('button', { name: L.confirmVoid }).click();
+  await expect.poll(() => backend.state.sales.filter((s: { status: string }) => s.status === 'voided').length).toBe(1);
+  expect(backend.state.sales.find((s: { id: string }) => s.id === '00000000-0000-4000-8000-0000000000aa').status).toBe('completed');
+});
+
+test('invoice PDF waits until an offline sale is saved on the server', async ({ page }) => {
+  const { backend } = await shop(page);
+  await page.route('**/rest/v1/rpc/create_sale', route => route.abort('internetdisconnected'));
+  await tab(page, L.navSales);
+  await page.getByText('Pilot item', { exact: true }).first().click();
+  await page.getByRole('button', { name: L.viewCart, exact: true }).click();
+  await page.getByRole('button', { name: L.continueToPayment, exact: true }).click();
+  await page.getByRole('button', { name: experience('en').sellAnyway, exact: true }).click();
+  await expect(page.getByText(experience('en').provisional)).toBeVisible();
+  await page.getByRole('button', { name: L.backToHome }).click();
+  await page.getByRole('button', { name: L.seeAll }).first().click();
+  await page.getByRole('main').getByRole('button').filter({ hasText: '2,500 ៛' }).first().click();
+  const download = page.getByRole('button', { name: L.downloadInvoice });
+  await expect(download).toBeDisabled();
+  await expect(page.getByText(experience('en').pending).first()).toBeVisible();
+  await page.unroute('**/rest/v1/rpc/create_sale');
+  await page.getByRole('button', { name: experience('en').retry, exact: true }).click();
+  await expect.poll(() => backend.state.sales.length).toBe(1);
+  await expect(download).toBeEnabled();
+});
+
+test('a business day that changes while the app is open moves report dates to the new day', async ({ page }) => {
+  const { backend } = await shop(page);
+  await tab(page, L.navReports);
+  await expect(page.getByText('2026-12-12', { exact: true })).toBeVisible();
+  backend.state.businessDate = '2026-12-13';
+  await tab(page, L.navHome);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await tab(page, L.navReports);
+  await expect(page.getByText('2026-12-13', { exact: true })).toBeVisible();
+});
+
+test('a report hour chosen in onboarding outside 19:00-22:00 shows as selected', async ({ page }) => {
+  await shop(page, { hour: 18 });
+  await page.getByRole('button', { name: /settings/i }).first().click();
+  await page.getByRole('button', { name: /Telegram daily reports/ }).click();
+  await expect(page.getByRole('button', { name: '18:00' })).toHaveAttribute('aria-pressed', 'true');
 });

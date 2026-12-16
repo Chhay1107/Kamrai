@@ -114,7 +114,14 @@ export function createBackend(opts: BackendOptions) {
           status: 'completed', note: a.p_note, payment: a.p_payment_method, payment_method: a.p_payment_method };
         s.sales.push(row); return ok(row);
       }
-      case 'void_sale': { const x = s.sales.find((q) => q.id === a.p_sale_id); if (x) x.status = 'voided'; return ok(x ?? null); }
+      case 'void_sale': {
+        const x = s.sales.find((q) => q.id === a.p_sale_id);
+        if (!x) return fail('sale_not_found');
+        // Same rule as SQL void_sale: only sales of the current business day can be voided.
+        if (x.status === 'completed' && x.business_date !== s.businessDate) return fail('void_only_same_day');
+        if (x.status === 'completed') x.status = 'voided';
+        return ok(x);
+      }
       case 'complete_onboarding': {
         const shop = s.shops[0];
         if (!shop.completedAt) {

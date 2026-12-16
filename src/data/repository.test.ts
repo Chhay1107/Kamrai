@@ -123,3 +123,11 @@ test('saved customization is mapped from the server row (category, icon, photo, 
   const plain = productFromRow({ ...row, name_km: '', category: '', visual: '', photo_url: null, frequently_sold: undefined, verified: undefined } as any, profile);
   assert.deepEqual([plain.visual, plain.photoUrl, plain.verified], ['package', undefined, true]);
 });
+test('after the business day changes, reloading lists sales up to the new day', async () => {
+  const ranges: string[] = [];
+  const repo = createPostgresRepository('s', profile, api({ listSales: async (_shop, _from, to) => { ranges.push(to); return []; } }), '2026-12-15');
+  await repo.load();
+  repo.businessDate = '2026-12-16';
+  await repo.load();
+  assert.deepEqual(ranges, ['2026-12-15', '2026-12-16']);
+});

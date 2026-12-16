@@ -57,6 +57,8 @@ export function createApp({ store, bot, now = () => new Date(), distDir = resolv
         if (!download || download.expires < Date.now()) throw error('Download expired. Create the PDF again.', 404);
         response.writeHead(200, { 'Content-Type': 'application/pdf', 'Cache-Control': 'no-store',
           'Content-Disposition': `attachment; filename="${download.filename}"`, 'Referrer-Policy': 'no-referrer',
+          // Telegram Web's downloadFile fetches the file from web.telegram.org (Mini Apps docs, DownloadFileParams).
+          'Access-Control-Allow-Origin': 'https://web.telegram.org',
           'X-Content-Type-Options': 'nosniff', 'Content-Length': download.buffer.length });
         return response.end(request.method === 'HEAD' ? undefined : download.buffer);
       }
@@ -253,7 +255,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   if (miniAppOnly && !postgresDocuments && (!token || pilotInviteCode.length < 12)) throw new Error('Set the bot token and a private pilot invitation code of at least 12 characters.');
   if (publicAppUrl && !/^https:\/\/[^/]+/.test(publicAppUrl)) throw new Error('PUBLIC_APP_URL must use HTTPS.');
   const botApi = token ? telegramApi(token) : null;
-  const bot = createBot({ store, api: botApi, publicAppUrl });
+  const bot = createBot({ store, api: botApi, publicAppUrl, cloud: Boolean(postgresDocuments) });
   const server = createApp({ store, bot, botToken: token, pilotInviteCode, miniAppOnly, publicAppUrl, postgresDocuments, botApi });
   server.listen(Number(process.env.PORT || 3001), process.env.HOST || '127.0.0.1', () => {
     console.log('Kamrai report server started.');

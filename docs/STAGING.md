@@ -2,7 +2,22 @@
 
 Isolated Telegram Mini App staging for the founder. **Not a merchant pilot.** No production service, bot, database or Supabase project is changed.
 
-## Current staging (redeployed 2026-12-15 from branch `old-ui-cloud` `f3c1bac`, founder-approved)
+## Current staging (redeployed 2026-12-16 from branch `fix/mvp-audit-repairs` `8ef6f38`, founder-approved)
+
+The 2026-12-16 audit repairs on top of `main` (old 4-tab UI on cloud data): bot commands for cloud owners open the app,
+`/stop` no longer claims to stop reports, Void only for today's sales, no staff invite, Telegram Web PDF download header,
+invoice PDF waits for an offline sale to sync, business date refreshes while the app is open, saved report hour shown.
+- **App-only:** no migration, no Edge Function or secret change. No backup taken (nothing in the database changes).
+- **Railway** `kamrai-staging` deployment `65bb9528…` SUCCESS, from a clean worktree of `8ef6f38`; production deployment unchanged (`8358eb4f…`, 2026-12-11).
+- **Checks:** health 200, page `no-cache`, bundle has the staging ref and no `zdge` or `service_role`, new copy present;
+  bot `getMyCommands` is now only `/app` and `/help` (server started in cloud mode), menu button points to staging, no webhook.
+  Production health 200 before and after.
+- **Verify scripts (2026-12-16, after deploy):** `staging-hosted-verify.mjs` **33/33** (test shops `B6 TEST A/B mxpiv4zu`);
+  `staging-ui-verify.mjs` **14 pass, 0 blocked, 0 fail** (test shop `B6 UI TEST mxpivl38`). Synthetic Telegram-signed
+  owners with fake ids and a simulated Telegram shell: **not a real Telegram client**. Test records left labelled in staging.
+- **Next:** phone checks R-1 to R-10 in [FOUNDER_TESTING.md](FOUNDER_TESTING.md).
+
+## Previous staging (redeployed 2026-12-15 from branch `old-ui-cloud` `f3c1bac`, founder-approved)
 
 Old 4-tab UI on cloud data with the Kamrai brand, plus daily and weekly Telegram PDFs (see `docs/OLD_UI_CLOUD.md`).
 The P0–P2 redesign below is no longer live on staging.

@@ -21,6 +21,9 @@ test('repeated history rows fail visibly rather than loop or silently drop recor
 });
 test('only approved Telegram destinations are accepted', () => {
   assert.deepEqual(parseLaunchTarget('review'), { screen: 'daily-review' });
+  assert.deepEqual(parseLaunchTarget('reports'), { screen: 'reports' });
+  assert.deepEqual(parseLaunchTarget('sales'), { screen: 'sales-history' });
+  assert.deepEqual(parseLaunchTarget('telegram'), { screen: 'telegram' });
   assert.deepEqual(parseLaunchTarget('item:00000000-0000-4000-8000-000000000001'), { screen: 'product-detail', itemId: '00000000-0000-4000-8000-000000000001' });
   for (const value of ['javascript:alert(1)', 'item:../other-shop', 'unknown', 'item:undefined']) assert.deepEqual(parseLaunchTarget(value), { screen: 'home' });
 });

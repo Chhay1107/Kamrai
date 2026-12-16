@@ -1046,7 +1046,7 @@ export const SalesHistoryScreen: React.FC = () => {
 
 /* ---------------- SCREEN 11: TRANSACTION DETAILS ---------------- */
 export const TransactionDetailScreen: React.FC = () => {
-  const { shop, sales, selectedSaleId, voidSale, goBack, reloadRepository, showToast } = useApp();
+  const { shop, sales, selectedSaleId, voidSale, goBack, reloadRepository, showToast, businessDate } = useApp();
   const [voiding, setVoiding] = useState(false);
   const labels = t(shop.language);
   const { repositoryMode } = useApp();
@@ -1148,7 +1148,8 @@ export const TransactionDetailScreen: React.FC = () => {
           </div>
         </section>
 
-        {sale.status === 'completed' && (
+        {/* Cloud shop: the server voids only sales of the current business day (SQL void_sale). */}
+        {sale.status === 'completed' && (!repositoryMode || (sale.businessDate ?? businessDate) === businessDate) && (
           <div className="pt-2">
             <Button variant="destructive" onClick={() => setConfirmVoidOpen(true)}>
               {labels.voidTransaction}

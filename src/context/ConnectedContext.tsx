@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useCallback, type ReactNode, useEffect, useRef, type DependencyList } from 'react';
-import type { ShopBootstrap } from '../lib/db';
+import { getShopBootstrap, type ShopBootstrap } from '../lib/db';
 import type { Client } from '../onboarding/api';
 
 interface ConnectedValue { bootstrap: ShopBootstrap; client: Client; revision: number; businessDate: string; setBusinessDate: (date: string) => void; reviewDate: string | null; setReviewDate: (date: string | null) => void; refresh: () => void }
@@ -9,6 +9,22 @@ export function ConnectedProvider({ bootstrap, client, children }: { bootstrap: 
   const [reviewDate, setReviewDate] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision(v => v + 1), []);
+  // The business day comes from the server (Phnom Penh), never the phone clock. Re-read it when the Mini App
+  // comes back to the foreground and every few minutes, so an app left open past midnight moves to the new day.
+  const current = useRef(businessDate); current.current = businessDate;
+  useEffect(() => {
+    let active = true;
+    const check = () => {
+      if (document.visibilityState === 'hidden') return;
+      void getShopBootstrap().then(b => {
+        if (!active || !b?.business_date || b.business_date === current.current) return;
+        setBusinessDate(b.business_date); refresh();
+      }).catch(() => { /* offline: keep the last known day */ });
+    };
+    const timer = setInterval(check, 5 * 60_000);
+    document.addEventListener('visibilitychange', check); window.addEventListener('online', check);
+    return () => { active = false; clearInterval(timer); document.removeEventListener('visibilitychange', check); window.removeEventListener('online', check); };
+  }, [refresh]);
   return <Context.Provider value={{ bootstrap, client, revision, businessDate, setBusinessDate, reviewDate, setReviewDate, refresh }}>{children}</Context.Provider>;
 }
 export const useConnected = () => useContext(Context);

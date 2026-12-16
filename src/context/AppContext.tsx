@@ -247,6 +247,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode; account?: MiniAp
     } catch { if (version === mutationVersion.current) setRepositoryStatus('pending'); }
     finally { syncing.current = false; }
   }, [repository]);
+  // Keep the repository on the server's current business day (sales list range, default expense date).
+  useEffect(() => { if (repository && connected?.businessDate) repository.businessDate = connected.businessDate; }, [repository, connected?.businessDate]);
   const reloadRepository = useCallback(async () => {
     if (!repository) return;
     const version = ++mutationVersion.current;

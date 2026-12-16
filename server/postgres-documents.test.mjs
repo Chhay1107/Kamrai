@@ -51,6 +51,9 @@ test('native download requires prior owner authorization and creates no legacy s
     assert.equal(response.status,200); const download=await response.json();
     assert.match(download.url,/^https:\/\/kamrai.example\/api\/documents\/download\/[A-Za-z0-9_-]{43}\.pdf$/);
     const pdf=await fetch(h.base+new URL(download.url).pathname); assert.equal(pdf.status,200); await pdf.arrayBuffer();
+    // Telegram's downloadFile on web.telegram.org fetches the file cross-origin.
+    assert.equal(pdf.headers.get('access-control-allow-origin'),'https://web.telegram.org');
+    assert.match(pdf.headers.get('content-disposition'),/^attachment; filename="kamrai-invoice\.pdf"$/);
     assert.equal(h.store.db.prepare('select count(*) n from sessions').get().n,0);
     assert.equal(h.calls[0].headers.apikey,'test-anon-key'); assert.match(h.calls[0].headers.authorization,/^Bearer /);
   } finally { await h.close(); }

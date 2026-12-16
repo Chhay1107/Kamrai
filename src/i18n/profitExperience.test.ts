@@ -10,3 +10,8 @@ test('bad_range gives a localized date correction rather than a connection retry
     assert.match(message, lang === 'en' ? /date|range/i : /ថ្ងៃ/);
   }
 });
+
+test('void rejections from the server get specific messages', () => {
+  assert.equal(writeError(new Error('void_only_same_day: use refund_sale'), 'en'), experience('en').voidSameDay);
+  assert.equal(writeError(new Error('sale_not_found'), 'km'), experience('km').saleNotSynced);
+});

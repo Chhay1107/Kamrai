@@ -15,6 +15,7 @@ const en = {
   loading: 'Loading your shop…', loadError: 'Your shop could not be loaded. Check your connection or reopen Kamrai from Telegram.',
   unavailable: 'This view is not available yet', unavailableBody: 'Continue recording sales and expenses. Your saved records stay in your shop.',
   sell: 'Sell', expenses: 'Expenses', products: 'Products', provisional: 'Waiting to sync · receipt total is provisional',
+  voidSameDay: 'Only sales from today can be voided.', saleNotSynced: 'This sale is still waiting to sync. Try again once it is saved.',
   financialPending: 'Profit is not available for this receipt yet.', historyPending: 'Earlier sales are not loaded in this view yet.',
 };
 const km: typeof en = {
@@ -33,6 +34,7 @@ const km: typeof en = {
   loading: 'កំពុងទាញយកទិន្នន័យហាង…', loadError: 'មិនអាចទាញយកទិន្នន័យហាងបាន។ សូមពិនិត្យអ៊ីនធឺណិត ឬបើក កម្រៃ ឡើងវិញពី Telegram។',
   unavailable: 'ទំព័រនេះមិនទាន់អាចប្រើបាន', unavailableBody: 'សូមបន្តកត់ត្រាការលក់ និងចំណាយ។ កំណត់ត្រាដែលបានរក្សាទុកនៅក្នុងហាងរបស់អ្នក។',
   sell: 'លក់', expenses: 'ចំណាយ', products: 'ទំនិញ', provisional: 'កំពុងរង់ចាំផ្ញើ · ទឹកប្រាក់វិក្កយបត្រជាបណ្ដោះអាសន្ន',
+  voidSameDay: 'អាចលុបចោលបានតែការលក់ថ្ងៃនេះប៉ុណ្ណោះ។', saleNotSynced: 'ការលក់នេះកំពុងរង់ចាំផ្ញើ។ សូមសាកម្ដងទៀត បន្ទាប់ពីរក្សាទុករួច។',
   financialPending: 'មិនទាន់អាចបង្ហាញចំណេញសម្រាប់វិក្កយបត្រនេះ។', historyPending: 'មិនទាន់ទាញយកការលក់ពីមុនក្នុងទំព័រនេះ។',
 };
 export const experience = (language: Language) => language === 'km' ? km : en;
@@ -45,6 +47,8 @@ export function writeError(error: unknown, language: Language): string {
   if (key === 'bad_qty') return experience(language).invalidQuantity;
   if (key === 'text_too_long') return experience(language).noteTooLong;
   if (key === 'future_date') return experience(language).futureDate;
+  if (key === 'void_only_same_day') return experience(language).voidSameDay;
+  if (key === 'sale_not_found') return experience(language).saleNotSynced;
   if (['bad_amount', 'bad_price', 'insufficient_payment', 'discount_exceeds_total'].includes(key)) return experience(language).invalidAmount;
   if (['not_authenticated', 'not_a_member', 'not_the_owner', 'consent_required'].includes(key)) return experience(language).loadError;
   return experience(language).error;
