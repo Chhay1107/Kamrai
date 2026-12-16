@@ -32,9 +32,10 @@ export function productFromRow(row: db.Item, profile: ShopProfile): Product {
 export function createPostgresRepository(shopId: string, profile: ShopProfile, api: RepositoryApi = db, businessDate?: string): Repository {
   const minor = (n: number) => toMinor(n, profile.currency, profile.exchangeRate);
   const amount = (n: number) => fromMinor(n, profile.currency, profile.exchangeRate);
-  return {
+  const repository: Repository = {
     shopId, profile, businessDate,
     async load() {
+      const businessDate = repository.businessDate;   // the current server day; it can move while the app is open
       const [items, expenses, queuedExpenses, queuedSales] = await Promise.all([api.listItems(shopId), api.listExpenses(shopId, '1970-01-01', '9999-12-31'), api.listQueuedExpenses(), api.listQueuedSales()]);
       const pendingExpenses = queuedExpenses.filter(row => row.input.shopId === shopId && row.status === 'pending' && !expenses.some(e => e.id === row.id));
       const products = items.map(row => {
@@ -64,7 +65,7 @@ export function createPostgresRepository(shopId: string, profile: ShopProfile, a
     },
     async addExpense(expense, id) {
       const result = await api.addExpense({ id, shopId, currency: profile.currency, amountMinor: minor(expense.amount), category: expense.category,
-        expenseDate: expense.date || businessDate, note: expense.note });
+        expenseDate: expense.date || repository.businessDate, note: expense.note });
       if (result.status === 'rejected') throw new Error(result.error);
       return { status: result.status, expense: result.status === 'synced'
         ? { id, amount: amount(result.expense.amount_minor), category: result.expense.category as Expense['category'], date: result.expense.expense_date, note: result.expense.note ?? undefined, createdAt: result.expense.created_at }
@@ -111,6 +112,7 @@ export function createPostgresRepository(shopId: string, profile: ShopProfile, a
       return { pending: rows.filter(row => row.status === 'pending').length, failed: rows.filter(row => row.status === 'failed').length };
     },
   };
+  return repository;
 }
 
 /** Preserve server totals, per-sale currency/rate and line allocations; no client profit calculation. */

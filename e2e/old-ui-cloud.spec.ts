@@ -133,3 +133,14 @@ test('invoice PDF waits until an offline sale is saved on the server', async ({ 
   await expect.poll(() => backend.state.sales.length).toBe(1);
   await expect(download).toBeEnabled();
 });
+
+test('a business day that changes while the app is open moves report dates to the new day', async ({ page }) => {
+  const { backend } = await shop(page);
+  await tab(page, L.navReports);
+  await expect(page.getByText('2026-12-12', { exact: true })).toBeVisible();
+  backend.state.businessDate = '2026-12-13';
+  await tab(page, L.navHome);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await tab(page, L.navReports);
+  await expect(page.getByText('2026-12-13', { exact: true })).toBeVisible();
+});
