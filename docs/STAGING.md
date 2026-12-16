@@ -28,6 +28,9 @@ Notebook capture (photo -> reviewed sales/expenses) on top of the audit repairs.
   (`railway variable delete … --environment production --service kamrai`); staging kept it; the delete did not redeploy, so
   the running production container still has it in memory until production next restarts. Health 200 after. After any
   Railway variable change, list variable **names** in both environments.
+- **Phone finding (14:00 +07):** the real Telegram MainButton stayed blue while switched off, so Save looked broken on a
+  page whose rows all needed checking. Fixed in `aeb87f0` (button reads "Check N entries first" and opens the next row);
+  deployed `8bdc1610…` SUCCESS, health 200; production unchanged (`31544f2f…`).
 - **Next:** phone checks C-1 to C-14 in [FOUNDER_TESTING.md](FOUNDER_TESTING.md).
 
 ## Previous staging (redeployed 2026-12-16 from branch `fix/mvp-audit-repairs` `8ef6f38`, founder-approved)
