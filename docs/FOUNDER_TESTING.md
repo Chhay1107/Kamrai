@@ -76,6 +76,30 @@ Use the staging bot with your owner test shop. Before C-3, note Home's **Today**
 | C-13 | Send two photos at once (album) | One reply: "one page at a time"; nothing read | Both read, or several replies |
 | C-14 | Send a page with a riel row (dollar shop) and open it | That row is marked Incomplete: "This shop records in dollars…" | It saves in riel |
 
+With the bot menu (branch `feat/bot-menu`), tap **📸** first, or tap **Read this page** after sending the photo.
+
+## Bot main menu checks
+
+Branch `feat/bot-menu` (see [BOT_MENU.md](BOT_MENU.md)). Use the staging bot with your owner test shop. Before
+M-2, note Home's **Today** figures.
+
+| # | Do this on the phone | Pass | Fail |
+|---|---|---|---|
+| M-1 | Send `/start` | One message, in Khmer: greeting, your shop name, "ថ្ងៃនេះ: លក់ N ដង · total · ចំណេញ …", 9 buttons in 2 columns and Open Kamrai | English, no figures, or a second message |
+| M-2 | Compare the figures with Home | Same number of sales, same total, same profit (or "not available" when Home warns about missing costs) | Any difference |
+| M-3 | Tap **💰 ការលក់ថ្ងៃនេះ**, then **⬅️** | The same message changes to today's sales (payments, 5 recent sales), then back to the menu | A new message appears, or wrong figures |
+| M-4 | Tap **💰** quickly 3 times | Nothing changes; no extra messages | Duplicate messages |
+| M-5 | Tap **📦 ស្តុក** | Low products, out of stock first; tapping a ➕ product opens its screen with **Restock** | Healthy products listed, or the wrong screen |
+| M-6 | Tap **📊**, then **សប្តាហ៍នេះ** and **ខែនេះ** | Same message updates; ✓ moves; figures match Reports for the same period | Figures differ from Reports |
+| M-7 | Tap **🛒 លក់ថ្មី**, **🧾 ទំនិញ**, **🏪 បើក Kamrai** and each **⚙️** button | New sale, Products, Home, Settings (×2), Telegram reports open | Another screen |
+| M-8 | Tap **🌐**, then **English** | The menu redraws in English at once; later screens and capture replies are English; the Mini App opens in English | Mixed languages |
+| M-9 | After the bot restarts (any redeploy), send `/menu` | Still English. Switch back to Khmer | Khmer again |
+| M-10 | Tap **📸**, then **❌ បោះបង់**, then send a notebook photo | Cancel shows the menu; the photo is **not** read: the bot asks "Read this page?" | The photo is read straight away |
+| M-11 | Tap **📸 អានទំព័រនេះ** | "Reading your page…", then the summary with **Review entries** and **🏠 Main Menu** | Nothing, or no Main Menu button |
+| M-12 | Tap **📸** in the menu and send a photo | Read straight away | Asks again |
+| M-13 | Save the page in the review screen | The "Saved" message shows today's new figures and **🏠 Main Menu** | Old figures, or no button |
+| M-14 | From another Telegram account with no shop, send `/start` | Welcome with only Open Kamrai and Language; no figures | Another shop's figures |
+
 ## Native Khmer review
 
 Give [KHMER_REVIEW.md](KHMER_REVIEW.md) to a native Khmer retailer/reviewer. Review the exact on-screen wording and generated digest samples; supply corrections by source key. No native approval has been received. The samples are generated locally and are not live Telegram messages.
