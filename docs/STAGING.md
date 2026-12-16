@@ -24,7 +24,9 @@ Notebook capture (photo -> reviewed sales/expenses) on top of the audit repairs.
   First real accuracy run on the sample page: 3/3 rows correct, ≈ $0.047.
 - **Incident (11:21 +07):** `railway variable set ANTHROPIC_API_KEY --stdin --environment staging --service kamrai-staging`
   also wrote the variable to **production** (`kamrai`), which redeployed production (`31544f2f…`, reason "redeploy", same
-  build as `8358eb4f`, health 200). Production code does not read it. Removal awaits the founder's decision. After any
+  build as `8358eb4f`, health 200). Production code does not read it. Removed from production on the founder's OK
+  (`railway variable delete … --environment production --service kamrai`); staging kept it; the delete did not redeploy, so
+  the running production container still has it in memory until production next restarts. Health 200 after. After any
   Railway variable change, list variable **names** in both environments.
 - **Next:** phone checks C-1 to C-14 in [FOUNDER_TESTING.md](FOUNDER_TESTING.md).
 
