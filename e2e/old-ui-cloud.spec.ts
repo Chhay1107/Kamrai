@@ -112,3 +112,24 @@ test('void is offered only for sales of the current business day (server rule)',
   await expect.poll(() => backend.state.sales.filter((s: { status: string }) => s.status === 'voided').length).toBe(1);
   expect(backend.state.sales.find((s: { id: string }) => s.id === '00000000-0000-4000-8000-0000000000aa').status).toBe('completed');
 });
+
+test('invoice PDF waits until an offline sale is saved on the server', async ({ page }) => {
+  const { backend } = await shop(page);
+  await page.route('**/rest/v1/rpc/create_sale', route => route.abort('internetdisconnected'));
+  await tab(page, L.navSales);
+  await page.getByText('Pilot item', { exact: true }).first().click();
+  await page.getByRole('button', { name: L.viewCart, exact: true }).click();
+  await page.getByRole('button', { name: L.continueToPayment, exact: true }).click();
+  await page.getByRole('button', { name: experience('en').sellAnyway, exact: true }).click();
+  await expect(page.getByText(experience('en').provisional)).toBeVisible();
+  await page.getByRole('button', { name: L.backToHome }).click();
+  await page.getByRole('button', { name: L.seeAll }).first().click();
+  await page.getByRole('main').getByRole('button').filter({ hasText: '2,500 ៛' }).first().click();
+  const download = page.getByRole('button', { name: L.downloadInvoice });
+  await expect(download).toBeDisabled();
+  await expect(page.getByText(experience('en').pending).first()).toBeVisible();
+  await page.unroute('**/rest/v1/rpc/create_sale');
+  await page.getByRole('button', { name: experience('en').retry, exact: true }).click();
+  await expect.poll(() => backend.state.sales.length).toBe(1);
+  await expect(download).toBeEnabled();
+});
