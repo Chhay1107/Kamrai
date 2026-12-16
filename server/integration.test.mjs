@@ -165,3 +165,45 @@ test('replacing a bot clears old chat bindings and update offsets', t => {
   assert.equal(f.store.offset(), 0);
   assert.equal(f.store.get(f.shop.id).chat_id, null);
 });
+
+test('cloud mode: report commands for a Supabase-only owner open the app instead of asking to connect', async t => {
+  const store = createStore(':memory:'); t.after(() => store.close());
+  const sent = [];
+  const bot = createBot({ store, publicAppUrl: 'https://app.example.test/', cloud: true,
+    api: async (method, params) => { sent.push({ method, params }); return { message_id: sent.length }; } });
+  const expected = { '/profit': 'home', '/daily': 'reports', '/weekly': 'reports', '/invoice 12': 'sales', '/stop': 'telegram', '/help': 'home', 'hello': 'home' };
+  for (const [text, go] of Object.entries(expected)) {
+    sent.length = 0;
+    await bot.handleUpdate({ message: { chat: { id: 4242, type: 'private' }, text } });
+    assert.equal(sent.length, 1, text);
+    const { text: reply, reply_markup } = sent[0].params;
+    assert.doesNotMatch(reply, /ភ្ជាប់ហាង/, `${text} must not ask to connect a shop`);
+    assert.doesNotMatch(reply, /បានផ្តាច់/, `${text} must not claim reports were stopped`);
+    assert.equal(reply_markup.inline_keyboard[0][0].web_app.url, `https://app.example.test/?go=${go}`, text);
+  }
+});
+
+test('cloud mode: a chat with a linked legacy shop keeps the legacy commands', async t => {
+  const f = fixture(); t.after(() => f.store.close());
+  const bot = createBot({ store: f.store, api: async (method, params) => { f.messages.push(params); return { message_id: 1 }; }, now: f.now, cloud: true, publicAppUrl: 'https://app.example.test' });
+  f.store.claim(f.store.pair(f.shop.id, f.now()), { id: 123 }, f.now());
+  await bot.handleUpdate({ message: { chat: { id: 123, type: 'private' }, text: '/profit' } });
+  assert.match(f.messages.at(-1).text, /Test shop/);
+  await bot.handleUpdate({ message: { chat: { id: 123, type: 'private' }, text: '/stop' } });
+  assert.equal(f.store.get(f.shop.id).chat_id, null);
+});
+
+test('cloud mode: the command menu lists only commands that work for cloud owners', async t => {
+  const store = createStore(':memory:'); t.after(() => store.close());
+  const calls = [];
+  const bot = createBot({ store, publicAppUrl: 'https://app.example.test', cloud: true, api: async (method, params) => {
+    calls.push({ method, params });
+    if (method === 'getMe') return { id: 1, username: 'CloudBot' };
+    if (method === 'getWebhookInfo') return { url: '' };
+    if (method === 'getUpdates') { void bot.stop(); return []; }
+    return true;
+  } });
+  bot.start(); await bot.stop();
+  const commands = calls.find(c => c.method === 'setMyCommands').params.commands.map(c => c.command);
+  assert.deepEqual(commands, ['app', 'help']);
+});

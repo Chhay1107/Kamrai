@@ -42,7 +42,18 @@ export function telegramApi(token, fetchImpl = fetch) {
   };
 }
 
-export function createBot({ store, api, now = () => new Date(), timeZone = REPORT_TIME_ZONE, publicAppUrl = '' }) {
+// Cloud (Supabase) owners have no shop in this SQLite store: their reports live in the Mini App and the
+// scheduled Supabase digest. Their commands answer with a button that opens the matching screen.
+const CLOUD_REPLIES = {
+  '/profit': ['home', 'ចំណេញថ្ងៃនេះ មាននៅទំព័រដើមក្នុង កម្រៃ។'],
+  '/daily': ['reports', 'របាយការណ៍ PDF ប្រចាំថ្ងៃ និងប្រចាំសប្តាហ៍ មាននៅទំព័ររបាយការណ៍ក្នុង កម្រៃ។ របាយការណ៍ប្រចាំថ្ងៃក៏ផ្ញើមកទីនេះដោយស្វ័យប្រវត្តិ តាមម៉ោងដែលអ្នកបានជ្រើស។'],
+  '/weekly': ['reports', 'របាយការណ៍ PDF ប្រចាំថ្ងៃ និងប្រចាំសប្តាហ៍ មាននៅទំព័ររបាយការណ៍ក្នុង កម្រៃ។ របាយការណ៍ប្រចាំថ្ងៃក៏ផ្ញើមកទីនេះដោយស្វ័យប្រវត្តិ តាមម៉ោងដែលអ្នកបានជ្រើស។'],
+  '/invoice': ['sales', 'វិក្កយបត្រ PDF មាននៅក្នុងប្រវត្តិការលក់ក្នុង កម្រៃ៖ ចុចលើការលក់ ហើយទាញយក PDF។'],
+  '/stop': ['telegram', 'ដើម្បីបញ្ឈប់របាយការណ៍ប្រចាំថ្ងៃ សូមបើក កម្រៃ → របាយការណ៍ Telegram ហើយបិទ «ផ្ញើរបាយការណ៍ប្រចាំថ្ងៃ»។'],
+};
+const CLOUD_HELP = 'សូមស្វាគមន៍មកកាន់ កម្រៃ។ ចុច «បើក កម្រៃ» ដើម្បីលក់ មើលចំណេញ និងទាញយករបាយការណ៍។ របាយការណ៍ប្រចាំថ្ងៃផ្ញើមកទីនេះដោយស្វ័យប្រវត្តិ តាមម៉ោងដែលអ្នកបានជ្រើស។';
+
+export function createBot({ store, api, now = () => new Date(), timeZone = REPORT_TIME_ZONE, publicAppUrl = '', cloud = false }) {
   let stopping = false;
   let schedulerRunning = false;
   let pollingTask;
@@ -53,6 +64,10 @@ export function createBot({ store, api, now = () => new Date(), timeZone = REPOR
   const openApp = chatId => api('sendMessage', { chat_id: chatId,
     text: 'បើក កម្រៃ ដើម្បីសាកល្បងហាងរបស់អ្នក។ គណនី និងទិន្នន័យហាងរបស់អ្នកមានដោយឡែក។',
     reply_markup: { inline_keyboard: [[{ text: 'បើក កម្រៃ', web_app: { url: publicAppUrl } }]] } });
+
+  const appLink = go => `${publicAppUrl.replace(/\/$/, '')}/?go=${go}`;
+  const cloudReply = (chatId, go, text) => api('sendMessage', { chat_id: chatId, text,
+    ...(publicAppUrl ? { reply_markup: { inline_keyboard: [[{ text: 'បើក កម្រៃ', web_app: { url: appLink(go) } }]] } } : {}) });
 
   async function connectOwner(shop) {
     if (!shop.owner_id) throw Object.assign(new Error('Sign in with Telegram first.'), { status: 401 });
@@ -105,6 +120,13 @@ export function createBot({ store, api, now = () => new Date(), timeZone = REPOR
     if (!message || message.chat?.type !== 'private' || !message.text) return;
     const [command, token] = message.text.trim().split(/\s+/);
     const cmd = command.split('@')[0].toLowerCase();
+    // A chat with a linked legacy shop keeps the legacy commands below.
+    const opensOrPairs = cmd === '/app' || (cmd === '/start' && (token || publicAppUrl));
+    if (cloud && !opensOrPairs && !store.forChat(message.chat.id).length) {
+      const [go, text] = CLOUD_REPLIES[cmd] ?? ['home', CLOUD_HELP];
+      await cloudReply(message.chat.id, go, text);
+      return;
+    }
     if (publicAppUrl && (cmd === '/app' || (cmd === '/start' && !token))) {
       await openApp(message.chat.id);
     } else if (cmd === '/start' && token) {
@@ -168,7 +190,10 @@ export function createBot({ store, api, now = () => new Date(), timeZone = REPOR
           if (!me.username) throw new TelegramError('missing_username');
           store.bindBot(me.id);
           username = me.username;
-          await api('setMyCommands', { commands: [
+          await api('setMyCommands', { commands: cloud ? [
+            ...(publicAppUrl ? [{ command: 'app', description: 'បើក កម្រៃ Mini App' }] : []),
+            { command: 'help', description: 'ជំនួយ' },
+          ] : [
             ...(publicAppUrl ? [{ command: 'app', description: 'បើក កម្រៃ Mini App' }] : []),
             { command: 'profit', description: 'ចំណេញថ្ងៃនេះ' },
             { command: 'daily', description: 'របាយការណ៍ PDF ប្រចាំថ្ងៃ' },
