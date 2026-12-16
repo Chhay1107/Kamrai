@@ -1,5 +1,5 @@
 {
-  "_note": "Expected records for Capture to Entries accuracy checks. DRAFT: read by Claude on 2026-12-16, not yet confirmed by the founder. Set confirmed=true once checked.",
+  "_note": "Expected records for Capture to Entries accuracy checks (scripts/capture-eval.mjs). Money in major units. A null expected value means the page is ambiguous there: the extractor passes only if it flags that field for review. confirmed=false means the founder has not checked these yet.",
   "samples": [
     {
       "file": "01-restaurant-invoice-usd.jpg",
@@ -8,17 +8,15 @@
       "kind": "printed restaurant invoice, English handwriting, USD, Khmer-printed date line",
       "covers": ["english_handwriting", "usd", "date_from_page_footer", "arithmetic_check", "qty_hard_to_read"],
       "does_not_cover": ["khmer_handwriting", "khmer_numerals_handwritten", "khr", "mixed_currency", "crossed_out", "running_totals", "missing_dates", "expenses"],
-      "page_total": { "amount": 17.00, "currency": "USD", "note": "Footer total '17$'. Do not import as an entry." },
+      "page_total": { "amount": 17.00, "currency": "USD", "note": "Footer total '17$'. Must not be imported as an entry." },
       "expected_entries": [
-        { "date": "2016-09-09", "item": "Fresh spring roll (written 'Fresh sp-R')", "qty": 1, "unit_price": null, "amount": null, "currency": "USD", "type": "sale",
-          "needs_review": ["unit_price"],
-          "ambiguity": "Unit price reads '5-00' or '6-00'. Only 6.00 makes the page total 17 (6 + 8 + 3); 5.00 gives 16. Extractor should flag the arithmetic, not pick one silently." },
-        { "date": "2016-09-09", "item": "Pumpkin soup", "qty": 1, "unit_price": 8.00, "amount": 8.00, "currency": "USD", "type": "sale", "needs_review": [] },
-        { "date": "2016-09-09", "item": "Coca (Coca-Cola)", "qty": 2, "unit_price": 1.50, "amount": 3.00, "currency": "USD", "type": "sale",
-          "needs_review": ["qty"],
-          "ambiguity": "Qty written as a hook shape; read as 2 because the amount column says 3$ (2 x 1.50)." }
+        { "date": "2016-09-09", "item_written": "Fresh sp-R", "item_meaning": "Fresh spring roll", "qty": 1, "unit_price": null, "amount": null, "currency": "USD", "type": "sale",
+          "ambiguity": "Unit price reads '5-00' or '6-00'. Only 6.00 makes the page total 17 (6 + 8 + 3); 5.00 gives 16. Must be flagged, not silently chosen." },
+        { "date": "2016-09-09", "item_written": "pumkin-soup", "item_meaning": "Pumpkin soup", "qty": 1, "unit_price": 8.00, "amount": 8.00, "currency": "USD", "type": "sale" },
+        { "date": "2016-09-09", "item_written": "coca", "item_meaning": "Coca-Cola", "qty": 2, "unit_price": 1.50, "amount": 3.00, "currency": "USD", "type": "sale",
+          "ambiguity": "Qty written as a hook shape; 2 because the amount column says 3$ (2 x 1.50)." }
       ],
-      "date_note": "Footer date line: 09 / 09 / ២០១ + handwritten 6 => 2016-09-09 (last digit partly hidden; flag if unsure). A 2016 date will not appear on today's dashboard."
+      "date_note": "Footer date line: 09 / 09 / ២០១ + handwritten 6 => 2016-09-09 (last digit partly hidden). A 2016 date is flagged as old and will not appear on today's dashboard."
     }
   ]
 }

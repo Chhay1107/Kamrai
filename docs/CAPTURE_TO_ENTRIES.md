@@ -30,6 +30,15 @@ Plan approved by the founder on 2026-12-16. Branch: `feat/capture-to-entries`. S
 | Photo | Private bucket `capture-photos`, path `<shop_id>/<import_id>.<ext>`, members read via signed URL |
 | Notice | At most once (`notified_at`); the Mini App's own success screen always shows the result |
 
+## Extraction
+- One Claude call per photo: image + system prompt + JSON schema (`output_config.format`), effort `high`,
+  server-side refusal fallback (`fallbacks: "default"`). Model/effort override: `CAPTURE_MODEL`, `CAPTURE_EFFORT`.
+- The model also copies each number as written; code re-reads it (Khmer numerals included) and flags disagreements.
+- Code flags: unsure or missing fields, qty × price ≠ amount, derived amounts, future or >1-year-old dates,
+  fractional qty/riel, page total ≠ sum of rows. A row with only an amount is one unit (not flagged).
+- Errors map to fixed codes (`ai_not_configured`, `ai_unavailable`, `ai_refused`, `ai_bad_output`,
+  `image_unsupported`, `image_too_large`); a failed read never produces entries.
+
 ## Known limits (pitch)
 - The old Home shows the shop's main currency and the chosen dates only. Demo with a page dated this week,
   in the shop's currency. Older dates and the other currency are saved and appear in their own periods/reports.
@@ -40,7 +49,9 @@ Plan approved by the founder on 2026-12-16. Branch: `feat/capture-to-entries`. S
 
 ## Progress
 - [x] Step 1: migration `20260101000016_capture_imports.sql` + `supabase/tests/16_capture.test.sql` (57 checks)
-- [ ] Step 2: extraction service + accuracy run on `/samples`
+- [x] Step 2: extraction service (`server/capture-extract.mjs`), checks (`server/capture-normalize.mjs`),
+  18 unit tests, accuracy script `scripts/capture-eval.mjs`. **Accuracy run pending:** the Claude Console org
+  has no API credits yet (the run stops with `ai_unavailable (no_api_credits)`).
 - [ ] Step 3: bot photo handler and result message
 - [ ] Step 4: review screen
 - [ ] Step 5: save, notice, success screen
