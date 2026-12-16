@@ -2,7 +2,22 @@
 
 Isolated Telegram Mini App staging for the founder. **Not a merchant pilot.** No production service, bot, database or Supabase project is changed.
 
-## Current staging (redeployed 2026-12-16 from branch `feat/capture-to-entries` `95df6c9`, founder-approved)
+## Current staging (2026-12-16 14:36 +07, branch `feat/bot-menu` `42c2a1f`, founder-approved)
+
+Bot main menu on top of notebook capture. See [BOT_MENU.md](BOT_MENU.md); phone checks M-1..M-14 in FOUNDER_TESTING.md.
+- **Backup before migration:** `kamrai-staging-public-20261216T073543Z.dump` (PostgreSQL 17 `pg_dump`, 22 tables with data) and
+  row counts `source-20261216T073543Z.txt` in `~/kamrai-staging-backups`. No restore rehearsal: the migration only adds
+  functions and changes no data.
+- **Migration** `20260101000017_bot_menu.sql` applied with `psql -1` through the session pooler; PostgREST reloaded.
+  `bot_menu`, `bot_owner_shop`, `bot_set_language` executable by `service_role` only; through the API the service role
+  gets `{"shop":null,"account":false}` for an unknown Telegram id and anon gets 401. 34 shops unchanged.
+- **Railway** `kamrai-staging` deployment `94ef0bb9…` SUCCESS from a clean worktree of `42c2a1f`, run from the repo folder.
+  Log: "Notebook capture is on.", "Bot main menu is on.", "@KamraiiBot is ready". Bot commands `menu`, `app`, `help`.
+  No variable changed. Production unchanged (`31544f2f…`); its variable names hold no service role or Anthropic key.
+- **Checks:** health 200; notify 401 without a session; bundle has no `zdge`, `service_role` or `sk-ant` and has the `sell`
+  launch target; `staging-hosted-verify.mjs` **33/33** (run twice: test shops `B6 TEST A/B mxptjbwm` and a second pair).
+
+## Earlier staging (redeployed 2026-12-16 from branch `feat/capture-to-entries` `95df6c9`, founder-approved)
 
 Notebook capture (photo -> reviewed sales/expenses) on top of the audit repairs. See [CAPTURE_TO_ENTRIES.md](CAPTURE_TO_ENTRIES.md).
 - **Backup before migration:** `kamrai-staging-public-20261216T035031Z.dump` in `~/kamrai-staging-backups`; restore OK,
