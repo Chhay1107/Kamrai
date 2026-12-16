@@ -46,8 +46,9 @@ test('owner checks the flagged rows, adds a missing one and saves the page as sa
   await expect(page.getByText(C.toCheck(2))).toBeVisible();
   await expect(page.getByText(C.pageTotal('$17.00', '$16.00'))).toBeVisible();
   await expect(page.getByRole('img', { name: C.photo })).toBeVisible();
-  await expect(page.locator(MAIN)).toHaveText(C.save(3));
-  await expect(page.locator(MAIN)).toBeDisabled();
+  // Not ready: the main button names what is left and stays tappable (Telegram may keep a switched-off button blue).
+  await expect(page.locator(MAIN)).toHaveText(C.checkFirst(2));
+  await expect(page.locator(MAIN)).toBeEnabled();
   await expect(row(page, 'Pumpkin soup')).toContainText(C.linked);
   await shot(page, '1-review');
 
@@ -57,8 +58,8 @@ test('owner checks the flagged rows, adds a missing one and saves the page as sa
   await shot(page, '2-photo');
   await page.getByRole('button', { name: C.closePhoto }).click();
 
-  // Row 1: the price was unclear ("5-00"); the page total says 17, so it is 6.00.
-  await row(page, 'Fresh sp-R').click();
+  // Row 1: the price was unclear ("5-00"); the page total says 17, so it is 6.00. The main button opens it.
+  await page.locator(MAIN).click();
   await expect(sheet(page).getByText(`${C.unsure} · ${C.written('5-00')}`)).toBeVisible();
   await expect(page.locator(MAIN)).toBeHidden();
   await shot(page, '3-edit');
@@ -72,7 +73,7 @@ test('owner checks the flagged rows, adds a missing one and saves the page as sa
   await row(page, 'coca').click();
   await sheet(page).getByRole('button', { name: C.done }).click();
   await expect(page.getByText(C.allChecked)).toBeVisible();
-  await expect(page.locator(MAIN)).toBeEnabled();
+  await expect(page.locator(MAIN)).toHaveText(C.save(3));
 
   // A missing expense; first try without an amount.
   await page.getByRole('button', { name: C.addEntry }).click();
@@ -122,7 +123,7 @@ test('deleting a row, discarding the page, and pages that are not ready', async 
   await row(page, 'coca').click();
   await sheet(page).getByRole('button', { name: C.remove }).click();
   await expect(page.getByRole('list', { name: C.title }).getByRole('listitem')).toHaveCount(2);
-  await expect(page.locator(MAIN)).toHaveText(C.save(2));
+  await expect(page.locator(MAIN)).toHaveText(C.checkFirst(1));   // the other flagged row is still unchecked
   await page.getByRole('button', { name: C.discard }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: C.discardConfirm }).click();
   await expect.poll(() => backend.state.captures[0].status).toBe('cancelled');
@@ -163,9 +164,10 @@ test('save problems: connection drops, a product removed meanwhile, a page saved
   await expect(page.getByRole('alert')).toHaveText(C.productGone(2));
   await expect(row(page, 'Pumpkin soup')).not.toContainText(C.linked);
   await expect(row(page, 'Pumpkin soup')).toContainText(C.check);
-  await expect(page.locator(MAIN)).toBeDisabled();
+  await expect(page.locator(MAIN)).toHaveText(C.checkFirst(1));
   expect(backend.state.sales).toHaveLength(0);
-  await row(page, 'Pumpkin soup').click();
+  await page.locator(MAIN).click();
+  await expect(sheet(page).getByLabel(C.name)).toHaveValue('Pumpkin soup');
   await sheet(page).getByRole('button', { name: C.done }).click();
   await expect(page.locator(MAIN)).toBeEnabled();
 
@@ -207,8 +209,8 @@ test('entries dated today show on Home after saving', async ({ page }) => {
   const backend = await open(page, { capture: { extracted: today }, businessDate: date });
   // Written in riel, but this shop records in dollars: the owner converts it before saving.
   await expect(page.getByText(C.toFix(1))).toBeVisible();
-  await expect(page.locator(MAIN)).toBeDisabled();
-  await row(page, 'Ice').click();
+  await expect(page.locator(MAIN)).toHaveText(C.checkFirst(1));
+  await page.locator(MAIN).click();
   await expect(sheet(page).getByText(C.wrongCurrency('USD'))).toBeVisible();
   await sheet(page).getByRole('tab', { name: 'USD $' }).click();
   await sheet(page).getByLabel(C.amount).fill('2.50');

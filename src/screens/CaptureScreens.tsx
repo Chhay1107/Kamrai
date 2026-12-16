@@ -77,8 +77,13 @@ function Review({ capture, items, photoUrl, copy, frame, onStale }: Loaded & { c
   const itemById = useMemo(() => new Map(items.map(i => [i.id, i])), [items]);
   const overlay = Boolean(editing || zoom || confirming);
 
+  // Rows the owner still has to open: incomplete first, then unchecked. While any are left, the main button says
+  // so and opens the next one (a switched-off Telegram button can stay blue and silently ignore taps).
+  const pending = rows.filter(r => rowProblems(r, businessDate, shop.currency).length || !r.checked);
+  const next = pending.find(r => rowProblems(r, businessDate, shop.currency).length) ?? pending[0];
+  const primary = () => status.ready ? setConfirming('save') : next && setEditing({ row: next, isNew: false });
   const nativeButton = usePrimaryButton(overlay || saved ? null : {
-    text: copy.save(rows.length), enabled: status.ready, busy, onClick: () => setConfirming('save') });
+    text: status.ready ? copy.save(rows.length) : copy.checkFirst(pending.length), enabled: rows.length > 0, busy, onClick: primary });
 
   async function save() {
     setBusy(true); setError('');
@@ -162,7 +167,7 @@ function Review({ capture, items, photoUrl, copy, frame, onStale }: Loaded & { c
       </section>
 
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-      {!nativeButton && <Button disabled={!status.ready || busy} onClick={() => setConfirming('save')}>{copy.save(rows.length)}</Button>}
+      {!nativeButton && <Button disabled={!rows.length || busy} onClick={primary}>{status.ready ? copy.save(rows.length) : copy.checkFirst(pending.length)}</Button>}
       <Button variant="tertiary" disabled={busy} onClick={() => setConfirming('discard')}>{copy.discard}</Button>
     </>)}
 
