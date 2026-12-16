@@ -46,6 +46,10 @@ const en = {
   another: 'Send another page', anotherHint: 'Close this screen and send the next photo to the bot.',
   saveFailed: 'Could not save. Your checked entries are still here. Try again.',
   ownerOnly: 'Only the shop owner can save notebook entries.',
+  rowRefused: (n: number) => `Entry ${n} could not be saved as it is. Open it, check it, then save again.`,
+  productGone: (n: number) => `The product on entry ${n} is no longer in your list. It will be saved by its name only. Check it, then save again.`,
+  discardFailed: 'Could not discard this page. Try again.',
+  onlineDiscard: 'Connect to the internet to discard this page.',
   online: 'Connect to the internet to save these entries.',
 };
 
@@ -94,6 +98,10 @@ const km: typeof en = {
   another: 'ផ្ញើទំព័របន្ទាប់', anotherHint: 'បិទអេក្រង់នេះ ហើយផ្ញើរូបថតបន្ទាប់ទៅ bot។',
   saveFailed: 'មិនអាចរក្សាទុកបានទេ។ កំណត់ត្រាដែលអ្នកបានពិនិត្យនៅតែមាន។ សូមព្យាយាមម្តងទៀត។',
   ownerOnly: 'មានតែម្ចាស់ហាងទេ ដែលអាចរក្សាទុកកំណត់ត្រាពីសៀវភៅបាន។',
+  rowRefused: (n: number) => `មិនអាចរក្សាទុកកំណត់ត្រាទី ${n} ដូចនេះបានទេ។ សូមបើកវា ពិនិត្យ រួចរក្សាទុកម្តងទៀត។`,
+  productGone: (n: number) => `ទំនិញនៅកំណត់ត្រាទី ${n} លែងមានក្នុងបញ្ជីរបស់អ្នកហើយ។ វានឹងត្រូវរក្សាទុកតាមឈ្មោះប៉ុណ្ណោះ។ សូមពិនិត្យ រួចរក្សាទុកម្តងទៀត។`,
+  discardFailed: 'មិនអាចបោះបង់ទំព័រនេះបានទេ។ សូមព្យាយាមម្តងទៀត។',
+  onlineDiscard: 'សូមភ្ជាប់អ៊ីនធឺណិត ដើម្បីបោះបង់ទំព័រនេះ។',
   online: 'សូមភ្ជាប់អ៊ីនធឺណិត ដើម្បីរក្សាទុកកំណត់ត្រាទាំងនេះ។',
 };
 

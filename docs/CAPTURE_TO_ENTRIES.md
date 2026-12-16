@@ -61,6 +61,20 @@ Plan approved by the founder on 2026-12-16. Branch: `feat/capture-to-entries`. S
   Mini App). The app's own lists reload so Home's recent sales include the new records. Opening a saved page
   later shows the same view from the stored result.
 
+## Error states
+| Case | Where | What the merchant sees / can do |
+|---|---|---|
+| Blurry or unreadable photo | bot | "Too hard to read" + how to retake; the same photo may be sent again |
+| No entries found | bot, review link | "No sales or expenses found" + send a clearer photo |
+| AI failure | bot | "Could not read right now, send the same photo again"; that photo is read again |
+| AI not configured | bot | "Not available right now"; nothing recorded as entries |
+| Duplicate photo | bot | Reply depends on the earlier import: still reading, waiting (Review button), saved, or closed |
+| Invalid entries | review | Rows marked Incomplete with a field message; Save disabled until fixed |
+| Row refused by the database | review | That row is marked Check (product link removed if the product is gone), message names the row |
+| Save fails (network, server) | review | Nothing saved (one transaction), entries kept, Save again |
+| Page saved/discarded elsewhere | review | Screen reloads and shows the page as it now is; nothing added |
+| Repeated taps / Telegram updates | both | Busy buttons, one job per chat, same photo = one import, `capture_save` locks and returns the stored result |
+
 ## Saved message
 - The Mini App calls `POST /api/capture/<id>/notify` on the Railway server with the owner's Supabase session.
   The server forwards that session to `capture_notice` (anon key; no service key on this path), which checks the
@@ -90,4 +104,5 @@ Optional: `CAPTURE_MODEL`, `CAPTURE_EFFORT`.
   `capture_save`; step 5 adds the success screen and the bot's "saved" message.
 - [x] Step 5: success screen, saved message (`server/capture-notice.mjs`, `POST /api/capture/:id/notify`),
   shop-currency rule; 4 server tests, 4 e2e tests (incl. Home figures and recent sales after saving)
-- [ ] Step 6: error states, staging deploy (approval), Telegram verification, accuracy report
+- [x] Step 6a: error states reviewed; review screen handles refused rows, stale pages, discard errors (6 e2e tests)
+- [ ] Step 6b: staging deploy (approval), Telegram verification, accuracy report

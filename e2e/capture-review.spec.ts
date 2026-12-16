@@ -141,6 +141,51 @@ test('deleting a row, discarding the page, and pages that are not ready', async 
   }
 });
 
+test('save problems: connection drops, a product removed meanwhile, a page saved elsewhere', async ({ page }) => {
+  // All rows already confirmed, so Save is ready at once.
+  const backend = await open(page, { capture: { extracted: { ...INVOICE, entries: INVOICE.entries.map(e => ({ ...e, needs_review: [] })) } } });
+  await expect(page.locator(MAIN)).toBeEnabled();
+  const confirmSave = async () => {
+    await page.locator(MAIN).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: C.confirm }).click();
+  };
+  // 1) The connection drops during save: nothing saved, entries stay, Save works again afterwards.
+  await page.route('**/rest/v1/rpc/capture_save', route => route.abort('internetdisconnected'));
+  await confirmSave();
+  await expect(page.getByRole('alert')).toHaveText(C.saveFailed);
+  await expect(page.getByRole('list', { name: C.title }).getByRole('listitem')).toHaveCount(3);
+  await page.unroute('**/rest/v1/rpc/capture_save');
+  expect(backend.state.sales).toHaveLength(0);
+
+  // 2) The linked product was archived while the page was open: that row is unlinked and marked to check.
+  backend.state.items.find(i => i.id === SOUP)!.active = false;
+  await confirmSave();
+  await expect(page.getByRole('alert')).toHaveText(C.productGone(2));
+  await expect(row(page, 'Pumpkin soup')).not.toContainText(C.linked);
+  await expect(row(page, 'Pumpkin soup')).toContainText(C.check);
+  await expect(page.locator(MAIN)).toBeDisabled();
+  expect(backend.state.sales).toHaveLength(0);
+  await row(page, 'Pumpkin soup').click();
+  await sheet(page).getByRole('button', { name: C.done }).click();
+  await expect(page.locator(MAIN)).toBeEnabled();
+
+  // 3) Meanwhile the page was saved from another window: show it as saved, add nothing.
+  Object.assign(backend.state.captures[0], { status: 'completed', result: { saved: 3, sales: 3, expenses: 0, totals: { USD: { sales_minor: 1600, expenses_minor: 0 } } } });
+  await confirmSave();
+  await expect(page.getByRole('heading', { name: C.doneTitle(3) })).toBeVisible();
+  expect(backend.state.sales).toHaveLength(0);
+});
+
+test('discarding a page that was saved elsewhere shows it as saved', async ({ page }) => {
+  const backend = await open(page);
+  await expect(row(page, 'coca')).toBeVisible();
+  Object.assign(backend.state.captures[0], { status: 'completed', result: { saved: 3, sales: 3, expenses: 0, totals: { USD: { sales_minor: 1700, expenses_minor: 0 } } } });
+  await page.getByRole('button', { name: C.discard }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: C.discardConfirm }).click();
+  await expect(page.getByRole('heading', { name: C.doneTitle(3) })).toBeVisible();
+  expect(backend.state.captures[0].status).toBe('completed');
+});
+
 test('Khmer shop sees the screen in Khmer; a non-owner cannot save', async ({ page }) => {
   const K = captureText('km');
   const backend = await open(page, { lang: 'km', capture: { extracted: { ...INVOICE, entries: INVOICE.entries.map(e => ({ ...e, needs_review: [] })) } } });

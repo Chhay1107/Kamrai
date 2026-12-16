@@ -54,10 +54,10 @@ export function CaptureReviewScreen() {
       {state === 'processing' && <Button variant="secondary" onClick={() => void read.reload()}>{copy.refresh}</Button>}
       <Button variant={state === 'processing' ? 'tertiary' : 'primary'} onClick={() => navigate('home', { replace: true })}>{copy.home}</Button></div>);
   }
-  return <Review key={capture.id} capture={capture} items={read.data!.items} photoUrl={read.data!.photoUrl} copy={copy} frame={frame} />;
+  return <Review key={capture.id} capture={capture} items={read.data!.items} photoUrl={read.data!.photoUrl} copy={copy} frame={frame} onStale={() => void read.reload()} />;
 }
 
-function Review({ capture, items, photoUrl, copy, frame }: Loaded & { capture: api.CaptureImport; copy: Copy; frame: (c: ReactNode) => ReactNode }) {
+function Review({ capture, items, photoUrl, copy, frame, onStale }: Loaded & { capture: api.CaptureImport; copy: Copy; frame: (c: ReactNode) => ReactNode; onStale: () => void }) {
   const { shop, navigate, reloadRepository } = useApp();
   const { businessDate, refresh, client } = useConnectedRequired();
   const extracted = (capture.extracted ?? {}) as { page?: ExtractedPage; entries?: ExtractedEntry[] };
@@ -92,15 +92,33 @@ function Review({ capture, items, photoUrl, copy, frame }: Loaded & { capture: a
       // The bot's "saved" message is extra: this screen already shows the result, so failures are ignored.
       void client.accessToken().then(token => notifyCaptureSaved(capture.id, token)).then(r => setNoticeSent(r.sent)).catch(() => {});
     } catch (e) {
-      const code = e instanceof api.DbError ? e.message.split(':')[0] : '';
-      setError(!navigator.onLine ? copy.online : code === 'not_the_owner' || (e as api.DbError)?.code === '42501' ? copy.ownerOnly : copy.saveFailed);
       setConfirming(null);
+      const [code, n] = e instanceof api.DbError ? e.message.split(':') : [''];
+      // Saved or discarded in another window: show the page as it is now.
+      if (code === 'import_not_ready' || code === 'import_not_found') return onStale();
+      // The database refused one row (e.g. its product was removed meanwhile): mark it for the owner to check.
+      const index = Number(n) - 1;
+      if (Number.isInteger(index) && index >= 0 && index < rows.length) {
+        setRows(current => current.map((r, i) => i !== index ? r
+          : { ...r, checked: false, ...(code === 'item_not_found' ? { itemId: null } : {}) }));
+        return setError(code === 'item_not_found' ? copy.productGone(index + 1) : copy.rowRefused(index + 1));
+      }
+      setError(!navigator.onLine ? copy.online : code === 'not_the_owner' || (e as api.DbError)?.code === '42501' ? copy.ownerOnly : copy.saveFailed);
     } finally { setBusy(false); }
   }
   async function discard() {
     setBusy(true); setError('');
-    try { await api.cancelCaptureImport(capture.id); navigate('home', { replace: true }); }
-    catch { setError(!navigator.onLine ? copy.online : copy.saveFailed); setConfirming(null); }
+    try {
+      const status = await api.cancelCaptureImport(capture.id);
+      // Anything but "cancelled" means the page changed elsewhere (e.g. saved): show it as it is now.
+      if (status !== 'cancelled') { setConfirming(null); return onStale(); }
+      navigate('home', { replace: true });
+    }
+    catch (e) {
+      setConfirming(null);
+      if (e instanceof api.DbError && e.message.startsWith('import_not_found')) return onStale();
+      setError(!navigator.onLine ? copy.onlineDiscard : copy.discardFailed);
+    }
     finally { setBusy(false); }
   }
   const commit = (row: DraftRow) => {

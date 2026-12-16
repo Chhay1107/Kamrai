@@ -204,6 +204,7 @@ export function createBackend(opts: BackendOptions) {
           if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) return fail(`bad_date:${i + 1}`);
           if (e.date > s.businessDate) return fail(`future_date:${i + 1}`);
           if (e.currency !== (s.shops.find(x => x.id === c.shop_id)?.currency ?? 'USD')) return fail(`wrong_currency:${i + 1}`);
+          if (e.item_id && !s.items.some(x => x.id === e.item_id && x.shop_id === c.shop_id && x.active)) return fail(`item_not_found:${i + 1}`);
           if (e.type === 'sale' && (!e.name?.trim() || !Number.isInteger(e.qty) || e.qty < 1 || !Number.isInteger(e.unit_price_minor) || e.unit_price_minor < 1)) return fail(`bad_amount:${i + 1}`);
           if (e.type === 'expense' && (!Number.isInteger(e.amount_minor) || e.amount_minor < 1)) return fail(`bad_amount:${i + 1}`);
         }
