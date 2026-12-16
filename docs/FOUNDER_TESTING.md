@@ -55,8 +55,8 @@ Run these after the branch is deployed to staging. Each one fixes a defect found
 
 ## Notebook capture checks (2026-12-16, branch `feat/capture-to-entries`)
 
-Staging deployment `6b969c60` (commit `95df6c9`). **C-3 onward need `ANTHROPIC_API_KEY` on Railway staging and API
-credits**; until then a photo gets "Reading notebook photos is not available right now" (that is C-2).
+Staging deployment `dde36ac9` (commit `2311121`), with the API key set. C-2 no longer applies (it checked the
+"not available right now" reply before the key was set): skip it.
 Use the staging bot with your owner test shop. Before C-3, note Home's **Today** sales and expenses.
 
 | # | Do this on the phone | Pass | Fail |

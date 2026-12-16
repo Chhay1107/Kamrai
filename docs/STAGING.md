@@ -19,7 +19,10 @@ Notebook capture (photo -> reviewed sales/expenses) on top of the audit repairs.
 - **Deploy note:** run `railway up <worktree> --path-as-root …` **from the repo folder**. Run inside an unlinked folder,
   the CLI created a new empty project (`merry-enchantment`) and deployed there; that deployment was taken down at once
   (no variables, no domain). The empty project is still listed in Railway.
-- **Next:** phone checks C-1 to C-14 in [FOUNDER_TESTING.md](FOUNDER_TESTING.md) (C-3 onward after the API key).
+- **Update (same day):** `ANTHROPIC_API_KEY` set from `.env.staging` (`STAGING_ANTHROPIC_API_KEY`). The first real call
+  returned 400 (schema over the API's 16-union limit); fixed in `2311121` and redeployed as `dde36ac9…` SUCCESS.
+  First real accuracy run on the sample page: 3/3 rows correct, ≈ $0.047.
+- **Next:** phone checks C-1 to C-14 in [FOUNDER_TESTING.md](FOUNDER_TESTING.md).
 
 ## Previous staging (redeployed 2026-12-16 from branch `fix/mvp-audit-repairs` `8ef6f38`, founder-approved)
 
