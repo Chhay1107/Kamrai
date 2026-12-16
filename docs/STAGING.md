@@ -22,6 +22,10 @@ Notebook capture (photo -> reviewed sales/expenses) on top of the audit repairs.
 - **Update (same day):** `ANTHROPIC_API_KEY` set from `.env.staging` (`STAGING_ANTHROPIC_API_KEY`). The first real call
   returned 400 (schema over the API's 16-union limit); fixed in `2311121` and redeployed as `dde36ac9…` SUCCESS.
   First real accuracy run on the sample page: 3/3 rows correct, ≈ $0.047.
+- **Incident (11:21 +07):** `railway variable set ANTHROPIC_API_KEY --stdin --environment staging --service kamrai-staging`
+  also wrote the variable to **production** (`kamrai`), which redeployed production (`31544f2f…`, reason "redeploy", same
+  build as `8358eb4f`, health 200). Production code does not read it. Removal awaits the founder's decision. After any
+  Railway variable change, list variable **names** in both environments.
 - **Next:** phone checks C-1 to C-14 in [FOUNDER_TESTING.md](FOUNDER_TESTING.md).
 
 ## Previous staging (redeployed 2026-12-16 from branch `fix/mvp-audit-repairs` `8ef6f38`, founder-approved)
