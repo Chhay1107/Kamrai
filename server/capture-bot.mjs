@@ -32,6 +32,8 @@ const TEXT = {
     document: 'Please send the page as a photo, not as a file.',
     setup: 'Open Kamrai and finish setting up your shop first. Then send the photo again.',
     open: 'Open Kamrai',
+    savedCount: n => `Saved ${n} ${n === 1 ? 'entry' : 'entries'} from your notebook page:`,
+    savedDates: 'They are recorded on the dates written in your notebook.',
   },
   km: {
     reading: 'កំពុងអានទំព័ររបស់អ្នក… អាចចំណាយពេលរហូតដល់មួយនាទី។',
@@ -57,6 +59,8 @@ const TEXT = {
     document: 'សូមផ្ញើទំព័រជារូបថត មិនមែនជាឯកសារទេ។',
     setup: 'សូមបើក កម្រៃ ហើយរៀបចំហាងរបស់អ្នកឲ្យរួចជាមុនសិន។ បន្ទាប់មកផ្ញើរូបថតម្តងទៀត។',
     open: 'បើក កម្រៃ',
+    savedCount: n => `បានរក្សាទុក ${n} កំណត់ត្រា ពីទំព័រសៀវភៅរបស់អ្នក៖`,
+    savedDates: 'កំណត់ត្រាទាំងនេះត្រូវបានកត់ទុកតាមកាលបរិច្ឆេទដែលសរសេរក្នុងសៀវភៅរបស់អ្នក។',
   },
 };
 
@@ -87,6 +91,22 @@ export function summaryText(entries, lang) {
     t.notSaved,
   ].join('\n');
 }
+
+/** The bot's message after the owner saved a page (capture_save result). */
+export function savedText(result, lang) {
+  const t = TEXT[lang] ?? TEXT.km;
+  const sums = type => Object.entries(result.totals ?? {})
+    .filter(([currency, v]) => ['USD', 'KHR'].includes(currency) && Number.isSafeInteger(v?.[type]) && v[type] > 0)
+    .map(([currency, v]) => formatMinor(v[type], currency)).join(' + ');
+  return [
+    t.savedCount(result.saved),
+    ...(result.sales ? [t.sales(result.sales, sums('sales_minor'))] : []),
+    ...(result.expenses ? [t.expenses(result.expenses, sums('expenses_minor'))] : []),
+    '',
+    t.savedDates,
+  ].join('\n');
+}
+export const openAppLabel = lang => (TEXT[lang] ?? TEXT.km).open;
 
 const languageOf = (ctx, from) => ctx?.language === 'en' || ctx?.language === 'km' ? ctx.language
   : String(from?.language_code ?? '').startsWith('en') ? 'en' : 'km';

@@ -13,6 +13,8 @@ import { createPostgresDocuments } from './postgres-documents.mjs';
 import { createCapture } from './capture-bot.mjs';
 import { createSupabaseCaptureStore, telegramPhotoDownloader } from './capture-store.mjs';
 import { createExtractor } from './capture-extract.mjs';
+import { createCaptureNotice, CAPTURE_NOTIFY_PATH } from './capture-notice.mjs';
+import { savedText, openAppLabel } from './capture-bot.mjs';
 
 const error = (message, status) => Object.assign(new Error(message), { status });
 const json = (response, status, value) => {
@@ -34,7 +36,8 @@ async function body(request) {
 }
 
 export function createApp({ store, bot, now = () => new Date(), distDir = resolve('dist'),
-  botToken = '', pilotInviteCode = '', miniAppOnly = false, publicAppUrl = '', postgresDocuments = null, botApi = null }) {
+  botToken = '', pilotInviteCode = '', miniAppOnly = false, publicAppUrl = '', postgresDocuments = null, botApi = null,
+  captureNotice = null }) {
   const requests = new Map();
   const manualReports = new Map();
   const downloads = new Map();
@@ -92,6 +95,19 @@ export function createApp({ store, bot, now = () => new Date(), distDir = resolv
         // authorization happen in PostgREST + owner_document, never in SQLite.
         // Cloud shop report PDF to the signed-in owner's own Telegram chat (Send now, weekly, nightly job).
         // The owner's session goes to owner_document unchanged; the chat id comes back from SQL, never from the client.
+        // Capture to Entries: "saved" message to the owner's chat, at most once (capture_notice decides).
+        const noticeMatch = CAPTURE_NOTIFY_PATH.exec(url.pathname);
+        if (!authenticated && captureNotice && noticeMatch && request.method === 'POST') {
+          if (!botApi) throw error('Telegram is not configured on this server.', 503);
+          const notice = await captureNotice(credential, noticeMatch[1].toLowerCase());
+          if (notice.already) return json(response, 200, { sent: false, already: true });
+          const lang = notice.language === 'en' ? 'en' : 'km';
+          try {
+            await botApi('sendMessage', { chat_id: notice.recipient_telegram_id, text: savedText(notice.result, lang),
+              ...(publicAppUrl ? { reply_markup: { inline_keyboard: [[{ text: openAppLabel(lang), web_app: { url: `${publicAppUrl.replace(/\/$/, '')}/?go=home` } }]] } } : {}) });
+          } catch { throw error('Could not send to Telegram.', 502); }
+          return json(response, 200, { sent: true });
+        }
         const sendMatch = /^\/api\/documents\/(daily|weekly)\/telegram$/.exec(url.pathname);
         if (!authenticated && postgresDocuments && sendMatch && request.method === 'POST') {
           if (!botApi) throw error('Telegram is not configured on this server.', 503);
@@ -268,7 +284,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     extract: createExtractor({ model: process.env.CAPTURE_MODEL || undefined, effort: process.env.CAPTURE_EFFORT || undefined }),
   }) : null;
   const bot = createBot({ store, api: botApi, publicAppUrl, cloud: Boolean(postgresDocuments), createCapture: captureFactory });
-  const server = createApp({ store, bot, botToken: token, pilotInviteCode, miniAppOnly, publicAppUrl, postgresDocuments, botApi });
+  const captureNotice = createCaptureNotice({ url: process.env.SUPABASE_URL, anonKey: process.env.SUPABASE_ANON_KEY });
+  const server = createApp({ store, bot, botToken: token, pilotInviteCode, miniAppOnly, publicAppUrl, postgresDocuments, botApi, captureNotice });
   server.listen(Number(process.env.PORT || 3001), process.env.HOST || '127.0.0.1', () => {
     console.log('Kamrai report server started.');
     if (!token) console.log('Telegram is not configured. Add TELEGRAM_BOT_TOKEN to .env and restart.');

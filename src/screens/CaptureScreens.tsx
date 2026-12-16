@@ -11,7 +11,9 @@ import {
   type DraftRow, type ExtractedEntry, type ExtractedPage, type Field, type MatchableItem,
 } from '../data/captureDraft';
 import { formatMoney, parsePrice, type Currency } from '../onboarding/money';
-import { usePrimaryButton } from '../onboarding/telegram';
+import { haptic, usePrimaryButton } from '../onboarding/telegram';
+import { notifyCaptureSaved } from '../services/capture';
+import { getMiniApp } from '../services/miniapp';
 import { captureText } from '../i18n/capture';
 import { BottomSheet, Button, ConfirmDialog, FormField, SegmentedControl, SkeletonCard, StatusBadge, TopHeader } from '../components/ui';
 
@@ -43,6 +45,9 @@ export function CaptureReviewScreen() {
   if (read.error) return frame(<div className={`${panel} space-y-3`}><p role="alert">{copy.loadFailed}</p>
     <Button variant="secondary" onClick={() => void read.reload()}>{copy.retry}</Button></div>);
   const capture = read.data?.capture;
+  if (capture?.status === 'completed' && capture.shop_id === bootstrap.shop_id && capture.result) {
+    return frame(<CaptureSaved result={capture.result as unknown as api.CaptureSaveResult} copy={copy} />);
+  }
   if (!capture || capture.shop_id !== bootstrap.shop_id || capture.status !== 'ready') {
     const state = !capture || capture.shop_id !== bootstrap.shop_id ? 'missing' : capture.status as keyof Copy['states'];
     return frame(<div className={`${panel} space-y-3`}><p role="status">{copy.states[state] ?? copy.states.missing}</p>
@@ -53,8 +58,8 @@ export function CaptureReviewScreen() {
 }
 
 function Review({ capture, items, photoUrl, copy, frame }: Loaded & { capture: api.CaptureImport; copy: Copy; frame: (c: ReactNode) => ReactNode }) {
-  const { shop, navigate, showToast } = useApp();
-  const { businessDate, refresh } = useConnectedRequired();
+  const { shop, navigate, reloadRepository } = useApp();
+  const { businessDate, refresh, client } = useConnectedRequired();
   const extracted = (capture.extracted ?? {}) as { page?: ExtractedPage; entries?: ExtractedEntry[] };
   const [rows, setRows] = useState<DraftRow[]>(() => draftRows(extracted.entries ?? [], items));
   const [editing, setEditing] = useState<{ row: DraftRow; isNew: boolean } | null>(null);
@@ -62,24 +67,30 @@ function Review({ capture, items, photoUrl, copy, frame }: Loaded & { capture: a
   const [confirming, setConfirming] = useState<'save' | 'discard' | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [saved, setSaved] = useState<{ result: api.CaptureSaveResult; otherDays: boolean } | null>(null);
+  const [noticeSent, setNoticeSent] = useState(false);
 
-  const status = draftStatus(rows, businessDate);
+  const status = draftStatus(rows, businessDate, shop.currency);
   const totals = draftTotals(rows);
   const mismatch = pageTotalCheck(extracted.page, rows);
   const counts = { sale: rows.filter(r => r.type === 'sale').length, expense: rows.filter(r => r.type === 'expense').length };
   const itemById = useMemo(() => new Map(items.map(i => [i.id, i])), [items]);
   const overlay = Boolean(editing || zoom || confirming);
 
-  const nativeButton = usePrimaryButton(overlay ? null : {
+  const nativeButton = usePrimaryButton(overlay || saved ? null : {
     text: copy.save(rows.length), enabled: status.ready, busy, onClick: () => setConfirming('save') });
 
   async function save() {
     setBusy(true); setError('');
     try {
-      const result = await api.saveCaptureImport(capture.id, saveEntries(rows, businessDate));
-      refresh();
-      showToast(copy.saved(result.saved));
-      navigate('home', { replace: true });
+      const result = await api.saveCaptureImport(capture.id, saveEntries(rows, businessDate, shop.currency));
+      haptic('success');
+      // Server figures and the app's own lists (recent sales, expenses) both pick up the new records.
+      refresh(); void reloadRepository().catch(() => {});
+      setConfirming(null);
+      setSaved({ result, otherDays: rows.some(r => r.date !== businessDate) });
+      // The bot's "saved" message is extra: this screen already shows the result, so failures are ignored.
+      void client.accessToken().then(token => notifyCaptureSaved(capture.id, token)).then(r => setNoticeSent(r.sent)).catch(() => {});
     } catch (e) {
       const code = e instanceof api.DbError ? e.message.split(':')[0] : '';
       setError(!navigator.onLine ? copy.online : code === 'not_the_owner' || (e as api.DbError)?.code === '42501' ? copy.ownerOnly : copy.saveFailed);
@@ -96,6 +107,8 @@ function Review({ capture, items, photoUrl, copy, frame }: Loaded & { capture: a
     setRows(current => editing?.isNew ? [...current, row] : current.map(r => (r.key === row.key ? row : r)));
     setEditing(null);
   };
+
+  if (saved) return <>{frame(<CaptureSaved result={saved.result} otherDays={saved.otherDays} noticeSent={noticeSent} copy={copy} />)}</>;
 
   return <>
     {frame(<>
@@ -115,10 +128,10 @@ function Review({ capture, items, photoUrl, copy, frame }: Loaded & { capture: a
         {copy.pageTotal(formatMoney(mismatch.written, mismatch.currency), formatMoney(mismatch.rows, mismatch.currency))}</p>}
 
       <ul className="space-y-2" aria-label={copy.title}>{rows.map(row => <li key={row.key}>
-        <RowCard row={row} copy={copy} problems={rowProblems(row, businessDate)} product={row.itemId ? itemById.get(row.itemId) : undefined}
+        <RowCard row={row} copy={copy} problems={rowProblems(row, businessDate, shop.currency)} product={row.itemId ? itemById.get(row.itemId) : undefined}
           onOpen={() => setEditing({ row, isNew: false })} />
       </li>)}</ul>
-      <Button variant="secondary" onClick={() => setEditing({ row: blankRow(crypto.randomUUID(), pageDate(rows, businessDate), (rows.at(-1)?.currency ?? shop.currency) as Currency), isNew: true })}>
+      <Button variant="secondary" onClick={() => setEditing({ row: blankRow(crypto.randomUUID(), pageDate(rows, businessDate), shop.currency as Currency), isNew: true })}>
         <Plus size={18} weight="bold" />{copy.addEntry}</Button>
 
       <section className={`${panel} space-y-2`} aria-label={copy.totals}>
@@ -135,7 +148,7 @@ function Review({ capture, items, photoUrl, copy, frame }: Loaded & { capture: a
       <Button variant="tertiary" disabled={busy} onClick={() => setConfirming('discard')}>{copy.discard}</Button>
     </>)}
 
-    {editing && <RowEditor key={editing.row.key} initial={editing.row} isNew={editing.isNew} items={items} copy={copy} businessDate={businessDate}
+    {editing && <RowEditor shopCurrency={shop.currency as Currency} key={editing.row.key} initial={editing.row} isNew={editing.isNew} items={items} copy={copy} businessDate={businessDate}
       onClose={() => setEditing(null)} onDone={commit}
       onDelete={() => { setRows(current => current.filter(r => r.key !== editing.row.key)); setEditing(null); }} />}
     {zoom && photoUrl && <PhotoZoom url={photoUrl} copy={copy} onClose={() => setZoom(false)} />}
@@ -144,6 +157,28 @@ function Review({ capture, items, photoUrl, copy, frame }: Loaded & { capture: a
     <ConfirmDialog open={confirming === 'discard'} title={copy.discardTitle} body={copy.discardBody} destructive
       confirmLabel={copy.discardConfirm} cancelLabel={copy.back} busy={busy} onConfirm={() => void discard()} onCancel={() => setConfirming(null)} />
   </>;
+}
+
+/** After saving (or when opening a page that is already saved): what was added, per type and currency. */
+function CaptureSaved({ result, otherDays = false, noticeSent = false, copy }: { result: api.CaptureSaveResult; otherDays?: boolean; noticeSent?: boolean; copy: Copy }) {
+  const { navigate } = useApp();
+  const app = getMiniApp();
+  const sums = (type: 'sales_minor' | 'expenses_minor') => (['USD', 'KHR'] as const)
+    .filter(c => (result.totals?.[c]?.[type] ?? 0) > 0).map(c => formatMoney(result.totals[c]![type], c)).join(' · ');
+  return <section className={`${panel} space-y-4 text-center`} aria-live="polite">
+    <CheckCircle size={48} weight="fill" className="mx-auto text-[#1F7A4D]" />
+    <h2 className="text-xl font-bold">{copy.doneTitle(result.saved)}</h2>
+    <dl className="space-y-2 text-left">
+      {([['sales', result.sales, 'sales_minor'], ['expenses', result.expenses, 'expenses_minor']] as const).filter(([, n]) => n > 0).map(([key, n, type]) =>
+        <div key={key} className="flex justify-between gap-3"><dt className="text-[#64748B]">{copy[key]} · {copy.doneCount(n)}</dt>
+          <dd className="font-bold tabular-nums">{sums(type)}</dd></div>)}
+    </dl>
+    <p className="text-sm text-[#475569]">{copy.doneDates}{otherDays ? ` ${copy.doneOtherDays}` : ''}</p>
+    {noticeSent && <p role="status" className="text-sm text-[#1F4E7A]">{copy.doneTelegram}</p>}
+    <Button onClick={() => navigate('home', { replace: true })}>{copy.home}</Button>
+    {app?.close && <Button variant="secondary" onClick={() => app.close?.()}>{copy.another}</Button>}
+    {app?.close && <p className="text-xs text-[#64748B]">{copy.anotherHint}</p>}
+  </section>;
 }
 
 function RowCard({ row, copy, problems, product, onOpen }: { row: DraftRow; copy: Copy; problems: Field[]; product?: MatchableItem; onOpen: () => void }) {
@@ -167,15 +202,18 @@ function RowCard({ row, copy, problems, product, onOpen }: { row: DraftRow; copy
   </button>;
 }
 
-function RowEditor({ initial, isNew, items, copy, businessDate, onClose, onDone, onDelete }: {
-  initial: DraftRow; isNew: boolean; items: MatchableItem[]; copy: Copy; businessDate: string;
+function RowEditor({ initial, isNew, items, copy, businessDate, shopCurrency, onClose, onDone, onDelete }: {
+  initial: DraftRow; isNew: boolean; items: MatchableItem[]; copy: Copy; businessDate: string; shopCurrency: Currency;
   onClose: () => void; onDone: (row: DraftRow) => void; onDelete: () => void;
 }) {
   const [row, setRow] = useState(initial);
   const [tried, setTried] = useState(false);
   const set = (patch: Partial<DraftRow>) => setRow(r => ({ ...r, ...patch }));
-  const problems = rowProblems(row, businessDate);
-  const show = (f: Field) => (tried || initial.flags.length === 0 || row !== initial) && problems.includes(f) ? copy.errors[f] : undefined;
+  const problems = rowProblems(row, businessDate, shopCurrency);
+  const wrongCurrency = Boolean(row.currency && row.currency !== shopCurrency);
+  const show = (f: Field) => !problems.includes(f) ? undefined
+    : f === 'currency' && wrongCurrency ? copy.wrongCurrency(shopCurrency)
+    : tried || initial.flags.length === 0 || row !== initial ? copy.errors[f] : undefined;
   const hint = (f: Field, written?: string | null) => !initial.checked && initial.flags.includes(f)
     ? [copy.unsure, written ? copy.written(written) : ''].filter(Boolean).join(' · ') : undefined;
   const choices = items.filter(i => i.active && i.currency === row.currency);

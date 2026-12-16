@@ -29,6 +29,7 @@ Plan approved by the founder on 2026-12-16. Branch: `feat/capture-to-entries`. S
 | Auth | Mini App uses the Supabase session minted by `telegram-auth` from verified `initData`; SQL checks the owner |
 | Photo | Private bucket `capture-photos`, path `<shop_id>/<import_id>.<ext>`, members read via signed URL |
 | Notice | At most once (`notified_at`); the Mini App's own success screen always shows the result |
+| Currency | Every entry is saved in the shop's own currency (`wrong_currency:N`); other-currency rows are flagged for the owner to convert. The app's lists and Home figures assume one currency, and an other-currency expense stopped the app from opening |
 
 ## Extraction
 - One Claude call per photo: image + system prompt + JSON schema (`output_config.format`), effort `high`,
@@ -55,10 +56,22 @@ Plan approved by the founder on 2026-12-16. Branch: `feat/capture-to-entries`. S
 - The owner can change type, date, currency, name, quantity, price, amount, category; link a sale to one of
   their products (same currency); add rows (page date by default) and delete rows; or discard the whole page.
 - Save asks for confirmation, then `capture_save`. Edits are kept only while the screen is open.
+- After saving: a success view (counts and totals per type, a note that entries keep their notebook dates and,
+  when any row is not today, that Home shows today only), "Go to Home" and "Send another page" (closes the
+  Mini App). The app's own lists reload so Home's recent sales include the new records. Opening a saved page
+  later shows the same view from the stored result.
+
+## Saved message
+- The Mini App calls `POST /api/capture/<id>/notify` on the Railway server with the owner's Supabase session.
+  The server forwards that session to `capture_notice` (anon key; no service key on this path), which checks the
+  owner, requires a saved import and answers at most once. The chat id comes from SQL, never from the client.
+- The bot then sends counts and totals per currency in the shop language, with an "Open Kamrai" button.
+  A failure here never affects the success view; errors map to fixed codes (401, 403, 409, 502, 503).
 
 ## Known limits (pitch)
-- The old Home shows the shop's main currency and the chosen dates only. Demo with a page dated this week,
-  in the shop's currency. Older dates and the other currency are saved and appear in their own periods/reports.
+- The old Home shows the chosen dates only. Demo with a page dated today; older dates are saved and appear
+  when those dates are chosen in Reports.
+- A page written in the other currency must be converted by the owner row by row (no automatic exchange).
 - One photo at a time; no albums, no import history screen, no fuzzy matching.
 
 ## Environment (Railway staging, set by the founder)
@@ -75,5 +88,6 @@ Optional: `CAPTURE_MODEL`, `CAPTURE_EFFORT`.
 - [x] Step 4: review screen (`src/screens/CaptureScreens.tsx`, `src/data/captureDraft.ts`), 9 unit tests,
   3 Playwright tests on the mocked backend (`e2e/capture-review.spec.ts`). The Save button already calls
   `capture_save`; step 5 adds the success screen and the bot's "saved" message.
-- [ ] Step 5: save, notice, success screen
+- [x] Step 5: success screen, saved message (`server/capture-notice.mjs`, `POST /api/capture/:id/notify`),
+  shop-currency rule; 4 server tests, 4 e2e tests (incl. Home figures and recent sales after saving)
 - [ ] Step 6: error states, staging deploy (approval), Telegram verification, accuracy report

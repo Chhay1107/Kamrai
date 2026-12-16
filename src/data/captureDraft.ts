@@ -73,13 +73,14 @@ export function rowAmount(row: DraftRow): number | null {
 }
 
 /** Fields that would make the save fail. Empty = the row can be saved. */
-export function rowProblems(row: DraftRow, businessDate: string): Field[] {
+/** What stops this row from saving. shopCurrency: every record stays in the shop's own currency (as in capture_save). */
+export function rowProblems(row: DraftRow, businessDate: string, shopCurrency?: Currency): Field[] {
   const p = new Set<Field>();
   if (row.type !== 'sale' && row.type !== 'expense') p.add('type');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date) || Number.isNaN(Date.parse(`${row.date}T00:00:00Z`))
     || new Date(`${row.date}T00:00:00Z`).toISOString().slice(0, 10) !== row.date
     || row.date < '2000-01-01' || row.date > businessDate) p.add('date');
-  if (!row.currency) p.add('currency');
+  if (!row.currency || (shopCurrency && row.currency !== shopCurrency)) p.add('currency');
   // capture_save needs a name on every sale line (a matched product keeps the notebook's wording).
   if (row.name.trim().length > 120 || (row.type === 'sale' && !row.name.trim())) p.add('item');
   if (row.type === 'sale') {
@@ -96,8 +97,8 @@ export function rowProblems(row: DraftRow, businessDate: string): Field[] {
 }
 
 export interface DraftStatus { problems: number; unchecked: number; ready: boolean }
-export function draftStatus(rows: DraftRow[], businessDate: string): DraftStatus {
-  const problems = rows.filter(r => rowProblems(r, businessDate).length).length;
+export function draftStatus(rows: DraftRow[], businessDate: string, shopCurrency?: Currency): DraftStatus {
+  const problems = rows.filter(r => rowProblems(r, businessDate, shopCurrency).length).length;
   const unchecked = rows.filter(r => !r.checked).length;
   return { problems, unchecked, ready: rows.length > 0 && problems === 0 && unchecked === 0 };
 }
@@ -126,9 +127,9 @@ export type SaveEntry =
   | { type: 'expense'; date: string; currency: Currency; name: string; amount_minor: number; category: CaptureCategory };
 
 /** The confirmed rows in capture_save's format. Throws if any row still has a problem. */
-export function saveEntries(rows: DraftRow[], businessDate: string): SaveEntry[] {
+export function saveEntries(rows: DraftRow[], businessDate: string, shopCurrency?: Currency): SaveEntry[] {
   return rows.map(r => {
-    if (rowProblems(r, businessDate).length) throw new Error('draft_not_ready');
+    if (rowProblems(r, businessDate, shopCurrency).length) throw new Error('draft_not_ready');
     const currency = r.currency!;
     if (r.type === 'sale') return { type: 'sale', date: r.date, currency, name: r.name.trim(), qty: qtyOf(r)!,
       unit_price_minor: priceOf(r.unitPrice, currency)!, ...(r.itemId ? { item_id: r.itemId } : {}) };

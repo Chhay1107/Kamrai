@@ -203,6 +203,7 @@ export function createBackend(opts: BackendOptions) {
         for (const [i, e] of rows.entries()) {
           if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) return fail(`bad_date:${i + 1}`);
           if (e.date > s.businessDate) return fail(`future_date:${i + 1}`);
+          if (e.currency !== (s.shops.find(x => x.id === c.shop_id)?.currency ?? 'USD')) return fail(`wrong_currency:${i + 1}`);
           if (e.type === 'sale' && (!e.name?.trim() || !Number.isInteger(e.qty) || e.qty < 1 || !Number.isInteger(e.unit_price_minor) || e.unit_price_minor < 1)) return fail(`bad_amount:${i + 1}`);
           if (e.type === 'expense' && (!Number.isInteger(e.amount_minor) || e.amount_minor < 1)) return fail(`bad_amount:${i + 1}`);
         }
@@ -282,6 +283,15 @@ export function createBackend(opts: BackendOptions) {
       if (req.method() === 'POST') { s.calls.push('sign_photo'); return reply(route, 200, { signedURL: `${new URL(req.url()).pathname.replace('/storage/v1', '')}?token=mock` }); }
       return route.fulfill({ status: 200, headers: { ...CORS, 'content-type': 'image/jpeg' },
         body: readFileSync(new URL('../samples/capture/01-restaurant-invoice-usd.jpg', import.meta.url)) });
+    });
+    // Capture to Entries "saved" message via the Railway server (mirrors capture_notice: at most once, saved pages only).
+    await page.route('**/api/capture/*/notify', route => {
+      const id = new URL(route.request().url()).pathname.split('/')[3];
+      const c = s.captures.find(x => x.id === id);
+      if (!c || c.status !== 'completed') return reply(route, 409, { error: 'import_not_saved' });
+      s.calls.push('capture_notice');
+      if (c.notified) return reply(route, 200, { sent: false, already: true });
+      c.notified = true; return reply(route, 200, { sent: true });
     });
     // Legacy status requests must also stay isolated; never proxy into a running local bot server.
     await page.route('**/api/telegram/**', route => reply(route, 200, { configured: false, ready: false, connected: false }));

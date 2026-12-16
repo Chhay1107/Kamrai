@@ -21,9 +21,10 @@ const INVOICE = {
   ],
 };
 
-async function open(page: Page, o: { lang?: 'en' | 'km'; capture?: Record<string, unknown> } = {}) {
+async function open(page: Page, o: { lang?: 'en' | 'km'; capture?: Record<string, unknown>; businessDate?: string } = {}) {
   const lang = o.lang ?? 'en';
   const backend = createBackend({ lang });
+  if (o.businessDate) backend.state.businessDate = o.businessDate;
   backend.state.user = { id: 'test-owner', consentAt: '2026-12-12T00:00:00Z' };
   backend.state.shops.push({ id: 'test-shop', name: 'Sovann Restaurant', type: 'restaurant', currency: 'USD', default_exchange_rate: 4100, language: lang, report_hour: 20, completedAt: '2026-12-12T00:00:00Z' });
   backend.state.items.push({ id: SOUP, shop_id: 'test-shop', name: 'Pumpkin soup', currency: 'USD', price_minor: 800, cost_minor: 300, stock_qty: 12, track_stock: true, active: true });
@@ -92,7 +93,15 @@ test('owner checks the flagged rows, adds a missing one and saves the page as sa
   await shot(page, '5-confirm');
   expect(backend.state.sales).toHaveLength(0);
   await page.getByRole('alertdialog').getByRole('button', { name: C.confirm }).click();
-  await expect(page.getByText(C.saved(4))).toBeVisible();
+  await expect(page.getByRole('heading', { name: C.doneTitle(4) })).toBeVisible();
+  await expect(page.getByText(`${C.sales} · 3`)).toBeVisible();
+  await expect(page.getByText('$17.00')).toBeVisible();
+  await expect(page.getByText(`${C.expenses} · 1`)).toBeVisible();
+  await expect(page.getByText(`${C.doneDates} ${C.doneOtherDays}`)).toBeVisible();
+  await expect(page.getByText(C.doneTelegram)).toBeVisible();
+  await expect(page.locator(MAIN)).toBeHidden();
+  await shot(page, '7-saved');
+  expect(backend.state.calls.filter(c => c === 'capture_notice')).toHaveLength(1);
 
   const sales = backend.state.sales;
   expect(sales.map(s => [s.business_date, s.note, s.payment_method, s.lines[0].name, s.lines[0].qty, s.lines[0].unit_price_minor, s.lines[0].item_id])).toEqual([
@@ -103,6 +112,9 @@ test('owner checks the flagged rows, adds a missing one and saves the page as sa
   expect(backend.state.expenses.map(e => [e.amount_minor, e.currency, e.category, e.expense_date, e.note])).toEqual([[250, 'USD', 'transportation', '2016-09-09', 'Notebook import: Ice delivery']]);
   expect(backend.state.items.find(i => i.id === SOUP)!.stock_qty).toBe(12);
   expect(backend.state.captures[0].status).toBe('completed');
+
+  await page.getByRole('button', { name: C.home }).click();
+  await expect(page.getByRole('navigation')).toBeVisible();
 });
 
 test('deleting a row, discarding the page, and pages that are not ready', async ({ page }) => {
@@ -118,7 +130,7 @@ test('deleting a row, discarding the page, and pages that are not ready', async 
 
   for (const [capture, text] of [
     [{ status: 'processing', extracted: null }, C.states.processing],
-    [{ status: 'completed', result: { saved: 3 } }, C.states.completed],
+    [{ status: 'completed', result: { saved: 3, sales: 2, expenses: 1, totals: { USD: { sales_minor: 1400, expenses_minor: 250 } } } }, C.doneTitle(3)],
     [{ shop_id: 'other-shop' }, C.states.missing],
   ] as const) {
     const p = await page.context().newPage();
@@ -139,4 +151,36 @@ test('Khmer shop sees the screen in Khmer; a non-owner cannot save', async ({ pa
   await page.locator(MAIN).click();
   await page.getByRole('alertdialog').getByRole('button', { name: K.confirm }).click();
   await expect(page.getByText(K.ownerOnly)).toBeVisible();
+});
+
+test('entries dated today show on Home after saving', async ({ page }) => {
+  // Home's own lists use the phone's date, so "today" here is the real date in Phnom Penh.
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Phnom_Penh' }).format(new Date());
+  const today = { ...INVOICE, page: { ...INVOICE.page, total_minor: null, total_currency: null },
+    entries: [entry({ id: 't1', row: 1, item: 'Pumpkin soup', qty: 2, unit_price_minor: 800, amount_minor: 1600, date }),
+      entry({ id: 't2', row: 2, type: 'expense', item: 'Ice', qty: null, unit_price_minor: null, amount_minor: 10000, currency: 'KHR', date, category: 'other' })] };
+  const backend = await open(page, { capture: { extracted: today }, businessDate: date });
+  // Written in riel, but this shop records in dollars: the owner converts it before saving.
+  await expect(page.getByText(C.toFix(1))).toBeVisible();
+  await expect(page.locator(MAIN)).toBeDisabled();
+  await row(page, 'Ice').click();
+  await expect(sheet(page).getByText(C.wrongCurrency('USD'))).toBeVisible();
+  await sheet(page).getByRole('tab', { name: 'USD $' }).click();
+  await sheet(page).getByLabel(C.amount).fill('2.50');
+  await sheet(page).getByRole('button', { name: C.done }).click();
+  await expect(page.locator(MAIN)).toBeEnabled();
+  await page.locator(MAIN).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: C.confirm }).click();
+  await expect(page.getByRole('heading', { name: C.doneTitle(2) })).toBeVisible();
+  await expect(page.getByText(C.doneOtherDays)).toBeHidden();
+  await page.getByRole('button', { name: C.home }).click();
+  // $16.00 sales, less the soup's known cost (2 × $3.00) and the $2.50 expense
+  await expect(page.getByTestId('profit-figure')).toHaveText('$7.50');
+  await expect(page.getByText('$16.00').first()).toBeVisible();
+  // Recent sales (total, payment, item count): the app's own list is reloaded after saving.
+  const recent = page.getByRole('button').filter({ hasText: '$16.00' }).filter({ hasText: 'Cash' });
+  await recent.scrollIntoViewIfNeeded();
+  await expect(recent).toBeVisible();
+  await shot(page, '8-home');
+  expect(backend.state.sales[0].lines[0].unit_cost_minor).toBe(300);
 });

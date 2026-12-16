@@ -49,6 +49,10 @@ test('each row is checked like capture_save checks it', () => {
   assert.deepEqual(rowProblems(row({ unitPrice: '1.505' }), TODAY), ['unit_price']);
   assert.deepEqual(rowProblems(row({ type: 'expense', amount: '', name: '' }), TODAY), ['amount'], 'expense name optional');
   assert.deepEqual(rowProblems(row({ currency: 'KHR', unitPrice: '1500.5' }), TODAY), ['unit_price'], 'no fractions of a riel');
+  assert.deepEqual(rowProblems(row({ currency: 'KHR', unitPrice: '5000' }), TODAY, 'USD'), ['currency'], 'riel row in a dollar shop');
+  assert.deepEqual(rowProblems(row({ currency: 'KHR', unitPrice: '5000' }), TODAY, 'KHR'), []);
+  assert.equal(draftStatus([row({ currency: 'KHR', unitPrice: '5000' })], TODAY, 'USD').ready, false);
+  assert.throws(() => saveEntries([row({ currency: 'KHR', unitPrice: '5000' })], TODAY, 'USD'), /draft_not_ready/);
 });
 
 test('save is blocked until every problem is fixed and every unsure row is confirmed', () => {

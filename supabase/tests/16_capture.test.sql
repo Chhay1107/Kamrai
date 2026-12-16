@@ -75,6 +75,8 @@ select tap.throws(format($$select public.capture_save('%s', '[{"type":"sale","da
   (select id from ids where k = 'imp1')), 'bad_date:1', 'impossible date refused');
 select tap.throws(format($$select public.capture_save('%s', '[{"type":"expense","date":"%s","currency":"USD","amount_minor":5},{"type":"sale","date":"%s","currency":"EUR","name":"Tea","qty":1,"unit_price_minor":100}]')$$,
   (select id from ids where k = 'imp1'), public.pp_today(), public.pp_today()), 'bad_currency:2', 'error names the bad row');
+select tap.throws(format($$select public.capture_save('%s', '[{"type":"expense","date":"%s","currency":"KHR","amount_minor":5000}]')$$,
+  (select id from ids where k = 'imp1'), public.pp_today()), 'wrong_currency:1', 'riel entry refused in a dollar shop');
 select tap.throws(format($$select public.capture_save('%s', '[{"type":"sale","date":"%s","currency":"USD","qty":1,"unit_price_minor":100}]')$$,
   (select id from ids where k = 'imp1'), public.pp_today()), 'name_required:1', 'a sale needs an item name');
 select tap.throws(format($$select public.capture_save('%s', '[{"type":"sale","date":"%s","currency":"USD","name":"Tea","unit_price_minor":100}]')$$,
@@ -95,15 +97,15 @@ select tap.is((select count(*)::int from public.sales) + (select count(*)::int f
 
 -- ---------------------------------------------------------------- the real save
 -- Row 1: matched Tea x2 at the notebook price 1.50 (catalog says 2.00), 3 days ago.
--- Row 2: unmatched "Rice" 5,000 riel x3, 3 days ago.   Row 3: expense Taxi 2.00 USD, 2 days ago.
+-- Row 2: unmatched "Rice" 1.25 x3, 3 days ago.   Row 3: expense Taxi 2.00 USD, 2 days ago.
 insert into r select 'save1', public.capture_save((select id from ids where k = 'imp1'), format(
   '[{"type":"sale","date":"%1$s","currency":"USD","name":"Tea","qty":2,"unit_price_minor":150,"item_id":"00000000-0000-0000-0000-0000000000a3"},
-    {"type":"sale","date":"%1$s","currency":"KHR","name":"Rice","qty":3,"unit_price_minor":5000},
+    {"type":"sale","date":"%1$s","currency":"USD","name":"Rice","qty":3,"unit_price_minor":125},
     {"type":"expense","date":"%2$s","currency":"USD","name":"Taxi","amount_minor":200,"category":"transportation"}]',
   public.pp_today() - 3, public.pp_today() - 2)::jsonb);
 select tap.is((select (v->>'saved', v->>'sales', v->>'expenses')::text from r where k = 'save1'), '(3,2,1)', 'save reports 3 rows: 2 sales, 1 expense');
 select tap.is((select v->'totals' from r where k = 'save1'),
-  '{"KHR":{"sales_minor":15000,"expenses_minor":0},"USD":{"sales_minor":300,"expenses_minor":200}}'::jsonb, 'totals kept per currency');
+  '{"USD":{"sales_minor":675,"expenses_minor":200}}'::jsonb, 'totals per currency');
 select tap.is((select count(*)::int from public.sales where note = 'Notebook import' and business_date = public.pp_today() - 3), 2,
   'sales saved on the notebook date (business date)');
 select tap.is((select (si.item_id::text, si.qty, si.unit_price_minor, si.unit_cost_minor)::text from public.sale_items si join public.sales s on s.id = si.sale_id
@@ -119,7 +121,7 @@ select tap.ok((select (v->'sale_ids') @> to_jsonb(array(select id::text from pub
 
 -- dashboard figures read the same rows
 select tap.is((select net_sales_minor from public.profit_summary('00000000-0000-0000-0000-0000000000a2', public.pp_today() - 3, public.pp_today() - 3) where currency = 'USD'),
-  300::bigint, 'profit_summary shows the imported USD sale on its date');
+  675::bigint, 'profit_summary shows the imported sales on their date');
 select tap.is((select operating_expenses_minor from public.profit_summary('00000000-0000-0000-0000-0000000000a2', public.pp_today() - 2, public.pp_today() - 2) where currency = 'USD'),
   200::bigint, 'profit_summary shows the imported expense on its date');
 

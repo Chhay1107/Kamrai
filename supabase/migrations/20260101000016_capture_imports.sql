@@ -290,6 +290,7 @@ declare
   v_today date := public.pp_today();
   e jsonb;
   i integer := 0;
+  v_base text;
   v_type text; v_date date; v_cur text; v_name text; v_qty bigint; v_price bigint; v_amount bigint; v_cat text; v_item uuid;
   v_id uuid;
   v_sale_ids uuid[] := '{}'; v_expense_ids uuid[] := '{}';
@@ -305,7 +306,7 @@ begin
     raise exception 'no_entries' using errcode = '22023';
   end if;
   if jsonb_array_length(p_entries) > 200 then raise exception 'too_many_entries' using errcode = '22023'; end if;
-  select default_exchange_rate into v_rate from public.shops where id = v.shop_id;
+  select default_exchange_rate, base_currency into v_rate, v_base from public.shops where id = v.shop_id;
 
   -- 1) validate every row before writing anything (errors name the row: "bad_amount:3")
   for e in select * from jsonb_array_elements(p_entries) loop
@@ -320,6 +321,8 @@ begin
     if v_date < date '2000-01-01' then raise exception 'bad_date:%', i using errcode = '22023'; end if;
     v_cur := e ->> 'currency';
     if v_cur is null or v_cur not in ('USD', 'KHR') then raise exception 'bad_currency:%', i using errcode = '22023'; end if;
+    -- The app keeps every record in the shop's own currency (its lists and Home figures assume it).
+    if v_cur <> v_base then raise exception 'wrong_currency:%', i using errcode = '22023'; end if;
     v_name := nullif(btrim(e ->> 'name'), '');
     if length(v_name) > 120 then raise exception 'name_too_long:%', i using errcode = '22023'; end if;
     if v_type = 'sale' then
