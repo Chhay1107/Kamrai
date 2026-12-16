@@ -11,7 +11,10 @@ invoice PDF waits for an offline sale to sync, business date refreshes while the
 - **Railway** `kamrai-staging` deployment `65bb9528…` SUCCESS, from a clean worktree of `8ef6f38`; production deployment unchanged (`8358eb4f…`, 2026-12-11).
 - **Checks:** health 200, page `no-cache`, bundle has the staging ref and no `zdge` or `service_role`, new copy present;
   bot `getMyCommands` is now only `/app` and `/help` (server started in cloud mode), menu button points to staging, no webhook.
-  Production health 200 before and after. `staging-hosted-verify.mjs` and `staging-ui-verify.mjs` were **not** rerun.
+  Production health 200 before and after.
+- **Verify scripts (2026-12-16, after deploy):** `staging-hosted-verify.mjs` **33/33** (test shops `B6 TEST A/B mxpiv4zu`);
+  `staging-ui-verify.mjs` **14 pass, 0 blocked, 0 fail** (test shop `B6 UI TEST mxpivl38`). Synthetic Telegram-signed
+  owners with fake ids and a simulated Telegram shell: **not a real Telegram client**. Test records left labelled in staging.
 - **Next:** phone checks R-1 to R-10 in [FOUNDER_TESTING.md](FOUNDER_TESTING.md).
 
 ## Previous staging (redeployed 2026-12-15 from branch `old-ui-cloud` `f3c1bac`, founder-approved)
